@@ -32,7 +32,7 @@ export function ServiceBarChart({ data }: Props) {
       <ResponsiveContainer width="100%" height={Math.max(280, chartData.length * 28)}>
         <RechartsBar data={chartData} layout="vertical">
           <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} horizontal={false} />
-          <XAxis type="number" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} />
+          <XAxis type="number" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} label={{ value: "Retraso medio (min)", position: "insideBottom", offset: -2, fontSize: 10, fill: colors.axis }} />
           <YAxis type="category" dataKey="tipo" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} width={80} />
           <Tooltip
             contentStyle={{ backgroundColor: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 4, fontSize: 11, color: colors.tooltipText }}
