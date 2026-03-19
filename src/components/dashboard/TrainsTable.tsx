@@ -60,7 +60,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
 
   if (data.length === 0) {
     return (
-      <div className="px-6 py-12 text-center text-muted-foreground">
+      <div className="px-8 py-16 md:px-12 text-center text-muted-foreground">
         No hay datos que coincidan con los filtros seleccionados.
       </div>
     );
