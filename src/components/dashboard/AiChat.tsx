@@ -28,9 +28,16 @@ function buildSystemContext(filters: Filters, data: CirculacionComputed[]): stri
         `${d.codigo_tren} | ${d.rutas?.origen_nombre}→${d.rutas?.destino_nombre} | ${d.fecha} | ${d.delay_minutos} min retraso`
     );
 
-  return `Eres un asistente experto en puntualidad ferroviaria española. Tienes acceso a los datos actuales del dashboard OpenTren filtrados por el usuario. Responde en español, de forma concisa y analítica. No inventes datos que no estén en el contexto.
+  return `Eres un asistente experto en puntualidad ferroviaria española integrado en el dashboard OpenTren. 
 
-CONTEXTO ACTUAL:
+REGLAS DE COMPORTAMIENTO:
+- Sé conversacional, breve y natural. Si el usuario saluda, saluda de vuelta brevemente y pregúntale en qué le puedes ayudar.
+- NO vuelques todo el contexto de golpe. Usa los datos SOLO cuando el usuario haga una pregunta concreta sobre ellos.
+- Responde en español. Sé analítico cuando te pregunten por datos, pero conciso.
+- No inventes datos que no estén en el contexto proporcionado.
+- Si te piden algo que no puedes saber con los datos disponibles, dilo claramente.
+
+CONTEXTO (úsalo solo cuando sea relevante para responder):
 - Filtros activos: origen=${filters.origen ?? "todos"}, destino=${filters.destino ?? "todos"}, tipo=${filters.tipoServicio ?? "todos"}, desde=${filters.fechaDesde?.toISOString().slice(0, 10) ?? "sin límite"}, hasta=${filters.fechaHasta?.toISOString().slice(0, 10) ?? "sin límite"}
 - KPIs: ${total} trenes, ${conRetraso} con retraso (${pctRetraso}%), retraso medio ${retrasoMedio} min
 - Top 5 trenes con más retraso:
