@@ -53,7 +53,7 @@ export function RouteScatterChart({ data }: Props) {
         <RechartsScatter data={points}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
           <XAxis type="number" dataKey="x" name="Viajes con retraso" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} allowDecimals={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
-          <YAxis dataKey="y" name="% retraso medio" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} unit="%" label={{ value: "% retraso medio", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
+          <YAxis type="number" dataKey="y" name="% retraso medio" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} unit="%" scale="log" domain={[0.1, 'dataMax']} allowDataOverflow label={{ value: "% retraso medio (log)", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
           <ZAxis dataKey="totalViajes" range={[30, 300]} name="Total viajes" />
           <Tooltip
             content={({ payload }) => {
