@@ -47,6 +47,11 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        delay: {
+          ok: "hsl(var(--delay-ok))",
+          warn: "hsl(var(--delay-warn))",
+          severe: "hsl(var(--delay-severe))",
+        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
