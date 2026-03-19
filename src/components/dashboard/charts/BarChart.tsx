@@ -37,11 +37,11 @@ export function ServiceBarChart({ data }: Props) {
       <CardContent>
         <ResponsiveContainer width="100%" height={280}>
           <RechartsBar data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220 15% 16%)" />
-            <XAxis dataKey="tipo" stroke="hsl(220 10% 45%)" fontSize={10} />
-            <YAxis stroke="hsl(220 10% 45%)" fontSize={10} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(193 30% 16%)" />
+            <XAxis dataKey="tipo" stroke="hsl(0 0% 50%)" fontSize={10} />
+            <YAxis stroke="hsl(0 0% 50%)" fontSize={10} />
             <Tooltip
-              contentStyle={{ backgroundColor: "hsl(220 18% 10%)", border: "1px solid hsl(220 15% 16%)", borderRadius: 8, fontSize: 11 }}
+              contentStyle={{ backgroundColor: "hsl(193 50% 10%)", border: "1px solid hsl(193 30% 16%)", borderRadius: 8, fontSize: 11 }}
             />
             <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[3, 3, 0, 0]}>
               {chartData.map((entry, i) => (
