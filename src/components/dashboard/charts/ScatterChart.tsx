@@ -45,9 +45,9 @@ export function RouteScatterChart({ data }: Props) {
       <CardContent>
         <ResponsiveContainer width="100%" height={280}>
           <RechartsScatter data={points}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220 15% 16%)" />
-            <XAxis dataKey="x" name="Viajes con retraso" stroke="hsl(220 10% 45%)" fontSize={10} />
-            <YAxis dataKey="y" name="Retraso medio %" stroke="hsl(220 10% 45%)" fontSize={10} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(193 30% 16%)" />
+            <XAxis dataKey="x" name="Viajes con retraso" stroke="hsl(0 0% 50%)" fontSize={10} />
+            <YAxis dataKey="y" name="Retraso medio %" stroke="hsl(0 0% 50%)" fontSize={10} />
             <ZAxis range={[40, 400]} />
             <Tooltip
               cursor={{ strokeDasharray: "3 3" }}
