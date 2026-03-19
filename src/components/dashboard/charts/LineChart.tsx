@@ -48,8 +48,8 @@ export function TemporalLineChart({ data }: Props) {
       <ResponsiveContainer width="100%" height={280}>
         <RechartsLine data={chartData}>
           <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
-          <XAxis dataKey="fecha" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-          <YAxis stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} />
+          <XAxis dataKey="fecha" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} interval="preserveStartEnd" tickFormatter={(v: string) => v ? v.split("-").reverse().join("-") : v} label={{ value: "Fecha", position: "insideBottom", offset: -2, fontSize: 10, fill: colors.axis }} />
+          <YAxis stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} label={{ value: "Retraso medio (min)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: colors.axis, style: { textAnchor: "middle" } }} />
           <Tooltip
             contentStyle={{ backgroundColor: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 4, fontSize: 11, color: colors.tooltipText }}
           />
