@@ -1,21 +1,26 @@
 import { useMemo } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { ScatterChart as RechartsScatter, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from "recharts";
 import { CirculacionComputed } from "@/types/train";
+import { getServiceColor } from "@/lib/service-colors";
 
 interface Props {
   data: CirculacionComputed[];
 }
 
-const BIN_SIZE = 5; // 5% increments
-
 export function RouteScatterChart({ data }: Props) {
-  const chartData = useMemo(() => {
-    // Compute delay_pct per route (aggregated)
-    const routeMap = new Map<string, { total: number; delayed: number; totalPct: number }>();
+  const { points, tipos } = useMemo(() => {
+    const routeMap = new Map<string, { origen: string; destino: string; tipo: string; total: number; delayed: number; totalPct: number }>();
 
     data.forEach((c) => {
-      const key = c.route_id ?? "unknown";
-      const existing = routeMap.get(key) || { total: 0, delayed: 0, totalPct: 0 };
+      const key = `${c.rutas?.origen_nombre}-${c.rutas?.destino_nombre}`;
+      const existing = routeMap.get(key) || {
+        origen: c.rutas?.origen_nombre ?? "",
+        destino: c.rutas?.destino_nombre ?? "",
+        tipo: c.rutas?.tipo_servicio ?? "",
+        total: 0,
+        delayed: 0,
+        totalPct: 0,
+      };
       existing.total++;
       if (c.delay_minutos > 2) {
         existing.delayed++;
@@ -24,47 +29,59 @@ export function RouteScatterChart({ data }: Props) {
       routeMap.set(key, existing);
     });
 
-    // Calculate % of delayed trips per route
-    const pctValues = Array.from(routeMap.values()).map((r) => {
-      return r.total > 0 ? (r.delayed / r.total) * 100 : 0;
+    const tipoSet = new Set<string>();
+    const points = Array.from(routeMap.values()).map((r) => {
+      tipoSet.add(r.tipo);
+      return {
+        x: r.delayed,
+        y: r.delayed > 0 ? Math.round((r.totalPct / r.delayed) * 10) / 10 : 0,
+        origen: r.origen,
+        destino: r.destino,
+        tipo: r.tipo,
+        totalViajes: r.total,
+        fill: getServiceColor(r.tipo),
+      };
     });
 
-    // Find max and create bins
-    const maxPct = Math.max(...pctValues, 0);
-    const maxBin = Math.ceil(maxPct / BIN_SIZE) * BIN_SIZE;
-    const bins: { range: string; count: number }[] = [];
-
-    for (let i = 0; i <= maxBin; i += BIN_SIZE) {
-      const upper = i + BIN_SIZE;
-      bins.push({
-        range: `${i}–${upper}%`,
-        count: pctValues.filter((v) => v >= i && v < upper).length,
-      });
-    }
-
-    // Ensure at least one 0% bin if empty
-    if (bins.length === 0) {
-      bins.push({ range: "0–5%", count: 0 });
-    }
-
-    return bins;
+    return { points, tipos: Array.from(tipoSet) };
   }, [data]);
 
   return (
     <div>
-      <p className="mb-4 text-xs font-medium text-muted-foreground">Distribución de fiabilidad por ruta (% viajes con retraso)</p>
+      <p className="mb-4 text-xs font-medium text-muted-foreground">Fiabilidad por ruta</p>
       <ResponsiveContainer width="100%" height={240}>
-        <BarChart data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" vertical={false} />
-          <XAxis dataKey="range" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
-          <YAxis stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} label={{ value: "Rutas", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
+        <RechartsScatter data={points}>
+          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
+          <XAxis dataKey="x" name="Viajes con retraso" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
+          <YAxis dataKey="y" name="% retraso medio" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} unit="%" label={{ value: "% retraso medio", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
+          <ZAxis dataKey="totalViajes" range={[30, 300]} name="Total viajes" />
           <Tooltip
-            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
-            formatter={(value: number) => [`${value} rutas`, "Cantidad"]}
+            content={({ payload }) => {
+              if (!payload?.length) return null;
+              const d = payload[0].payload;
+              return (
+                <div className="rounded border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+                  <p className="font-medium text-foreground">{d.origen} → {d.destino}</p>
+                  <p className="text-muted-foreground">{d.tipo} · Total: {d.totalViajes} · Con retraso: {d.x} · Media: {d.y}%</p>
+                </div>
+              );
+            }}
           />
-          <Bar dataKey="count" name="Rutas" fill="hsl(207 70% 55%)" radius={[2, 2, 0, 0]} barSize={24} />
-        </BarChart>
+          <Scatter dataKey="y" fill="hsl(207 70% 55%)">
+            {points.map((p, i) => (
+              <circle key={i} fill={p.fill} fillOpacity={0.7} />
+            ))}
+          </Scatter>
+        </RechartsScatter>
       </ResponsiveContainer>
+      <div className="mt-2 flex flex-wrap gap-3">
+        {tipos.map((t) => (
+          <span key={t} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+            <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: getServiceColor(t) }} />
+            {t}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
