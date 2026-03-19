@@ -9,11 +9,25 @@ interface HeaderProps {
 
 export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
   return (
-    <header className="px-6 py-6 md:px-10">
+    <header className="px-6 md:px-10 py-3">
       <div className="flex items-center justify-between">
-        <span className="text-2xl font-bold tracking-tight text-foreground">
-          open<span className="text-primary">tren</span>
-        </span>
+        <div className="flex items-center">
+          <span className="text-2xl font-bold tracking-tight text-foreground">
+            Open
+          </span>
+          <span
+            className="text-2xl font-bold mx-1 text-primary select-none"
+            style={{
+              textShadow:
+                "0 0 8px hsl(var(--primary) / 0.6), 0 0 20px hsl(var(--primary) / 0.3)",
+            }}
+          >
+            ·
+          </span>
+          <span className="text-2xl font-bold tracking-tight text-foreground">
+            Tren
+          </span>
+        </div>
         <div className="flex items-center gap-4">
           {onGeneratePdf && (
             <Button
@@ -23,7 +37,11 @@ export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
               onClick={onGeneratePdf}
               disabled={pdfLoading}
             >
-              {pdfLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+              {pdfLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileDown className="h-3.5 w-3.5" />
+              )}
               Generar informe PDF
             </Button>
           )}
