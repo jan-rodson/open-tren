@@ -10,7 +10,7 @@ interface HeaderProps {
   onResetFilters?: () => void;
 }
 
-export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
+export function Header({ onGeneratePdf, pdfLoading, onResetFilters }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme, setTheme } = useTheme();
 
