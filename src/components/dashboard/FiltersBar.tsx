@@ -30,7 +30,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
   }, [rutas, filters.origen]);
 
   const tiposServicio = useMemo(
-    () => [...new Set(rutas.map((r) => r.tipo_servicio).filter(Boolean))] as string[],
+    () => ([...new Set(rutas.map((r) => r.tipo_servicio).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es")),
     [rutas]
   );
 
