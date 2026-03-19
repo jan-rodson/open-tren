@@ -67,7 +67,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
   }
 
   return (
-    <div className="px-6 py-4">
+    <div className="px-8 py-6 md:px-12">
       <div className="rounded-lg border border-border overflow-auto">
         <Table>
           <TableHeader>
