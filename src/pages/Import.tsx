@@ -2,6 +2,8 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Header } from "@/components/dashboard/Header";
+import { Footer } from "@/components/dashboard/Footer";
 
 function parseCSV(text: string): Record<string, string>[] {
   const lines = text.trim().split("\n");
@@ -24,7 +26,6 @@ async function importTable(
   const rows = parseCSV(csv);
   setLog((l) => [...l, `Parsed ${rows.length} rows for ${table}`]);
 
-  // Split CSV into chunks of ~500 rows to avoid payload limits
   const chunkSize = 500;
   const lines = csv.trim().split("\n");
   const header = lines[0];
@@ -61,55 +62,56 @@ const ImportPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background p-8">
-      <h1 className="text-2xl font-bold text-foreground mb-6">Importar CSV</h1>
+    <div className="min-h-screen bg-background flex flex-col">
+      <Header />
+      <div className="h-px bg-border mx-6 md:mx-10" />
+      <div className="flex-1 px-6 md:px-10 py-8">
+        <h1 className="text-xl font-bold text-foreground mb-6">Importar CSV</h1>
 
-      <div className="grid gap-4 md:grid-cols-2 max-w-2xl">
-        <Card className="p-4">
-          <h2 className="font-semibold text-foreground mb-2">1. Rutas</h2>
-          <p className="text-sm text-muted-foreground mb-3">Importar primero</p>
-          <input
-            type="file"
-            accept=".csv"
-            disabled={importing}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleFile("rutas", f);
-            }}
-            className="text-sm text-foreground"
-          />
-        </Card>
+        <div className="grid gap-4 md:grid-cols-2 max-w-2xl">
+          <Card className="p-4">
+            <h2 className="font-semibold text-foreground mb-2">1. Rutas</h2>
+            <p className="text-sm text-muted-foreground mb-3">Importar primero</p>
+            <input
+              type="file"
+              accept=".csv"
+              disabled={importing}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile("rutas", f);
+              }}
+              className="text-sm text-foreground"
+            />
+          </Card>
 
-        <Card className="p-4">
-          <h2 className="font-semibold text-foreground mb-2">2. Circulaciones</h2>
-          <p className="text-sm text-muted-foreground mb-3">Importar después de rutas</p>
-          <input
-            type="file"
-            accept=".csv"
-            disabled={importing}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleFile("circulaciones", f);
-            }}
-            className="text-sm text-foreground"
-          />
+          <Card className="p-4">
+            <h2 className="font-semibold text-foreground mb-2">2. Circulaciones</h2>
+            <p className="text-sm text-muted-foreground mb-3">Importar después de rutas</p>
+            <input
+              type="file"
+              accept=".csv"
+              disabled={importing}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleFile("circulaciones", f);
+              }}
+              className="text-sm text-foreground"
+            />
+          </Card>
+        </div>
+
+        <Card className="mt-6 p-4 max-w-2xl">
+          <h3 className="font-semibold text-foreground mb-2">Log</h3>
+          <div className="font-mono text-xs text-muted-foreground space-y-1 max-h-96 overflow-auto">
+            {log.length === 0 && <p>Esperando archivos...</p>}
+            {log.map((l, i) => (
+              <p key={i}>{l}</p>
+            ))}
+            {importing && <p className="animate-pulse">Importando...</p>}
+          </div>
         </Card>
       </div>
-
-      <Card className="mt-6 p-4 max-w-2xl">
-        <h3 className="font-semibold text-foreground mb-2">Log</h3>
-        <div className="font-mono text-xs text-muted-foreground space-y-1 max-h-96 overflow-auto">
-          {log.length === 0 && <p>Esperando archivos...</p>}
-          {log.map((l, i) => (
-            <p key={i}>{l}</p>
-          ))}
-          {importing && <p className="animate-pulse">Importando...</p>}
-        </div>
-      </Card>
-
-      <p className="mt-4 text-sm text-muted-foreground">
-        <a href="/" className="text-primary hover:underline">← Volver al dashboard</a>
-      </p>
+      <Footer />
     </div>
   );
 };
