@@ -11,23 +11,25 @@ export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
   return (
     <header className="px-6 md:px-10 py-3">
       <div className="flex items-center justify-between">
-        <div className="flex items-center">
-          <span className="text-2xl font-bold tracking-tight text-foreground">
-            Open
-          </span>
-          <span
-            className="text-2xl font-bold mx-1 text-primary select-none"
-            style={{
-              textShadow:
-                "0 0 8px hsl(var(--primary) / 0.6), 0 0 20px hsl(var(--primary) / 0.3)",
-            }}
-          >
-            ·
-          </span>
-          <span className="text-2xl font-bold tracking-tight text-foreground">
-            Tren
-          </span>
-          <span className="hidden sm:inline ml-4 text-xs text-muted-foreground font-normal tracking-normal">
+        <div className="flex flex-col">
+          <div className="flex items-center">
+            <span className="text-2xl font-bold tracking-tight text-foreground">
+              Open
+            </span>
+            <span
+              className="text-2xl font-bold mx-1 text-primary select-none"
+              style={{
+                textShadow:
+                  "0 0 8px hsl(var(--primary) / 0.6), 0 0 20px hsl(var(--primary) / 0.3)",
+              }}
+            >
+              ·
+            </span>
+            <span className="text-2xl font-bold tracking-tight text-foreground">
+              Tren
+            </span>
+          </div>
+          <span className="text-[11px] text-muted-foreground leading-none">
             Puntualidad de la red ferroviaria española · Datos Renfe
           </span>
         </div>
