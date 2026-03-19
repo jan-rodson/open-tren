@@ -1,28 +1,67 @@
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
-import { supabase } from "@/integrations/supabase/client";
 import { CirculacionComputed, Filters } from "@/types/train";
 
 const AI_CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
 
+/* ── Colors ── */
+const ACCENT = [227, 0, 15] as const;     // #E3000F
+const DARK = [26, 26, 26] as const;       // #1A1A1A
+const GRAY = [107, 114, 128] as const;    // #6B7280
+const LIGHT_GRAY = [245, 245, 245] as const; // #F5F5F5
+const WHITE = [255, 255, 255] as const;
+
+/* ── Helpers ── */
 function formatDate(d?: Date) {
   return d ? d.toLocaleDateString("es-ES") : "—";
 }
 
-function buildDataSummary(filters: Filters, data: CirculacionComputed[]) {
+function setColor(pdf: jsPDF, rgb: readonly [number, number, number]) {
+  pdf.setTextColor(rgb[0], rgb[1], rgb[2]);
+}
+
+function drawAccentLine(pdf: jsPDF, x: number, y: number, length: number) {
+  pdf.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+  pdf.setLineWidth(0.6);
+  pdf.line(x, y, x + length, y);
+}
+
+function wrapText(pdf: jsPDF, text: string, maxWidth: number): string[] {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (pdf.getTextWidth(test) > maxWidth) {
+      if (current) lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+function addPageNumbers(pdf: jsPDF, startPage = 2) {
+  const totalPages = pdf.getNumberOfPages();
+  const h = pdf.internal.pageSize.getHeight();
+  const w = pdf.internal.pageSize.getWidth();
+  for (let i = startPage; i <= totalPages; i++) {
+    pdf.setPage(i);
+    pdf.setFontSize(8);
+    setColor(pdf, GRAY);
+    pdf.setFont("helvetica", "normal");
+    pdf.text(`${i} / ${totalPages}`, w - 15, h - 10, { align: "right" });
+  }
+}
+
+/* ── AI Narrative ── */
+async function fetchAiNarrative(filters: Filters, data: CirculacionComputed[]): Promise<string | null> {
   const total = data.length;
   const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
   const pctRetraso = total > 0 ? ((conRetraso / total) * 100).toFixed(1) : "0";
-  const retrasoMedio =
-    total > 0
-      ? (data.reduce((s, d) => s + d.delay_minutos, 0) / total).toFixed(1)
-      : "0";
-  const retrasoPctMedio =
-    total > 0
-      ? (data.reduce((s, d) => s + d.delay_pct_trayecto, 0) / total).toFixed(1)
-      : "0";
-
-  const top10 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 10);
+  const retrasoMedio = total > 0 ? (data.reduce((s, d) => s + d.delay_minutos, 0) / total).toFixed(1) : "0";
 
   const byService: Record<string, { count: number; totalDelay: number }> = {};
   data.forEach((d) => {
@@ -32,24 +71,21 @@ function buildDataSummary(filters: Filters, data: CirculacionComputed[]) {
     byService[tipo].totalDelay += d.delay_minutos;
   });
 
-  return { total, conRetraso, pctRetraso, retrasoMedio, retrasoPctMedio, top10, byService, filters };
-}
-
-async function fetchAiNarrative(filters: Filters, data: CirculacionComputed[]): Promise<string | null> {
-  const summary = buildDataSummary(filters, data);
-  const serviceLines = Object.entries(summary.byService)
+  const serviceLines = Object.entries(byService)
     .map(([tipo, s]) => `${tipo}: ${s.count} trenes, retraso medio ${(s.totalDelay / s.count).toFixed(1)} min`)
     .join("; ");
-  const top5Lines = summary.top10.slice(0, 5).map(
+
+  const top5 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 5);
+  const top5Lines = top5.map(
     (d) => `${d.codigo_tren} (${d.rutas?.origen_nombre}→${d.rutas?.destino_nombre}): ${d.delay_minutos} min`
   ).join("; ");
 
   const prompt = `Genera un análisis ejecutivo de 3-4 párrafos cortos para un informe PDF de puntualidad ferroviaria. Datos:
 - Periodo: ${formatDate(filters.fechaDesde)} a ${formatDate(filters.fechaHasta)}
 - Filtros: origen=${filters.origen ?? "todos"}, destino=${filters.destino ?? "todos"}, tipo=${filters.tipoServicio ?? "todos"}
-- ${summary.total} circulaciones analizadas
-- ${summary.conRetraso} con retraso >2min (${summary.pctRetraso}%)
-- Retraso medio: ${summary.retrasoMedio} min (${summary.retrasoPctMedio}% del trayecto)
+- ${total} circulaciones analizadas
+- ${conRetraso} con retraso >2min (${pctRetraso}%)
+- Retraso medio: ${retrasoMedio} min
 - Por servicio: ${serviceLines}
 - Top 5 retrasos: ${top5Lines}
 
@@ -70,7 +106,6 @@ Escribe en español, tono profesional pero accesible. Incluye observaciones, pat
         stream: false,
       }),
     });
-
     if (!resp.ok) return null;
     const json = await resp.json();
     return json.choices?.[0]?.message?.content ?? null;
@@ -79,25 +114,331 @@ Escribe en español, tono profesional pero accesible. Incluye observaciones, pat
   }
 }
 
-// Wrap text into lines that fit within maxWidth
-function wrapText(pdf: jsPDF, text: string, maxWidth: number): string[] {
-  const words = text.split(" ");
-  const lines: string[] = [];
-  let current = "";
+/* ── Chart capture ── */
+async function captureCharts(): Promise<string[]> {
+  const grid = document.querySelector("[data-charts-grid]") as HTMLElement | null;
+  if (!grid) return [];
 
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (pdf.getTextWidth(test) > maxWidth) {
-      if (current) lines.push(current);
-      current = word;
-    } else {
-      current = test;
+  const chartContainers = grid.children;
+  const images: string[] = [];
+
+  for (let i = 0; i < chartContainers.length; i++) {
+    const el = chartContainers[i] as HTMLElement;
+    try {
+      const canvas = await html2canvas(el, {
+        backgroundColor: "#FFFFFF",
+        scale: 2,
+        useCORS: true,
+        logging: false,
+      });
+      images.push(canvas.toDataURL("image/png"));
+    } catch (e) {
+      console.warn(`Could not capture chart ${i}:`, e);
     }
   }
-  if (current) lines.push(current);
-  return lines;
+  return images;
 }
 
+/* ── KPI data ── */
+function computeKpis(data: CirculacionComputed[]) {
+  const total = data.length;
+  const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
+  const pctRetraso = total > 0 ? ((conRetraso / total) * 100).toFixed(1) : "0";
+  const retrasoMedio = total > 0 ? (data.reduce((s, d) => s + d.delay_minutos, 0) / total).toFixed(1) : "0";
+  const retrasoPctMedio = total > 0 ? (data.reduce((s, d) => s + d.delay_pct_trayecto, 0) / total).toFixed(1) : "0";
+  return { total, conRetraso, pctRetraso, retrasoMedio, retrasoPctMedio };
+}
+
+/* ── Page builders ── */
+
+function buildCoverPage(pdf: jsPDF, filters: Filters) {
+  const w = pdf.internal.pageSize.getWidth();
+  const h = pdf.internal.pageSize.getHeight();
+  const cx = w / 2;
+
+  // Accent line at top
+  drawAccentLine(pdf, 30, 40, w - 60);
+
+  // Logo
+  pdf.setFontSize(42);
+  pdf.setFont("helvetica", "bold");
+  setColor(pdf, DARK);
+  pdf.text("Open", cx + 1, h * 0.35, { align: "right" });
+  setColor(pdf, GRAY);
+  pdf.text("Tren", cx - 1, h * 0.35, { align: "left" });
+
+  // Subtitle
+  pdf.setFontSize(14);
+  pdf.setFont("helvetica", "normal");
+  setColor(pdf, DARK);
+  pdf.text("Informe de Puntualidad Ferroviaria", cx, h * 0.35 + 14, { align: "center" });
+
+  // Accent line below subtitle
+  drawAccentLine(pdf, cx - 40, h * 0.35 + 20, 80);
+
+  // Generation date
+  pdf.setFontSize(10);
+  setColor(pdf, GRAY);
+  pdf.text(`Generado el ${new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}`, cx, h * 0.50, { align: "center" });
+
+  // Filters summary
+  const filterParts: string[] = [];
+  if (filters.origen) filterParts.push(`Origen: ${filters.origen}`);
+  if (filters.destino) filterParts.push(`Destino: ${filters.destino}`);
+  if (filters.tipoServicio) filterParts.push(`Servicio: ${filters.tipoServicio}`);
+  if (filters.fechaDesde) filterParts.push(`Desde: ${formatDate(filters.fechaDesde)}`);
+  if (filters.fechaHasta) filterParts.push(`Hasta: ${formatDate(filters.fechaHasta)}`);
+
+  if (filterParts.length > 0) {
+    pdf.setFontSize(9);
+    setColor(pdf, GRAY);
+    pdf.text("Filtros aplicados:", cx, h * 0.55, { align: "center" });
+    pdf.text(filterParts.join("  ·  "), cx, h * 0.55 + 6, { align: "center" });
+  } else {
+    pdf.setFontSize(9);
+    setColor(pdf, GRAY);
+    pdf.text("Sin filtros aplicados — Todos los datos", cx, h * 0.55, { align: "center" });
+  }
+
+  // Bottom accent line
+  drawAccentLine(pdf, 30, h - 40, w - 60);
+
+  // Bottom text
+  pdf.setFontSize(8);
+  setColor(pdf, GRAY);
+  pdf.text("Datos Renfe · opentren.es", cx, h - 34, { align: "center" });
+}
+
+function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narrative: string | null) {
+  const w = pdf.internal.pageSize.getWidth();
+  const margin = 20;
+  const textMaxW = w - margin * 2;
+  let y = 30;
+
+  // Section title
+  pdf.setFontSize(16);
+  pdf.setFont("helvetica", "bold");
+  setColor(pdf, ACCENT);
+  pdf.text("Resumen Ejecutivo", margin, y);
+  y += 3;
+  drawAccentLine(pdf, margin, y, 50);
+  y += 14;
+
+  // KPI Cards — 2x2 grid
+  const kpis = computeKpis(data);
+  const cardW = (textMaxW - 10) / 2;
+  const cardH = 32;
+  const cards = [
+    { label: "CIRCULACIONES ANALIZADAS", value: kpis.total.toLocaleString("es-ES") },
+    { label: "CON RETRASO (>2 MIN)", value: `${kpis.conRetraso.toLocaleString("es-ES")} (${kpis.pctRetraso}%)` },
+    { label: "RETRASO MEDIO", value: `${kpis.retrasoMedio} min` },
+    { label: "% MEDIO DEL TRAYECTO", value: `${kpis.retrasoPctMedio}%` },
+  ];
+
+  for (let i = 0; i < cards.length; i++) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const cx = margin + col * (cardW + 10);
+    const cy = y + row * (cardH + 8);
+
+    // Card background
+    pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
+    pdf.roundedRect(cx, cy, cardW, cardH, 2, 2, "F");
+
+    // Accent left bar
+    pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+    pdf.rect(cx, cy, 2, cardH, "F");
+
+    // Value
+    pdf.setFontSize(20);
+    pdf.setFont("helvetica", "bold");
+    setColor(pdf, DARK);
+    pdf.text(cards[i].value, cx + 10, cy + 15);
+
+    // Label
+    pdf.setFontSize(7);
+    pdf.setFont("helvetica", "normal");
+    setColor(pdf, GRAY);
+    pdf.text(cards[i].label, cx + 10, cy + 24);
+  }
+
+  y += (cardH + 8) * 2 + 15;
+
+  // AI Narrative
+  if (narrative) {
+    pdf.setFontSize(12);
+    pdf.setFont("helvetica", "bold");
+    setColor(pdf, ACCENT);
+    pdf.text("Análisis", margin, y);
+    y += 3;
+    drawAccentLine(pdf, margin, y, 30);
+    y += 10;
+
+    pdf.setFontSize(9.5);
+    pdf.setFont("helvetica", "normal");
+    setColor(pdf, DARK);
+    const paragraphs = narrative.split("\n").filter((p) => p.trim());
+    for (const para of paragraphs) {
+      const lines = wrapText(pdf, para.trim(), textMaxW);
+      for (const line of lines) {
+        if (y > 275) { pdf.addPage(); y = 30; }
+        pdf.text(line, margin, y);
+        y += 5;
+      }
+      y += 3;
+    }
+  }
+}
+
+const CHART_TITLES = [
+  { title: "Retraso por Ruta", desc: "Comparativa del retraso medio en minutos para cada ruta y tipo de servicio." },
+  { title: "Retraso por Tipo de Servicio", desc: "Distribución del retraso medio agrupado por tipo de servicio ferroviario." },
+  { title: "Distribución de Retrasos", desc: "Histograma mostrando la frecuencia de trenes según franjas de retraso." },
+  { title: "Evolución Temporal", desc: "Tendencia del retraso medio a lo largo del periodo analizado." },
+];
+
+function buildChartPages(pdf: jsPDF, chartImages: string[]) {
+  const w = pdf.internal.pageSize.getWidth();
+  const margin = 20;
+  const contentW = w - margin * 2;
+
+  // Two charts per page
+  for (let i = 0; i < chartImages.length; i++) {
+    if (i % 2 === 0) {
+      pdf.addPage();
+    }
+
+    const isFirst = i % 2 === 0;
+    let y = isFirst ? 30 : 155;
+
+    // Section title on first chart of page
+    if (isFirst) {
+      pdf.setFontSize(16);
+      pdf.setFont("helvetica", "bold");
+      setColor(pdf, ACCENT);
+      pdf.text("Análisis Gráfico", margin, y);
+      y += 3;
+      drawAccentLine(pdf, margin, y, 50);
+      y += 14;
+    }
+
+    const meta = CHART_TITLES[i] ?? { title: `Gráfico ${i + 1}`, desc: "" };
+
+    // Chart title
+    pdf.setFontSize(11);
+    pdf.setFont("helvetica", "bold");
+    setColor(pdf, DARK);
+    pdf.text(meta.title, margin, y);
+    y += 5;
+
+    // Description
+    pdf.setFontSize(8);
+    pdf.setFont("helvetica", "normal");
+    setColor(pdf, GRAY);
+    pdf.text(meta.desc, margin, y);
+    y += 6;
+
+    // Chart image
+    const img = new Image();
+    img.src = chartImages[i];
+    const imgH = 95;
+    pdf.addImage(chartImages[i], "PNG", margin, y, contentW, imgH);
+  }
+}
+
+function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
+  pdf.addPage();
+  const w = pdf.internal.pageSize.getWidth();
+  const margin = 20;
+  let y = 30;
+
+  // Section title
+  pdf.setFontSize(16);
+  pdf.setFont("helvetica", "bold");
+  setColor(pdf, ACCENT);
+  pdf.text("Top 10 Trenes con Mayor Retraso", margin, y);
+  y += 3;
+  drawAccentLine(pdf, margin, y, 50);
+  y += 14;
+
+  const top10 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 10);
+
+  // Table config
+  const cols = [
+    { label: "Código", x: margin, w: 25 },
+    { label: "Origen", x: margin + 25, w: 35 },
+    { label: "Destino", x: margin + 60, w: 35 },
+    { label: "Servicio", x: margin + 95, w: 25 },
+    { label: "Fecha", x: margin + 120, w: 22 },
+    { label: "Salida", x: margin + 142, w: 16 },
+    { label: "Retraso", x: margin + 158, w: 16 },
+  ];
+  const tableW = w - margin * 2;
+  const rowH = 8;
+
+  // Header row
+  pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+  pdf.rect(margin, y - 1, tableW, rowH + 1, "F");
+  pdf.setFontSize(7.5);
+  pdf.setFont("helvetica", "bold");
+  setColor(pdf, WHITE);
+  cols.forEach((col) => pdf.text(col.label, col.x + 2, y + 5));
+  y += rowH + 1;
+
+  // Data rows
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(7.5);
+
+  top10.forEach((d, idx) => {
+    // Alternating row background
+    if (idx % 2 === 0) {
+      pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
+      pdf.rect(margin, y - 1, tableW, rowH, "F");
+    }
+
+    setColor(pdf, DARK);
+    const row = [
+      d.codigo_tren ?? "—",
+      (d.rutas?.origen_nombre ?? "—").slice(0, 20),
+      (d.rutas?.destino_nombre ?? "—").slice(0, 20),
+      (d.rutas?.tipo_servicio ?? "—").slice(0, 12),
+      d.fecha ?? "—",
+      d.hora_salida?.slice(0, 5) ?? "—",
+      `${d.delay_minutos} min`,
+    ];
+
+    row.forEach((v, i) => pdf.text(v, cols[i].x + 2, y + 5));
+    y += rowH;
+  });
+
+  // Bottom line
+  pdf.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+  pdf.setLineWidth(0.4);
+  pdf.line(margin, y, margin + tableW, y);
+}
+
+function buildLastPage(pdf: jsPDF) {
+  pdf.addPage();
+  const w = pdf.internal.pageSize.getWidth();
+  const h = pdf.internal.pageSize.getHeight();
+  const cx = w / 2;
+
+  drawAccentLine(pdf, 30, h / 2 - 20, w - 60);
+
+  pdf.setFontSize(12);
+  pdf.setFont("helvetica", "bold");
+  setColor(pdf, DARK);
+  pdf.text("OpenTren", cx, h / 2, { align: "center" });
+
+  pdf.setFontSize(9);
+  pdf.setFont("helvetica", "normal");
+  setColor(pdf, GRAY);
+  pdf.text("Datos Renfe · opentren.es", cx, h / 2 + 8, { align: "center" });
+
+  drawAccentLine(pdf, 30, h / 2 + 16, w - 60);
+}
+
+/* ── Main export ── */
 export async function generatePdfReport(
   filters: Filters,
   data: CirculacionComputed[],
@@ -106,155 +447,32 @@ export async function generatePdfReport(
   onStatus?.("Generando análisis con IA…");
   const narrative = await fetchAiNarrative(filters, data);
 
+  onStatus?.("Capturando gráficos…");
+  const chartImages = await captureCharts();
+
   onStatus?.("Construyendo PDF…");
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  const w = pdf.internal.pageSize.getWidth();
-  const textMaxW = w - 30;
-  let y = 20;
 
-  // Title
-  pdf.setFontSize(18);
-  pdf.setFont("helvetica", "bold");
-  pdf.text("Informe de Puntualidad — OpenTren", w / 2, y, { align: "center" });
-  y += 12;
+  // Page 1: Cover
+  buildCoverPage(pdf, filters);
 
-  // Date + filters
-  pdf.setFontSize(9);
-  pdf.setFont("helvetica", "normal");
-  pdf.text(`Generado: ${new Date().toLocaleString("es-ES")}`, 15, y);
-  y += 6;
-  pdf.text(
-    `Filtros: Origen=${filters.origen ?? "todos"} | Destino=${filters.destino ?? "todos"} | Tipo=${filters.tipoServicio ?? "todos"} | Desde=${formatDate(filters.fechaDesde)} | Hasta=${formatDate(filters.fechaHasta)}`,
-    15,
-    y
-  );
-  y += 10;
+  // Page 2: Executive summary + KPIs + AI narrative
+  pdf.addPage();
+  buildExecutiveSummaryPage(pdf, data, narrative);
 
-  // AI Narrative
-  if (narrative) {
-    pdf.setFontSize(11);
-    pdf.setFont("helvetica", "bold");
-    pdf.text("Análisis ejecutivo", 15, y);
-    y += 7;
-
-    pdf.setFontSize(9);
-    pdf.setFont("helvetica", "normal");
-    const paragraphs = narrative.split("\n").filter((p) => p.trim());
-    for (const para of paragraphs) {
-      const lines = wrapText(pdf, para.trim(), textMaxW);
-      for (const line of lines) {
-        if (y > 275) { pdf.addPage(); y = 20; }
-        pdf.text(line, 15, y);
-        y += 4.5;
-      }
-      y += 3;
-    }
-    y += 5;
+  // Pages 3-4: Charts (2 per page)
+  if (chartImages.length > 0) {
+    buildChartPages(pdf, chartImages);
   }
 
-  // KPIs
-  const total = data.length;
-  const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
-  const pctRetraso = total > 0 ? ((conRetraso / total) * 100).toFixed(1) : "0";
-  const retrasoMedio =
-    total > 0
-      ? (data.reduce((s, d) => s + d.delay_minutos, 0) / total).toFixed(1)
-      : "0";
-  const retrasoPctMedio =
-    total > 0
-      ? (data.reduce((s, d) => s + d.delay_pct_trayecto, 0) / total).toFixed(1)
-      : "0";
+  // Table page
+  buildTablePage(pdf, data);
 
-  pdf.setFontSize(11);
-  pdf.setFont("helvetica", "bold");
-  pdf.text("Resumen de KPIs", 15, y);
-  y += 7;
-  pdf.setFontSize(9);
-  pdf.setFont("helvetica", "normal");
-  const kpis = [
-    `Total trenes: ${total.toLocaleString("es-ES")}`,
-    `Con retraso (>2 min): ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%)`,
-    `Retraso medio: ${retrasoMedio} min`,
-    `% medio del trayecto: ${retrasoPctMedio}%`,
-  ];
-  kpis.forEach((k) => {
-    pdf.text(`• ${k}`, 20, y);
-    y += 5;
-  });
-  y += 5;
+  // Last page
+  buildLastPage(pdf);
 
-  // Charts
-  onStatus?.("Capturando gráficos…");
-  const chartGrid = document.querySelector("[data-charts-grid]") as HTMLElement | null;
-  if (chartGrid) {
-    try {
-      const canvas = await html2canvas(chartGrid, {
-        backgroundColor: "#0a0a0a",
-        scale: 2,
-        useCORS: true,
-        logging: false,
-      });
-      const imgData = canvas.toDataURL("image/png");
-      const imgW = w - 30;
-      const imgH = (canvas.height / canvas.width) * imgW;
-
-      if (y + imgH > 270) { pdf.addPage(); y = 20; }
-
-      pdf.setFontSize(11);
-      pdf.setFont("helvetica", "bold");
-      pdf.text("Gráficos", 15, y);
-      y += 5;
-      pdf.addImage(imgData, "PNG", 15, y, imgW, imgH);
-      y += imgH + 10;
-    } catch (e) {
-      console.warn("Could not capture charts:", e);
-    }
-  }
-
-  // Top 10
-  if (y > 230) { pdf.addPage(); y = 20; }
-  pdf.setFontSize(11);
-  pdf.setFont("helvetica", "bold");
-  pdf.text("Top 10 trenes con más retraso", 15, y);
-  y += 7;
-
-  pdf.setFontSize(8);
-  pdf.setFont("helvetica", "normal");
-
-  const cols = [15, 35, 75, 115, 140, 160, 180];
-  const headers = ["Código", "Origen", "Destino", "Fecha", "Salida", "Retraso", "% tray."];
-  pdf.setFont("helvetica", "bold");
-  headers.forEach((h, i) => pdf.text(h, cols[i], y));
-  y += 1;
-  pdf.setDrawColor(100);
-  pdf.line(15, y, w - 15, y);
-  y += 4;
-
-  pdf.setFont("helvetica", "normal");
-  const top10 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 10);
-  top10.forEach((d) => {
-    if (y > 280) { pdf.addPage(); y = 20; }
-    const row = [
-      d.codigo_tren ?? "—",
-      (d.rutas?.origen_nombre ?? "—").slice(0, 22),
-      (d.rutas?.destino_nombre ?? "—").slice(0, 22),
-      d.fecha ?? "—",
-      d.hora_salida?.slice(0, 5) ?? "—",
-      `${d.delay_minutos} min`,
-      `${d.delay_pct_trayecto}%`,
-    ];
-    row.forEach((v, i) => pdf.text(v, cols[i], y));
-    y += 5;
-  });
-
-  // Footer on all pages
-  const totalPages = pdf.getNumberOfPages();
-  for (let i = 1; i <= totalPages; i++) {
-    pdf.setPage(i);
-    pdf.setFontSize(7);
-    pdf.setTextColor(120);
-    pdf.text("Datos extraídos de OpenTren", w / 2, pdf.internal.pageSize.getHeight() - 10, { align: "center" });
-  }
+  // Page numbers (skip cover)
+  addPageNumbers(pdf, 2);
 
   pdf.save("informe-opentren.pdf");
 }
