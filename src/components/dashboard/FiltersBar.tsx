@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
+import { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -36,95 +38,95 @@ export function FiltersBar({ rutas, filters, onFiltersChange, onApply }: Filters
   const update = (partial: Partial<Filters>) =>
     onFiltersChange({ ...filters, ...partial });
 
+  const dateRange: DateRange | undefined =
+    filters.fechaDesde || filters.fechaHasta
+      ? { from: filters.fechaDesde, to: filters.fechaHasta }
+      : undefined;
+
+  const handleDateRangeChange = (range: DateRange | undefined) => {
+    update({ fechaDesde: range?.from, fechaHasta: range?.to });
+  };
+
+  const formatDateRange = () => {
+    if (!dateRange?.from) return "Seleccionar periodo";
+    if (!dateRange.to) return format(dateRange.from, "dd MMM yyyy", { locale: es });
+    return `${format(dateRange.from, "dd MMM", { locale: es })} – ${format(dateRange.to, "dd MMM yyyy", { locale: es })}`;
+  };
+
   return (
-    <div className="flex flex-wrap items-end gap-4 px-8 py-5 md:px-12">
-      <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Origen</label>
-        <Select
-          value={filters.origen ?? "all"}
-          onValueChange={(v) => update({ origen: v === "all" ? null : v, destino: null })}
-        >
-          <SelectTrigger className="w-[180px] bg-card">
-            <SelectValue placeholder="Todos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            {origenes.map((o) => (
-              <SelectItem key={o} value={o}>{o}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <div className="flex flex-wrap items-end gap-3 px-6 py-4 md:px-10">
+      <FilterSelect
+        label="Origen"
+        value={filters.origen ?? "all"}
+        onChange={(v) => update({ origen: v === "all" ? null : v, destino: null })}
+        options={origenes}
+      />
+      <FilterSelect
+        label="Destino"
+        value={filters.destino ?? "all"}
+        onChange={(v) => update({ destino: v === "all" ? null : v })}
+        options={destinos}
+      />
 
-      <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Destino</label>
-        <Select
-          value={filters.destino ?? "all"}
-          onValueChange={(v) => update({ destino: v === "all" ? null : v })}
-        >
-          <SelectTrigger className="w-[180px] bg-card">
-            <SelectValue placeholder="Todos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            {destinos.map((d) => (
-              <SelectItem key={d} value={d}>{d}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Fecha desde</label>
+      <div className="space-y-1.5">
+        <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Periodo</label>
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="outline" className={cn("w-[160px] justify-start bg-card text-left font-normal", !filters.fechaDesde && "text-muted-foreground")}>
-              <CalendarIcon className="mr-2 h-4 w-4" />
-              {filters.fechaDesde ? format(filters.fechaDesde, "dd/MM/yyyy") : "Seleccionar"}
+            <Button
+              variant="outline"
+              className={cn(
+                "w-[240px] justify-start bg-card text-left text-sm font-normal",
+                !dateRange?.from && "text-muted-foreground"
+              )}
+            >
+              <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+              {formatDateRange()}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
-            <Calendar mode="single" selected={filters.fechaDesde} onSelect={(d) => update({ fechaDesde: d ?? undefined })} className="p-3 pointer-events-auto" />
+            <Calendar
+              mode="range"
+              selected={dateRange}
+              onSelect={handleDateRangeChange}
+              numberOfMonths={2}
+              className="p-3 pointer-events-auto"
+            />
           </PopoverContent>
         </Popover>
       </div>
 
-      <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Fecha hasta</label>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="outline" className={cn("w-[160px] justify-start bg-card text-left font-normal", !filters.fechaHasta && "text-muted-foreground")}>
-              <CalendarIcon className="mr-2 h-4 w-4" />
-              {filters.fechaHasta ? format(filters.fechaHasta, "dd/MM/yyyy") : "Seleccionar"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
-            <Calendar mode="single" selected={filters.fechaHasta} onSelect={(d) => update({ fechaHasta: d ?? undefined })} className="p-3 pointer-events-auto" />
-          </PopoverContent>
-        </Popover>
-      </div>
+      <FilterSelect
+        label="Tipo servicio"
+        value={filters.tipoServicio ?? "all"}
+        onChange={(v) => update({ tipoServicio: v === "all" ? null : v })}
+        options={tiposServicio}
+        width="w-[140px]"
+      />
 
-      <div className="space-y-1">
-        <label className="text-xs text-muted-foreground">Tipo de servicio</label>
-        <Select
-          value={filters.tipoServicio ?? "all"}
-          onValueChange={(v) => update({ tipoServicio: v === "all" ? null : v })}
-        >
-          <SelectTrigger className="w-[160px] bg-card">
-            <SelectValue placeholder="Todos" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            {tiposServicio.map((t) => (
-              <SelectItem key={t} value={t}>{t}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Button onClick={onApply} className="bg-primary text-primary-foreground hover:bg-primary/90">
-        Aplicar filtros
+      <Button onClick={onApply} size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold uppercase tracking-wider">
+        Aplicar
       </Button>
+    </div>
+  );
+}
+
+function FilterSelect({
+  label, value, onChange, options, width = "w-[160px]"
+}: { label: string; value: string; onChange: (v: string) => void; options: string[]; width?: string }) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{label}</label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className={cn(width, "bg-card text-sm")}>
+          <SelectValue placeholder="Todos" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Todos</SelectItem>
+          {options.map((o) => (
+            <SelectItem key={o} value={o}>{o}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

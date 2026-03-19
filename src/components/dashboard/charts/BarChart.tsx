@@ -8,8 +8,8 @@ interface Props {
 }
 
 function getBarColor(delayMin: number): string {
-  if (delayMin <= 2) return "hsl(142 71% 45%)";
-  if (delayMin <= 10) return "hsl(45 93% 47%)";
+  if (delayMin <= 2) return "hsl(160 60% 45%)";
+  if (delayMin <= 10) return "hsl(38 80% 55%)";
   return "hsl(357 100% 45%)";
 }
 
@@ -32,18 +32,18 @@ export function ServiceBarChart({ data }: Props) {
   return (
     <Card className="bg-card border-border">
       <CardHeader className="pb-2">
-        <CardTitle className="text-xs uppercase tracking-[0.15em] font-medium text-muted-foreground">Retraso medio por tipo de servicio</CardTitle>
+        <CardTitle className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Retraso medio por tipo de servicio</CardTitle>
       </CardHeader>
       <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={280}>
           <RechartsBar data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(230 14% 22%)" />
-            <XAxis dataKey="tipo" stroke="hsl(220 9% 46%)" fontSize={11} />
-            <YAxis stroke="hsl(220 9% 46%)" fontSize={11} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220 15% 16%)" />
+            <XAxis dataKey="tipo" stroke="hsl(220 10% 45%)" fontSize={10} />
+            <YAxis stroke="hsl(220 10% 45%)" fontSize={10} />
             <Tooltip
-              contentStyle={{ backgroundColor: "hsl(230 18% 13%)", border: "1px solid hsl(230 14% 22%)", borderRadius: 8, fontSize: 12 }}
+              contentStyle={{ backgroundColor: "hsl(220 18% 10%)", border: "1px solid hsl(220 15% 16%)", borderRadius: 8, fontSize: 11 }}
             />
-            <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[4, 4, 0, 0]}>
+            <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[3, 3, 0, 0]}>
               {chartData.map((entry, i) => (
                 <Cell key={i} fill={getBarColor(entry.retrasoMedio)} />
               ))}
