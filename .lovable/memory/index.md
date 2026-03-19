@@ -4,18 +4,19 @@ Updated: now
 OpenTren - Spanish railway punctuality dashboard (Renfe)
 
 ## Design System
-- Dark mode only, clean clinical aesthetic inspired by biotxai
-- Font: Inter (sans-serif), weights 300-800
-- Palette from biotxai: #070707 bg, #0D3C48 dark teal cards, #AADCEA light teal secondary, #E7D7B4 beige accent, #A95933 copper, #9E9F9F/#5D5D5D grays
-- Primary: Renfe red (357 100% 45%)
-- Background: hsl(0 0% 3%), Card: hsl(193 50% 10%)
-- Border: hsl(193 30% 16%), Muted text: hsl(0 0% 62%)
-- Secondary: hsl(197 58% 79%) light teal, Accent: hsl(42 51% 80%) beige
-- Labels: text-[10px] font-semibold uppercase tracking-[0.2em]
-- KPI values: text-3xl font-extrabold tracking-tight
-- Delay colors: green hsl(160 60% 45%), beige hsl(42 51% 80%), red hsl(357 100% 45%)
-- Chart grid: hsl(193 30% 16%), axis: hsl(0 0% 50%)
-- No serif fonts, no gradients, no animations
+- Dark mode only, biotxai-inspired clean clinical aesthetic
+- Font: Inter (sans-serif), weights 300-900
+- Fully neutral palette — NO tinted cards
+- Background: hsl(0 0% 4%), Card: hsl(0 0% 8%), Border: hsl(0 0% 14%)
+- Foreground: hsl(0 0% 96%), Muted: hsl(0 0% 45%)
+- Primary: white-on-dark (hsl(0 0% 96%)) — NOT red
+- Data colors: red hsl(4 80% 52%), blue hsl(207 70% 55%), green hsl(152 55% 50%), amber hsl(38 65% 60%), copper hsl(21 54% 50%)
+- Delay: green (≤2min), amber (2-10min), red (>10min) — shown as dots in table
+- Charts: no card wrappers, just label + chart. Grid separated by 1px border lines
+- Labels: text-xs font-medium text-muted-foreground (NOT uppercase)
+- KPIs: inline flex, no cards, text-2xl font-bold
+- Filters: inline compact h-8 selects, no labels above, bg-transparent
+- No gradients, no animations, no card borders on charts
 - Filters apply automatically (no "Apply" button)
 
 ## Backend
