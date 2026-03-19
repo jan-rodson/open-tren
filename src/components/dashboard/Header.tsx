@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 interface HeaderProps {
   onGeneratePdf?: () => void;
   pdfLoading?: boolean;
+  onResetFilters?: () => void;
 }
 
 export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
