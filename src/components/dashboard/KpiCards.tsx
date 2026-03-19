@@ -10,13 +10,15 @@ interface KpiCardsProps {
 function KpiCard({ label, value, isLoading }: { label: string; value: string; isLoading: boolean }) {
   return (
     <Card className="bg-card border-border">
-      <CardContent className="p-4">
+      <CardContent className="p-5 md:p-6">
+        <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">{label}</p>
         {isLoading ? (
-          <Skeleton className="h-8 w-20" />
+          <Skeleton className="h-9 w-24" />
         ) : (
-          <p className="text-2xl font-bold text-foreground">{value}</p>
+          <p className="text-3xl font-bold text-foreground" style={{ fontFamily: 'var(--font-display)' }}>
+            {value}
+          </p>
         )}
-        <p className="mt-1 text-xs text-muted-foreground">{label}</p>
       </CardContent>
     </Card>
   );
@@ -34,12 +36,12 @@ export function KpiCards({ data, isLoading }: KpiCardsProps) {
     : "0";
 
   return (
-    <div className="grid grid-cols-2 gap-4 px-6 py-4 md:grid-cols-5">
+    <div className="grid grid-cols-2 gap-4 px-8 py-6 md:grid-cols-5 md:px-12">
       <KpiCard label="Total trenes" value={String(total)} isLoading={isLoading} />
-      <KpiCard label="Trenes con retraso" value={String(conRetraso)} isLoading={isLoading} />
-      <KpiCard label="% trenes con retraso" value={`${pctRetraso}%`} isLoading={isLoading} />
-      <KpiCard label="Retraso medio (min)" value={`${retrasoMedio}`} isLoading={isLoading} />
-      <KpiCard label="Retraso medio (% trayecto)" value={`${retrasoPctMedio}%`} isLoading={isLoading} />
+      <KpiCard label="Con retraso" value={String(conRetraso)} isLoading={isLoading} />
+      <KpiCard label="% con retraso" value={`${pctRetraso}%`} isLoading={isLoading} />
+      <KpiCard label="Retraso medio" value={`${retrasoMedio} min`} isLoading={isLoading} />
+      <KpiCard label="% trayecto" value={`${retrasoPctMedio}%`} isLoading={isLoading} />
     </div>
   );
 }

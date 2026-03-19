@@ -37,7 +37,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange, onApply }: Filters
     onFiltersChange({ ...filters, ...partial });
 
   return (
-    <div className="flex flex-wrap items-end gap-3 border-b border-border px-6 py-4">
+    <div className="flex flex-wrap items-end gap-4 px-8 py-5 md:px-12">
       <div className="space-y-1">
         <label className="text-xs text-muted-foreground">Origen</label>
         <Select

@@ -44,7 +44,7 @@ export function TemporalLineChart({ data }: Props) {
   return (
     <Card className="bg-card border-border">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">Evolución temporal del retraso</CardTitle>
+        <CardTitle className="text-xs uppercase tracking-[0.15em] font-medium text-muted-foreground">Evolución temporal del retraso</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
