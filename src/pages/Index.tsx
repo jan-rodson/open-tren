@@ -33,12 +33,15 @@ const Index = () => {
 
   const handlePdf = useCallback(async () => {
     setPdfLoading(true);
+    const toastId = toast.loading("Preparando informe…");
     try {
-      await generatePdfReport(filters, computed);
-      toast.success("Informe PDF generado");
+      await generatePdfReport(filters, computed, (status) => {
+        toast.loading(status, { id: toastId });
+      });
+      toast.success("Informe PDF generado", { id: toastId });
     } catch (e) {
       console.error(e);
-      toast.error("Error generando el PDF");
+      toast.error("Error generando el PDF", { id: toastId });
     } finally {
       setPdfLoading(false);
     }
