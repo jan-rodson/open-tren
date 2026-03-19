@@ -32,9 +32,11 @@ export function RouteScatterChart({ data }: Props) {
     const tipoSet = new Set<string>();
     const points = Array.from(routeMap.values()).map((r) => {
       tipoSet.add(r.tipo);
+      const yVal = r.delayed > 0 ? Math.round((r.totalPct / r.delayed) * 10) / 10 : 0;
       return {
         x: r.delayed,
-        y: r.delayed > 0 ? Math.round((r.totalPct / r.delayed) * 10) / 10 : 0,
+        y: yVal,
+        sqrtY: Math.sqrt(yVal),
         origen: r.origen,
         destino: r.destino,
         tipo: r.tipo,
@@ -48,12 +50,12 @@ export function RouteScatterChart({ data }: Props) {
 
   return (
     <div>
-      <p className="mb-4 text-xs font-medium text-muted-foreground">Fiabilidad por ruta</p>
+      <p className="mb-4 text-xs font-medium text-muted-foreground">Fiabilidad por ruta — escala √</p>
       <ResponsiveContainer width="100%" height={240}>
         <RechartsScatter data={points}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
           <XAxis type="number" dataKey="x" name="Viajes con retraso" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} allowDecimals={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
-          <YAxis type="number" dataKey="y" name="% retraso medio" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} unit="%" domain={[0, 'dataMax']} label={{ value: "% retraso medio", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
+          <YAxis type="number" dataKey="sqrtY" name="% retraso medio" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} tickFormatter={(v: number) => `${Math.round(v * v)}%`} label={{ value: "% retraso medio (√)", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
           <ZAxis dataKey="totalViajes" range={[30, 300]} name="Total viajes" />
           <Tooltip
             content={({ payload }) => {
@@ -67,7 +69,7 @@ export function RouteScatterChart({ data }: Props) {
               );
             }}
           />
-          <Scatter dataKey="y" fill="hsl(207 70% 55%)">
+          <Scatter dataKey="sqrtY" fill="hsl(207 70% 55%)">
             {points.map((p, i) => (
               <circle key={i} fill={p.fill} fillOpacity={0.7} />
             ))}
