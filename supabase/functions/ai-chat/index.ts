@@ -147,7 +147,8 @@ serve(async (req) => {
         model: "google/gemini-2.5-flash",
         messages,
         tools: [QUERY_TOOL],
-        stream: false, // non-streaming for tool call detection
+        tool_choice: "auto",
+        stream: false,
       }),
     });
 
