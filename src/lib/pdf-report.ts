@@ -272,24 +272,26 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
     const cx = margin + col * (cardW + gap);
     const cy = y + row * (cardH + gap);
 
-    // Dark card background
-    pdf.setFillColor(CARD_SURFACE[0], CARD_SURFACE[1], CARD_SURFACE[2]);
-    pdf.roundedRect(cx, cy, cardW, cardH, 2, 2, "F");
+    // Light card background with border
+    pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
+    pdf.setDrawColor(220, 220, 220);
+    pdf.setLineWidth(0.3);
+    pdf.roundedRect(cx, cy, cardW, cardH, 2, 2, "FD");
 
     // Accent left bar
     pdf.setFillColor(MID[0], MID[1], MID[2]);
     pdf.rect(cx, cy, 1.5, cardH, "F");
 
-    // Value — large bold white
+    // Value — large bold dark
     pdf.setFontSize(22);
     pdf.setFont("helvetica", "bold");
-    pdf.setTextColor(255, 255, 255);
+    setColor(pdf, DARK);
     pdf.text(cards[i].value, cx + 10, cy + 16);
 
     // Label — small uppercase tracked
     pdf.setFontSize(6);
     pdf.setFont("helvetica", "normal");
-    pdf.setTextColor(107, 114, 128);
+    setColor(pdf, GRAY);
     pdf.setCharSpace(0.6);
     pdf.text(cards[i].label, cx + 10, cy + 26);
     pdf.setCharSpace(0);
