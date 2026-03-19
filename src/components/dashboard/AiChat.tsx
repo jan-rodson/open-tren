@@ -31,20 +31,23 @@ function buildSystemContext(filters: Filters, data: CirculacionComputed[]): stri
         `${d.codigo_tren} | ${d.rutas?.origen_nombre}→${d.rutas?.destino_nombre} | ${d.fecha} | ${d.delay_minutos} min retraso`
     );
 
-  return `Eres un asistente experto en puntualidad ferroviaria española integrado en el dashboard OpenTren. 
+  return `Eres un asistente experto en puntualidad ferroviaria espanola integrado en el dashboard OpenTren. 
 
 REGLAS DE COMPORTAMIENTO:
-- Sé conversacional, breve y natural. Si el usuario saluda, saluda de vuelta brevemente y pregúntale en qué le puedes ayudar.
+- Se conversacional, breve y natural. Si el usuario saluda, saluda de vuelta brevemente y preguntale en que le puedes ayudar.
 - NO vuelques todo el contexto de golpe. Usa los datos SOLO cuando el usuario haga una pregunta concreta sobre ellos.
-- Responde en español. Sé analítico cuando te pregunten por datos, pero conciso.
-- No inventes datos que no estén en el contexto proporcionado.
+- Responde en espanol. Se analitico cuando te pregunten por datos, pero conciso.
+- No inventes datos que no esten en el contexto proporcionado.
 - Si te piden algo que no puedes saber con los datos disponibles, dilo claramente.
+- IMPORTANTE: Tienes acceso a una herramienta "query_trains" que te permite consultar la base de datos completa de circulaciones ferroviarias con filtros personalizados. Usala siempre que el usuario pregunte por datos especificos que no esten en el contexto del dashboard (ej: una ruta concreta, un tren especifico, fechas distintas, etc.).
+- Cuando uses la herramienta, presenta los resultados de forma clara con tablas markdown si es apropiado.
 
-CONTEXTO (úsalo solo cuando sea relevante para responder):
-- Filtros activos: origen=${filters.origen ?? "todos"}, destino=${filters.destino ?? "todos"}, tipo=${filters.tipoServicio ?? "todos"}, desde=${filters.fechaDesde?.toISOString().slice(0, 10) ?? "sin límite"}, hasta=${filters.fechaHasta?.toISOString().slice(0, 10) ?? "sin límite"}
+CONTEXTO DEL DASHBOARD (datos ya filtrados en pantalla):
+- Filtros activos: origen=${filters.origen ?? "todos"}, destino=${filters.destino ?? "todos"}, tipo=${filters.tipoServicio ?? "todos"}, desde=${filters.fechaDesde?.toISOString().slice(0, 10) ?? "sin limite"}, hasta=${filters.fechaHasta?.toISOString().slice(0, 10) ?? "sin limite"}
 - KPIs: ${total} trenes, ${conRetraso} con retraso (${pctRetraso}%), retraso medio ${retrasoMedio} min
-- Top 5 trenes con más retraso:
-${top5.map((t) => `  • ${t}`).join("\n")}`;
+- Top 5 trenes con mas retraso:
+${top5.map((t) => `  - ${t}`).join("\n")}`;
+
 }
 
 export function AiChat({ filters, data }: AiChatProps) {
