@@ -1,4 +1,4 @@
-import { Train, FileDown, Loader2 } from "lucide-react";
+import { FileDown, Loader2 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 
@@ -9,12 +9,11 @@ interface HeaderProps {
 
 export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
   return (
-    <header className="px-6 py-5 md:px-10">
+    <header className="px-6 py-6 md:px-10">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <Train className="h-5 w-5 text-foreground" />
-          <span className="text-base font-semibold tracking-tight text-foreground">OpenTren</span>
-        </div>
+        <span className="text-2xl font-bold tracking-tight text-foreground">
+          open<span className="text-primary">tren</span>
+        </span>
         <div className="flex items-center gap-4">
           {onGeneratePdf && (
             <Button

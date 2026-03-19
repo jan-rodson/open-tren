@@ -8,6 +8,7 @@ import { ServiceBarChart } from "@/components/dashboard/charts/BarChart";
 import { HistogramChart } from "@/components/dashboard/charts/HistogramChart";
 import { TemporalLineChart } from "@/components/dashboard/charts/LineChart";
 import { AiChat } from "@/components/dashboard/AiChat";
+import { Footer } from "@/components/dashboard/Footer";
 import { useRutas, useCirculaciones } from "@/hooks/use-train-data";
 import { computeFields } from "@/lib/train-utils";
 import { generatePdfReport } from "@/lib/pdf-report";
@@ -75,6 +76,7 @@ const Index = () => {
       </div>
       <div className="h-px bg-border mx-6 md:mx-10" />
       <TrainsTable data={computed} isLoading={isLoading} />
+      <Footer />
       <AiChat filters={filters} data={computed} />
     </div>
   );
