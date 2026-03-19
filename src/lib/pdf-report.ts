@@ -410,15 +410,15 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
   const tableW = w - margin * 2;
 
   const cols = [
-    { label: "Codigo", x: margin, w: 25 },
-    { label: "Origen", x: margin + 25, w: 35 },
-    { label: "Destino", x: margin + 60, w: 35 },
-    { label: "Servicio", x: margin + 95, w: 25 },
-    { label: "Fecha", x: margin + 120, w: 22 },
-    { label: "Salida", x: margin + 142, w: 16 },
-    { label: "Retraso", x: margin + 158, w: 16 },
+    { label: "Codigo",   x: margin,       w: 22 },
+    { label: "Origen",   x: margin + 22,  w: 38 },
+    { label: "Destino",  x: margin + 60,  w: 38 },
+    { label: "Servicio", x: margin + 98,  w: 22 },
+    { label: "Fecha",    x: margin + 120, w: 24 },
+    { label: "Salida",   x: margin + 144, w: 16 },
   ];
-  const rowH = 8;
+  const delayCol = { label: "Retraso", x: margin + tableW - 20, w: 20 };
+  const rowH = 9;
 
   // Header row — dark background matching web card style
   const HEADER_BG = [26, 29, 39] as const;
