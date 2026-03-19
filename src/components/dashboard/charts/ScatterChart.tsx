@@ -15,7 +15,7 @@ export function RouteScatterChart({ data }: Props) {
     const routeMap = new Map<string, { origen: string; destino: string; tipo: string; total: number; delayed: number; totalPct: number }>();
 
     data.forEach((c) => {
-      const key = `${c.rutas?.origen_nombre}-${c.rutas?.destino_nombre}`;
+      const key = `${c.rutas?.origen_nombre}-${c.rutas?.destino_nombre}-${c.rutas?.tipo_servicio}`;
       const existing = routeMap.get(key) || {
         origen: c.rutas?.origen_nombre ?? "",
         destino: c.rutas?.destino_nombre ?? "",
