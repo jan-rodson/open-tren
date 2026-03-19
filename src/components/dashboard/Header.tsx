@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { FileDown, Loader2, Menu, X } from "lucide-react";
+import { FileDown, Loader2, Menu, X, Sun, Moon } from "lucide-react";
+import { useTheme } from "next-themes";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 
@@ -10,6 +11,7 @@ interface HeaderProps {
 
 export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { theme, setTheme } = useTheme();
 
   return (
     <header className="px-6 md:px-10 py-5">
@@ -26,7 +28,16 @@ export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 md:gap-6">
+          <button
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Cambiar tema"
+          >
+            <Sun className="h-4 w-4 hidden dark:block" />
+            <Moon className="h-4 w-4 block dark:hidden" />
+          </button>
+
           {onGeneratePdf && (
             <Button
               variant="ghost"

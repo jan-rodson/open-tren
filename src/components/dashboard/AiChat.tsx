@@ -195,7 +195,7 @@ export function AiChat({ filters, data }: AiChatProps) {
                 )}
               >
                 {m.role === "assistant" ? (
-                  <div className="prose prose-sm prose-invert max-w-none [&_p]:m-0 [&_ul]:m-0 [&_ol]:m-0 [&_li]:m-0">
+                  <div className="prose prose-sm dark:prose-invert max-w-none [&_p]:m-0 [&_ul]:m-0 [&_ol]:m-0 [&_li]:m-0">
                     <ReactMarkdown>{m.content}</ReactMarkdown>
                   </div>
                 ) : (
