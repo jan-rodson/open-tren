@@ -392,23 +392,25 @@ function buildChartPages(pdf: jsPDF, chartImages: ChartCapture[]) {
 function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
   pdf.addPage();
   const w = pdf.internal.pageSize.getWidth();
-  const margin = 20;
+  const margin = 25;
   let y = 30;
 
-  // Section title
-  pdf.setFontSize(16);
-  pdf.setFont("helvetica", "bold");
+  // Section title — uppercase tracked
+  pdf.setFontSize(8);
+  pdf.setFont("helvetica", "normal");
   setColor(pdf, ACCENT);
-  pdf.text("Top 10 Trenes con Mayor Retraso", margin, y);
-  y += 3;
-  drawAccentLine(pdf, margin, y, 50);
-  y += 14;
+  pdf.setCharSpace(1.5);
+  pdf.text("TOP 10 TRENES CON MAYOR RETRASO", margin, y);
+  pdf.setCharSpace(0);
+  y += 4;
+  drawAccentLine(pdf, margin, y, 40);
+  y += 16;
 
   const top10 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 10);
+  const tableW = w - margin * 2;
 
-  // Table config
   const cols = [
-    { label: "Código", x: margin, w: 25 },
+    { label: "Codigo", x: margin, w: 25 },
     { label: "Origen", x: margin + 25, w: 35 },
     { label: "Destino", x: margin + 60, w: 35 },
     { label: "Servicio", x: margin + 95, w: 25 },
@@ -416,24 +418,25 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
     { label: "Salida", x: margin + 142, w: 16 },
     { label: "Retraso", x: margin + 158, w: 16 },
   ];
-  const tableW = w - margin * 2;
   const rowH = 8;
 
-  // Header row
-  pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  pdf.rect(margin, y - 1, tableW, rowH + 1, "F");
-  pdf.setFontSize(7.5);
+  // Header row — dark background matching web card style
+  const HEADER_BG = [26, 29, 39] as const;
+  pdf.setFillColor(HEADER_BG[0], HEADER_BG[1], HEADER_BG[2]);
+  pdf.roundedRect(margin, y - 1, tableW, rowH + 2, 1.5, 1.5, "F");
+  pdf.setFontSize(6.5);
   pdf.setFont("helvetica", "bold");
-  setColor(pdf, WHITE);
-  cols.forEach((col) => pdf.text(col.label, col.x + 2, y + 5));
-  y += rowH + 1;
+  pdf.setTextColor(255, 255, 255);
+  pdf.setCharSpace(0.5);
+  cols.forEach((col) => pdf.text(col.label.toUpperCase(), col.x + 3, y + 5));
+  pdf.setCharSpace(0);
+  y += rowH + 2;
 
   // Data rows
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7.5);
 
   top10.forEach((d, idx) => {
-    // Alternating row background
     if (idx % 2 === 0) {
       pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
       pdf.rect(margin, y - 1, tableW, rowH, "F");
@@ -441,23 +444,21 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
 
     setColor(pdf, DARK);
     const row = [
-      d.codigo_tren ?? "—",
-      (d.rutas?.origen_nombre ?? "—").slice(0, 20),
-      (d.rutas?.destino_nombre ?? "—").slice(0, 20),
-      (d.rutas?.tipo_servicio ?? "—").slice(0, 12),
-      d.fecha ?? "—",
-      d.hora_salida?.slice(0, 5) ?? "—",
+      sanitize(d.codigo_tren ?? "-"),
+      sanitize((d.rutas?.origen_nombre ?? "-").slice(0, 20)),
+      sanitize((d.rutas?.destino_nombre ?? "-").slice(0, 20)),
+      sanitize((d.rutas?.tipo_servicio ?? "-").slice(0, 12)),
+      sanitize(d.fecha ?? "-"),
+      sanitize(d.hora_salida?.slice(0, 5) ?? "-"),
       `${d.delay_minutos} min`,
     ];
 
-    row.forEach((v, i) => pdf.text(v, cols[i].x + 2, y + 5));
+    row.forEach((v, i) => pdf.text(v, cols[i].x + 3, y + 5));
     y += rowH;
   });
 
-  // Bottom line
-  pdf.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  pdf.setLineWidth(0.4);
-  pdf.line(margin, y, margin + tableW, y);
+  // Bottom accent line
+  drawAccentLine(pdf, margin, y + 2, tableW);
 }
 
 function buildLastPage(pdf: jsPDF) {
