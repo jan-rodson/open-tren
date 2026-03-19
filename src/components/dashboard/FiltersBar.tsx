@@ -14,10 +14,9 @@ interface FiltersBarProps {
   rutas: Ruta[];
   filters: Filters;
   onFiltersChange: (f: Filters) => void;
-  onApply: () => void;
 }
 
-export function FiltersBar({ rutas, filters, onFiltersChange, onApply }: FiltersBarProps) {
+export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps) {
   const origenes = useMemo(
     () => [...new Set(rutas.map((r) => r.origen_nombre).filter(Boolean))] as string[],
     [rutas]
@@ -68,7 +67,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange, onApply }: Filters
         options={destinos}
       />
 
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5">
         <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Periodo</label>
         <Popover>
           <PopoverTrigger asChild>
@@ -102,10 +101,6 @@ export function FiltersBar({ rutas, filters, onFiltersChange, onApply }: Filters
         options={tiposServicio}
         width="w-[140px]"
       />
-
-      <Button onClick={onApply} size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold uppercase tracking-wider">
-        Aplicar
-      </Button>
     </div>
   );
 }
@@ -114,7 +109,7 @@ function FilterSelect({
   label, value, onChange, options, width = "w-[160px]"
 }: { label: string; value: string; onChange: (v: string) => void; options: string[]; width?: string }) {
   return (
-    <div className="space-y-1.5">
+    <div className="flex flex-col gap-1.5">
       <label className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{label}</label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger className={cn(width, "bg-card text-sm")}>
