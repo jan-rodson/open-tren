@@ -38,12 +38,22 @@ const Index = () => {
       />
       <div className="h-px bg-border mx-6 md:mx-10" />
       <KpiCards data={computed} isLoading={isLoading} />
-      <div className="grid gap-3 px-6 py-4 md:grid-cols-2 md:px-10">
-        <RouteScatterChart data={computed} />
-        <ServiceBarChart data={computed} />
-        <HistogramChart data={computed} />
-        <TemporalLineChart data={computed} />
+      <div className="h-px bg-border mx-6 md:mx-10" />
+      <div className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
+        <div className="bg-background p-5">
+          <RouteScatterChart data={computed} />
+        </div>
+        <div className="bg-background p-5">
+          <ServiceBarChart data={computed} />
+        </div>
+        <div className="bg-background p-5">
+          <HistogramChart data={computed} />
+        </div>
+        <div className="bg-background p-5">
+          <TemporalLineChart data={computed} />
+        </div>
       </div>
+      <div className="h-px bg-border mx-6 md:mx-10" />
       <TrainsTable data={computed} isLoading={isLoading} />
     </div>
   );

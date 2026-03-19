@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,48 +6,56 @@
 
 @layer base {
   :root {
-    --background: 0 0% 3%;
-    --foreground: 0 0% 98%;
+    --background: 0 0% 4%;
+    --foreground: 0 0% 96%;
 
-    --card: 193 50% 10%;
-    --card-foreground: 0 0% 98%;
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 96%;
 
-    --popover: 193 50% 10%;
-    --popover-foreground: 0 0% 98%;
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 96%;
 
-    --primary: 357 100% 45%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 0 0% 96%;
+    --primary-foreground: 0 0% 4%;
 
-    --secondary: 197 58% 79%;
-    --secondary-foreground: 0 0% 3%;
+    --secondary: 0 0% 14%;
+    --secondary-foreground: 0 0% 96%;
 
-    --muted: 193 35% 14%;
-    --muted-foreground: 0 0% 62%;
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 45%;
 
-    --accent: 42 51% 80%;
-    --accent-foreground: 0 0% 3%;
+    --accent: 0 0% 14%;
+    --accent-foreground: 0 0% 96%;
 
-    --destructive: 357 100% 45%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 193 30% 16%;
-    --input: 193 30% 16%;
-    --ring: 197 58% 79%;
+    --border: 0 0% 14%;
+    --input: 0 0% 14%;
+    --ring: 0 0% 45%;
 
-    --radius: 0.625rem;
+    --radius: 0.5rem;
 
-    --delay-ok: 160 60% 45%;
-    --delay-warn: 42 51% 80%;
-    --delay-severe: 357 100% 45%;
+    /* Data colors from biotxai palette */
+    --color-red: 4 80% 52%;
+    --color-blue: 207 70% 55%;
+    --color-green: 152 55% 50%;
+    --color-amber: 38 65% 60%;
+    --color-copper: 21 54% 50%;
 
-    --sidebar-background: 0 0% 3%;
-    --sidebar-foreground: 0 0% 98%;
-    --sidebar-primary: 357 100% 45%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 193 35% 14%;
-    --sidebar-accent-foreground: 0 0% 98%;
-    --sidebar-border: 193 30% 16%;
-    --sidebar-ring: 197 58% 79%;
+    /* Delay severity */
+    --delay-ok: 152 55% 50%;
+    --delay-warn: 38 65% 60%;
+    --delay-severe: 4 80% 52%;
+
+    --sidebar-background: 0 0% 4%;
+    --sidebar-foreground: 0 0% 96%;
+    --sidebar-primary: 0 0% 96%;
+    --sidebar-primary-foreground: 0 0% 4%;
+    --sidebar-accent: 0 0% 14%;
+    --sidebar-accent-foreground: 0 0% 96%;
+    --sidebar-border: 0 0% 14%;
+    --sidebar-ring: 0 0% 45%;
   }
 }
 

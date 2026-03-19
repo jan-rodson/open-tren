@@ -16,12 +16,6 @@ type SortKey = "codigo_tren" | "fecha" | "hora_salida" | "hora_llegada" | "delay
 
 const PAGE_SIZE = 20;
 
-const rowBg: Record<string, string> = {
-  ok: "bg-[hsl(160_60%_45%/0.06)]",
-  warn: "bg-[hsl(42_51%_80%/0.06)]",
-  severe: "bg-[hsl(357_100%_45%/0.06)]",
-};
-
 export function TrainsTable({ data, isLoading }: TrainsTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>("fecha");
   const [sortAsc, setSortAsc] = useState(false);
@@ -48,56 +42,66 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
   };
 
   const SortIcon = ({ k }: { k: SortKey }) =>
-    sortKey === k ? (sortAsc ? <ChevronUp className="inline h-3 w-3" /> : <ChevronDown className="inline h-3 w-3" />) : null;
+    sortKey === k ? (sortAsc ? <ChevronUp className="inline h-3 w-3 ml-0.5" /> : <ChevronDown className="inline h-3 w-3 ml-0.5" />) : null;
 
   if (isLoading) {
     return (
-      <div className="px-6 py-4 md:px-10 space-y-2">
-        {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+      <div className="px-6 py-6 md:px-10 space-y-2">
+        {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}
       </div>
     );
   }
 
   if (data.length === 0) {
     return (
-      <div className="px-6 py-16 md:px-10 text-center text-muted-foreground text-sm">
+      <div className="px-6 py-16 md:px-10 text-center text-sm text-muted-foreground">
         No hay datos que coincidan con los filtros seleccionados.
       </div>
     );
   }
 
   return (
-    <div className="px-6 py-4 md:px-10">
-      <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Detalle circulaciones</p>
-      <div className="rounded-lg border border-border overflow-auto">
+    <div className="px-6 py-5 md:px-10">
+      <p className="mb-3 text-xs font-medium text-muted-foreground">Detalle de circulaciones</p>
+      <div className="overflow-auto">
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent border-border">
-              <TableHead className="cursor-pointer text-xs" onClick={() => toggleSort("codigo_tren")}>Código <SortIcon k="codigo_tren" /></TableHead>
-              <TableHead className="text-xs">Origen</TableHead>
-              <TableHead className="text-xs">Destino</TableHead>
-              <TableHead className="text-xs">Tipo</TableHead>
-              <TableHead className="cursor-pointer text-xs" onClick={() => toggleSort("fecha")}>Fecha <SortIcon k="fecha" /></TableHead>
-              <TableHead className="cursor-pointer text-xs" onClick={() => toggleSort("hora_salida")}>Salida <SortIcon k="hora_salida" /></TableHead>
-              <TableHead className="cursor-pointer text-xs" onClick={() => toggleSort("hora_llegada")}>Llegada <SortIcon k="hora_llegada" /></TableHead>
-              <TableHead className="cursor-pointer text-xs text-right" onClick={() => toggleSort("delay_minutos")}>Retraso <SortIcon k="delay_minutos" /></TableHead>
-              <TableHead className="cursor-pointer text-xs text-right" onClick={() => toggleSort("delay_pct_trayecto")}>% tray. <SortIcon k="delay_pct_trayecto" /></TableHead>
+            <TableRow className="border-border hover:bg-transparent">
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("codigo_tren")}>Código<SortIcon k="codigo_tren" /></TableHead>
+              <TableHead className="text-xs font-medium text-muted-foreground">Origen</TableHead>
+              <TableHead className="text-xs font-medium text-muted-foreground">Destino</TableHead>
+              <TableHead className="text-xs font-medium text-muted-foreground">Tipo</TableHead>
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("fecha")}>Fecha<SortIcon k="fecha" /></TableHead>
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("hora_salida")}>Salida<SortIcon k="hora_salida" /></TableHead>
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("hora_llegada")}>Llegada<SortIcon k="hora_llegada" /></TableHead>
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_minutos")}>Retraso<SortIcon k="delay_minutos" /></TableHead>
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_pct_trayecto")}>% tray.<SortIcon k="delay_pct_trayecto" /></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {paged.map((c) => {
               const severity = getDelaySeverity(c.delay_minutos);
+              const dotColor = severity === "ok"
+                ? "bg-delay-ok"
+                : severity === "warn"
+                ? "bg-delay-warn"
+                : "bg-delay-severe";
               return (
-                <TableRow key={c.trip_id} className={cn("border-border", rowBg[severity])}>
+                <TableRow key={c.trip_id} className="border-border hover:bg-muted/50">
                   <TableCell className="font-mono text-xs">{c.codigo_tren}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.origen_nombre}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.destino_nombre}</TableCell>
-                  <TableCell className="text-xs">{c.rutas?.tipo_servicio}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{c.rutas?.tipo_servicio}</TableCell>
                   <TableCell className="text-xs">{c.fecha}</TableCell>
                   <TableCell className="text-xs">{c.hora_salida?.slice(0, 5)}</TableCell>
                   <TableCell className="text-xs">{c.hora_llegada?.slice(0, 5)}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{c.delay_minutos}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{c.delay_pct_trayecto}%</TableCell>
+                  <TableCell className="text-right text-xs">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />
+                      {c.delay_minutos}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-xs text-muted-foreground">{c.delay_pct_trayecto}%</TableCell>
                 </TableRow>
               );
             })}
@@ -105,15 +109,15 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
         </Table>
       </div>
       {totalPages > 1 && (
-        <div className="mt-3 flex items-center justify-between">
+        <div className="mt-4 flex items-center justify-between">
           <p className="text-xs text-muted-foreground">
-            Página {page + 1} de {totalPages} · {sorted.length} registros
+            {page + 1} / {totalPages} · {sorted.length} registros
           </p>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0}>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0}>
               Anterior
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setPage(Math.min(totalPages - 1, page + 1))} disabled={page >= totalPages - 1}>
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setPage(Math.min(totalPages - 1, page + 1))} disabled={page >= totalPages - 1}>
               Siguiente
             </Button>
           </div>
