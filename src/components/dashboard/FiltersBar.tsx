@@ -18,7 +18,7 @@ interface FiltersBarProps {
 
 export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps) {
   const origenes = useMemo(
-    () => [...new Set(rutas.map((r) => r.origen_nombre).filter(Boolean))] as string[],
+    () => ([...new Set(rutas.map((r) => r.origen_nombre).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es")),
     [rutas]
   );
 
