@@ -14,7 +14,7 @@ const CARD_SURFACE = [26, 29, 39] as const;  // #1A1D27 web card bg
 
 /* ── Helpers ── */
 function formatDate(d?: Date) {
-  return d ? d.toLocaleDateString("es-ES") : "—";
+  return d ? d.toLocaleDateString("es-ES") : "-";
 }
 
 function setColor(pdf: jsPDF, rgb: readonly [number, number, number]) {
