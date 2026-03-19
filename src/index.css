@@ -7,6 +7,63 @@
 
 @layer base {
   :root {
+    --background: 0 0% 99%;
+    --foreground: 0 0% 9%;
+
+    --card: 0 0% 96%;
+    --card-foreground: 0 0% 9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 9%;
+
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 99%;
+
+    --secondary: 0 0% 92%;
+    --secondary-foreground: 0 0% 9%;
+
+    --muted: 0 0% 94%;
+    --muted-foreground: 0 0% 45%;
+
+    --accent: 0 0% 92%;
+    --accent-foreground: 0 0% 9%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 89%;
+    --input: 0 0% 89%;
+    --ring: 0 0% 45%;
+
+    --radius: 0.5rem;
+
+    /* Data colors */
+    --color-red: 4 80% 52%;
+    --color-blue: 207 70% 55%;
+    --color-green: 152 55% 42%;
+    --color-amber: 38 65% 50%;
+    --color-copper: 21 54% 45%;
+
+    /* Delay severity */
+    --delay-ok: 152 55% 42%;
+    --delay-warn: 38 65% 50%;
+    --delay-severe: 4 80% 52%;
+
+    /* Chart colors for JS access */
+    --chart-grid: 0 0% 88%;
+    --chart-axis: 0 0% 55%;
+
+    --sidebar-background: 0 0% 99%;
+    --sidebar-foreground: 0 0% 9%;
+    --sidebar-primary: 0 0% 9%;
+    --sidebar-primary-foreground: 0 0% 99%;
+    --sidebar-accent: 0 0% 92%;
+    --sidebar-accent-foreground: 0 0% 9%;
+    --sidebar-border: 0 0% 89%;
+    --sidebar-ring: 0 0% 45%;
+  }
+
+  .dark {
     --background: 0 0% 4%;
     --foreground: 0 0% 96%;
 
@@ -35,9 +92,7 @@
     --input: 0 0% 14%;
     --ring: 0 0% 45%;
 
-    --radius: 0.5rem;
-
-    /* Data colors from biotxai palette */
+    /* Data colors */
     --color-red: 4 80% 52%;
     --color-blue: 207 70% 55%;
     --color-green: 152 55% 50%;
@@ -48,6 +103,10 @@
     --delay-ok: 152 55% 50%;
     --delay-warn: 38 65% 60%;
     --delay-severe: 4 80% 52%;
+
+    /* Chart colors for JS access */
+    --chart-grid: 0 0% 14%;
+    --chart-axis: 0 0% 35%;
 
     --sidebar-background: 0 0% 4%;
     --sidebar-foreground: 0 0% 96%;
