@@ -26,8 +26,20 @@ function drawAccentLine(pdf: jsPDF, x: number, y: number, length: number) {
   pdf.line(x, y, x + length, y);
 }
 
+/** Sanitize text for jsPDF's built-in helvetica (Latin-1 only) */
+function sanitize(text: string): string {
+  return text
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')  // smart double quotes
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")   // smart single quotes
+    .replace(/[\u2013\u2014]/g, "-")                // en/em dashes
+    .replace(/\u2026/g, "...")                       // ellipsis
+    .replace(/[\u2022\u2023\u25E6]/g, "-")          // bullets
+    .replace(/[^\x00-\xFF]/g, "");                   // strip anything outside Latin-1
+}
+
 function wrapText(pdf: jsPDF, text: string, maxWidth: number): string[] {
-  const words = text.split(" ");
+  const clean = sanitize(text);
+  const words = clean.split(" ");
   const lines: string[] = [];
   let current = "";
   for (const word of words) {
