@@ -32,7 +32,9 @@ export function ServiceBarChart({ data }: Props) {
           <XAxis type="number" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
           <YAxis type="category" dataKey="tipo" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} width={80} />
           <Tooltip
-            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
+            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11, color: "hsl(0 0% 90%)" }}
+            labelStyle={{ color: "hsl(0 0% 80%)" }}
+            itemStyle={{ color: "hsl(0 0% 90%)" }}
           />
           <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[0, 2, 2, 0]} barSize={16}>
             {chartData.map((entry) => (
