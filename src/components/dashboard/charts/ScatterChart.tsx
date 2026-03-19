@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ScatterChart as RechartsScatter, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from "recharts";
+import { ScatterChart as RechartsScatter, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis, Cell } from "recharts";
 import { CirculacionComputed } from "@/types/train";
 import { getServiceColor } from "@/lib/service-colors";
 

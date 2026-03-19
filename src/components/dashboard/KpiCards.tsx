@@ -31,7 +31,7 @@ export function KpiCards({ data, isLoading }: KpiCardsProps) {
     : "0";
 
   return (
-    <div className="grid grid-cols-5 gap-4 px-6 py-6 md:px-10">
+    <div className="grid grid-cols-2 gap-4 px-6 py-6 md:px-10 md:grid-cols-5">
       <KpiCard label="Total trenes" value={total.toLocaleString("es-ES")} isLoading={isLoading} />
       <KpiCard label="Con retraso" value={conRetraso.toLocaleString("es-ES")} isLoading={isLoading} />
       <KpiCard label="% con retraso" value={`${pctRetraso}%`} isLoading={isLoading} />

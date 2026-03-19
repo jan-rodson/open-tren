@@ -4,7 +4,7 @@ export function Footer() {
       <div className="h-px bg-border mb-6" />
       <div className="flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">
-          open<span className="text-primary">tren</span>
+          Open<span className="text-primary"> · </span>Tren
         </span>
         <p>Datos de puntualidad ferroviaria española · Fuente: Renfe / ADIF</p>
         <p>© {new Date().getFullYear()} OpenTren</p>

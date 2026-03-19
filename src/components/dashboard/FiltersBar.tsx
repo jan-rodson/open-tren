@@ -53,7 +53,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
   };
 
   return (
-    <div className="grid grid-cols-4 gap-2 px-6 py-3 md:px-10">
+    <div className="grid grid-cols-2 gap-2 px-6 py-3 md:px-10 md:grid-cols-4">
       <FilterSelect
         value={filters.origen ?? "all"}
         onChange={(v) => update({ origen: v === "all" ? null : v, destino: null })}

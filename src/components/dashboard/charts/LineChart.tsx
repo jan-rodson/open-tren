@@ -42,10 +42,10 @@ export function TemporalLineChart({ data }: Props) {
   return (
     <div>
       <p className="mb-4 text-xs font-medium text-muted-foreground">Evolución temporal del retraso</p>
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height={280}>
         <RechartsLine data={chartData}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
-          <XAxis dataKey="fecha" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
+          <XAxis dataKey="fecha" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} interval="preserveStartEnd" />
           <YAxis stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
           <Tooltip
             contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
