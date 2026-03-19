@@ -21,10 +21,9 @@ const defaultFilters: Filters = {
 
 const Index = () => {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
-  const [appliedFilters, setAppliedFilters] = useState<Filters>(defaultFilters);
 
   const { data: rutas = [] } = useRutas();
-  const { data: circulaciones = [], isLoading } = useCirculaciones(appliedFilters);
+  const { data: circulaciones = [], isLoading } = useCirculaciones(filters);
 
   const computed = useMemo(() => circulaciones.map(computeFields), [circulaciones]);
 
