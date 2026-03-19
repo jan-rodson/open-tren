@@ -71,10 +71,10 @@ export function HistogramChart({ data }: Props) {
   return (
     <div>
       <p className="mb-4 text-xs font-medium text-muted-foreground">Distribución de retrasos (min) — escala √</p>
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height={280}>
         <BarChart data={sqrtData}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" vertical={false} />
-          <XAxis dataKey="range" stroke="hsl(0 0% 35%)" fontSize={9} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" height={40} />
+          <XAxis dataKey="range" stroke="hsl(0 0% 35%)" fontSize={9} tickLine={false} axisLine={false} interval="preserveStartEnd" angle={-45} textAnchor="end" height={40} />
           <YAxis
             stroke="hsl(0 0% 35%)"
             fontSize={10}

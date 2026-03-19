@@ -9,6 +9,7 @@ import { HistogramChart } from "@/components/dashboard/charts/HistogramChart";
 import { TemporalLineChart } from "@/components/dashboard/charts/LineChart";
 import { AiChat } from "@/components/dashboard/AiChat";
 import { Footer } from "@/components/dashboard/Footer";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useRutas, useCirculaciones } from "@/hooks/use-train-data";
 import { computeFields } from "@/lib/train-utils";
 import { generatePdfReport } from "@/lib/pdf-report";
@@ -22,6 +23,15 @@ const defaultFilters: Filters = {
   fechaHasta: undefined,
   tipoServicio: null,
 };
+
+function ChartSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-3 w-40" />
+      <Skeleton className="h-[280px] w-full" />
+    </div>
+  );
+}
 
 const Index = () => {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
@@ -62,16 +72,16 @@ const Index = () => {
       <div className="h-px bg-border mx-6 md:mx-10" />
       <div data-charts-grid className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
         <div className="bg-background p-5">
-          <RouteScatterChart data={computed} />
+          {isLoading ? <ChartSkeleton /> : <RouteScatterChart data={computed} />}
         </div>
         <div className="bg-background p-5">
-          <ServiceBarChart data={computed} />
+          {isLoading ? <ChartSkeleton /> : <ServiceBarChart data={computed} />}
         </div>
         <div className="bg-background p-5">
-          <HistogramChart data={computed} />
+          {isLoading ? <ChartSkeleton /> : <HistogramChart data={computed} />}
         </div>
         <div className="bg-background p-5">
-          <TemporalLineChart data={computed} />
+          {isLoading ? <ChartSkeleton /> : <TemporalLineChart data={computed} />}
         </div>
       </div>
       <div className="h-px bg-border mx-6 md:mx-10" />

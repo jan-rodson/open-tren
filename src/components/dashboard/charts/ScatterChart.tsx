@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ScatterChart as RechartsScatter, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from "recharts";
+import { ScatterChart as RechartsScatter, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis, Cell } from "recharts";
 import { CirculacionComputed } from "@/types/train";
 import { getServiceColor } from "@/lib/service-colors";
 
@@ -51,7 +51,7 @@ export function RouteScatterChart({ data }: Props) {
   return (
     <div>
       <p className="mb-4 text-xs font-medium text-muted-foreground">Fiabilidad por ruta — escala √</p>
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer width="100%" height={280}>
         <RechartsScatter data={points}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
           <XAxis type="number" dataKey="x" name="Viajes con retraso" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} allowDecimals={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
@@ -71,7 +71,7 @@ export function RouteScatterChart({ data }: Props) {
           />
           <Scatter dataKey="sqrtY" fill="hsl(207 70% 55%)">
             {points.map((p, i) => (
-              <circle key={i} fill={p.fill} fillOpacity={0.7} />
+              <Cell key={i} fill={p.fill} fillOpacity={0.7} />
             ))}
           </Scatter>
         </RechartsScatter>

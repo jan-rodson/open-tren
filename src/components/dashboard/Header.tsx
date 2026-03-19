@@ -1,4 +1,5 @@
-import { FileDown, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { FileDown, Loader2, Menu, X } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 
@@ -8,6 +9,8 @@ interface HeaderProps {
 }
 
 export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
     <header className="px-6 md:px-10 py-3">
       <div className="flex items-center justify-between">
@@ -47,7 +50,7 @@ export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
               ) : (
                 <FileDown className="h-3.5 w-3.5" />
               )}
-              Generar informe PDF
+              <span className="hidden sm:inline">Generar informe PDF</span>
             </Button>
           )}
           <nav className="hidden md:flex items-center gap-8">
@@ -66,8 +69,35 @@ export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
               Importar
             </NavLink>
           </nav>
+          <button
+            className="md:hidden text-muted-foreground hover:text-foreground"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Menú"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
+      {mobileMenuOpen && (
+        <nav className="md:hidden flex flex-col gap-2 pt-3 pb-1">
+          <NavLink
+            to="/"
+            className="text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
+            activeClassName="text-foreground"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            Dashboard
+          </NavLink>
+          <NavLink
+            to="/import"
+            className="text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
+            activeClassName="text-foreground"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            Importar
+          </NavLink>
+        </nav>
+      )}
     </header>
   );
 }

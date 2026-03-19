@@ -29,10 +29,30 @@ export function useRutas() {
   });
 }
 
+async function getFilteredRouteIds(filters: Filters): Promise<string[] | null> {
+  const needsRouteFilter = filters.origen || filters.destino || (filters.tipoServicio && filters.tipoServicio !== "all");
+  if (!needsRouteFilter) return null;
+
+  let query = supabase.from("rutas").select("route_id");
+  if (filters.origen) query = query.eq("origen_nombre", filters.origen);
+  if (filters.destino) query = query.eq("destino_nombre", filters.destino);
+  if (filters.tipoServicio && filters.tipoServicio !== "all") query = query.eq("tipo_servicio", filters.tipoServicio);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data?.map((r) => r.route_id) ?? [];
+}
+
 export function useCirculaciones(filters: Filters) {
   return useQuery({
     queryKey: ["circulaciones", filters],
     queryFn: async () => {
+      // Pre-filter route_ids on the server
+      const routeIds = await getFilteredRouteIds(filters);
+
+      // If filters matched no routes, return empty
+      if (routeIds !== null && routeIds.length === 0) return [];
+
       const allData: Circulacion[] = [];
       let from = 0;
       let hasMore = true;
@@ -40,22 +60,16 @@ export function useCirculaciones(filters: Filters) {
       while (hasMore) {
         let query = supabase
           .from("circulaciones")
-          .select("*, rutas(*)");
+          .select("*, rutas!inner(*)");
 
-        if (filters.origen) {
-          query = query.eq("rutas.origen_nombre", filters.origen);
-        }
-        if (filters.destino) {
-          query = query.eq("rutas.destino_nombre", filters.destino);
+        if (routeIds !== null) {
+          query = query.in("route_id", routeIds);
         }
         if (filters.fechaDesde) {
           query = query.gte("fecha", filters.fechaDesde.toISOString().split("T")[0]);
         }
         if (filters.fechaHasta) {
           query = query.lte("fecha", filters.fechaHasta.toISOString().split("T")[0]);
-        }
-        if (filters.tipoServicio && filters.tipoServicio !== "all") {
-          query = query.eq("rutas.tipo_servicio", filters.tipoServicio);
         }
 
         query = query.range(from, from + PAGE_SIZE - 1);
@@ -66,7 +80,7 @@ export function useCirculaciones(filters: Filters) {
         from += PAGE_SIZE;
       }
 
-      return allData.filter((c) => c.rutas !== null);
+      return allData;
     },
   });
 }
