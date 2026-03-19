@@ -26,8 +26,20 @@ function drawAccentLine(pdf: jsPDF, x: number, y: number, length: number) {
   pdf.line(x, y, x + length, y);
 }
 
+/** Sanitize text for jsPDF's built-in helvetica (Latin-1 only) */
+function sanitize(text: string): string {
+  return text
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')  // smart double quotes
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")   // smart single quotes
+    .replace(/[\u2013\u2014]/g, "-")                // en/em dashes
+    .replace(/\u2026/g, "...")                       // ellipsis
+    .replace(/[\u2022\u2023\u25E6]/g, "-")          // bullets
+    .replace(/[^\x00-\xFF]/g, "");                   // strip anything outside Latin-1
+}
+
 function wrapText(pdf: jsPDF, text: string, maxWidth: number): string[] {
-  const words = text.split(" ");
+  const clean = sanitize(text);
+  const words = clean.split(" ");
   const lines: string[] = [];
   let current = "";
   for (const word of words) {
@@ -158,30 +170,37 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   const h = pdf.internal.pageSize.getHeight();
   const cx = w / 2;
 
-  // Accent line at top
-  drawAccentLine(pdf, 30, 40, w - 60);
+  // Thin accent line at top
+  drawAccentLine(pdf, 25, 25, w - 50);
 
-  // Logo
-  pdf.setFontSize(42);
+  // Logo — lowercase "opentren" matching web style
+  pdf.setFontSize(38);
   pdf.setFont("helvetica", "bold");
   setColor(pdf, DARK);
-  pdf.text("Open", cx + 1, h * 0.35, { align: "right" });
+  const logoText = "opentren";
+  const openW = pdf.getTextWidth("open");
+  const fullW = pdf.getTextWidth(logoText);
+  const logoX = cx - fullW / 2;
+  pdf.text("open", logoX, h * 0.34);
   setColor(pdf, GRAY);
-  pdf.text("Tren", cx - 1, h * 0.35, { align: "left" });
+  pdf.text("tren", logoX + openW, h * 0.34);
 
-  // Subtitle
-  pdf.setFontSize(14);
+  // Subtitle — uppercase, tracked, like web nav labels
+  pdf.setFontSize(8);
   pdf.setFont("helvetica", "normal");
-  setColor(pdf, DARK);
-  pdf.text("Informe de Puntualidad Ferroviaria", cx, h * 0.35 + 14, { align: "center" });
+  setColor(pdf, GRAY);
+  pdf.setCharSpace(1.5);
+  pdf.text("PUNTUALIDAD FERROVIARIA", cx, h * 0.34 + 10, { align: "center" });
+  pdf.setCharSpace(0);
 
   // Accent line below subtitle
-  drawAccentLine(pdf, cx - 40, h * 0.35 + 20, 80);
+  drawAccentLine(pdf, cx - 30, h * 0.34 + 15, 60);
 
   // Generation date
-  pdf.setFontSize(10);
+  pdf.setFontSize(9);
   setColor(pdf, GRAY);
-  pdf.text(`Generado el ${new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}`, cx, h * 0.50, { align: "center" });
+  pdf.setFont("helvetica", "normal");
+  pdf.text(`Generado el ${new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}`, cx, h * 0.48, { align: "center" });
 
   // Filters summary
   const filterParts: string[] = [];
@@ -192,44 +211,54 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   if (filters.fechaHasta) filterParts.push(`Hasta: ${formatDate(filters.fechaHasta)}`);
 
   if (filterParts.length > 0) {
-    pdf.setFontSize(9);
+    pdf.setFontSize(8);
     setColor(pdf, GRAY);
-    pdf.text("Filtros aplicados:", cx, h * 0.55, { align: "center" });
-    pdf.text(filterParts.join("  ·  "), cx, h * 0.55 + 6, { align: "center" });
+    pdf.setCharSpace(0.8);
+    pdf.text("FILTROS APLICADOS", cx, h * 0.53, { align: "center" });
+    pdf.setCharSpace(0);
+    pdf.setFontSize(9);
+    pdf.text(filterParts.join("  ·  "), cx, h * 0.53 + 7, { align: "center" });
   } else {
-    pdf.setFontSize(9);
+    pdf.setFontSize(8);
     setColor(pdf, GRAY);
-    pdf.text("Sin filtros aplicados — Todos los datos", cx, h * 0.55, { align: "center" });
+    pdf.text("Sin filtros aplicados - Todos los datos", cx, h * 0.53, { align: "center" });
   }
 
   // Bottom accent line
-  drawAccentLine(pdf, 30, h - 40, w - 60);
+  drawAccentLine(pdf, 25, h - 30, w - 50);
 
-  // Bottom text
-  pdf.setFontSize(8);
+  // Bottom text — matching web subtitle style
+  pdf.setFontSize(7);
   setColor(pdf, GRAY);
-  pdf.text("Datos Renfe · opentren.es", cx, h - 34, { align: "center" });
+  pdf.setCharSpace(0.8);
+  pdf.text("DATOS RENFE  ·  OPENTREN.ES", cx, h - 24, { align: "center" });
+  pdf.setCharSpace(0);
 }
 
 function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narrative: string | null) {
   const w = pdf.internal.pageSize.getWidth();
-  const margin = 20;
+  const margin = 25;
   const textMaxW = w - margin * 2;
   let y = 30;
 
-  // Section title
-  pdf.setFontSize(16);
-  pdf.setFont("helvetica", "bold");
+  // Section title — uppercase tracked like web
+  pdf.setFontSize(8);
+  pdf.setFont("helvetica", "normal");
   setColor(pdf, ACCENT);
-  pdf.text("Resumen Ejecutivo", margin, y);
-  y += 3;
-  drawAccentLine(pdf, margin, y, 50);
-  y += 14;
+  pdf.setCharSpace(1.5);
+  pdf.text("RESUMEN EJECUTIVO", margin, y);
+  pdf.setCharSpace(0);
+  y += 4;
+  drawAccentLine(pdf, margin, y, 40);
+  y += 16;
 
-  // KPI Cards — 2x2 grid
+  // KPI Cards — 2x2 grid with dark card style
+  const CARD_BG = [15, 17, 23] as const;   // #0F1117 matching web background
+  const CARD_SURFACE = [26, 29, 39] as const; // #1A1D27 matching web card
   const kpis = computeKpis(data);
-  const cardW = (textMaxW - 10) / 2;
-  const cardH = 32;
+  const gap = 8;
+  const cardW = (textMaxW - gap) / 2;
+  const cardH = 34;
   const cards = [
     { label: "CIRCULACIONES ANALIZADAS", value: kpis.total.toLocaleString("es-ES") },
     { label: "CON RETRASO (>2 MIN)", value: `${kpis.conRetraso.toLocaleString("es-ES")} (${kpis.pctRetraso}%)` },
@@ -240,41 +269,45 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
   for (let i = 0; i < cards.length; i++) {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const cx = margin + col * (cardW + 10);
-    const cy = y + row * (cardH + 8);
+    const cx = margin + col * (cardW + gap);
+    const cy = y + row * (cardH + gap);
 
-    // Card background
-    pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
+    // Dark card background
+    pdf.setFillColor(CARD_SURFACE[0], CARD_SURFACE[1], CARD_SURFACE[2]);
     pdf.roundedRect(cx, cy, cardW, cardH, 2, 2, "F");
 
     // Accent left bar
     pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-    pdf.rect(cx, cy, 2, cardH, "F");
+    pdf.rect(cx, cy, 1.5, cardH, "F");
 
-    // Value
-    pdf.setFontSize(20);
+    // Value — large bold white
+    pdf.setFontSize(22);
     pdf.setFont("helvetica", "bold");
-    setColor(pdf, DARK);
-    pdf.text(cards[i].value, cx + 10, cy + 15);
+    pdf.setTextColor(255, 255, 255);
+    pdf.text(cards[i].value, cx + 10, cy + 16);
 
-    // Label
-    pdf.setFontSize(7);
+    // Label — small uppercase tracked
+    pdf.setFontSize(6);
     pdf.setFont("helvetica", "normal");
-    setColor(pdf, GRAY);
-    pdf.text(cards[i].label, cx + 10, cy + 24);
+    pdf.setTextColor(107, 114, 128);
+    pdf.setCharSpace(0.6);
+    pdf.text(cards[i].label, cx + 10, cy + 26);
+    pdf.setCharSpace(0);
   }
 
-  y += (cardH + 8) * 2 + 15;
+  y += (cardH + gap) * 2 + 16;
 
   // AI Narrative
   if (narrative) {
-    pdf.setFontSize(12);
-    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8);
+    pdf.setFont("helvetica", "normal");
     setColor(pdf, ACCENT);
-    pdf.text("Análisis", margin, y);
-    y += 3;
+    pdf.setCharSpace(1.5);
+    pdf.text("ANALISIS", margin, y);
+    pdf.setCharSpace(0);
+    y += 4;
     drawAccentLine(pdf, margin, y, 30);
-    y += 10;
+    y += 12;
 
     pdf.setFontSize(9.5);
     pdf.setFont("helvetica", "normal");
@@ -285,7 +318,7 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
       for (const line of lines) {
         if (y > 275) { pdf.addPage(); y = 30; }
         pdf.text(line, margin, y);
-        y += 5;
+        y += 5.2;
       }
       y += 3;
     }
@@ -302,79 +335,82 @@ const CHART_TITLES = [
 function buildChartPages(pdf: jsPDF, chartImages: ChartCapture[]) {
   const w = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
-  const margin = 20;
+  const margin = 25;
   const contentW = w - margin * 2;
-  const headerSpace = 30; // space for section title + accent line
-  const chartTitleSpace = 16; // title + desc lines
+  const headerSpace = 28;
+  const chartTitleSpace = 16;
 
   let y = 0;
   let pageStarted = false;
 
   for (let i = 0; i < chartImages.length; i++) {
     const imgH = contentW * chartImages[i].ratio;
-    const blockH = chartTitleSpace + imgH + 8;
+    const blockH = chartTitleSpace + imgH + 10;
 
-    // Need a new page?
     const needsHeader = !pageStarted;
     const spaceNeeded = blockH + (needsHeader ? headerSpace : 0);
 
-    if (!pageStarted || y + spaceNeeded > pageH - 20) {
+    if (!pageStarted || y + spaceNeeded > pageH - 25) {
       pdf.addPage();
       y = 30;
       pageStarted = true;
 
-      // Section title
-      pdf.setFontSize(16);
-      pdf.setFont("helvetica", "bold");
+      // Section title — uppercase tracked
+      pdf.setFontSize(8);
+      pdf.setFont("helvetica", "normal");
       setColor(pdf, ACCENT);
-      pdf.text("Análisis Gráfico", margin, y);
-      y += 3;
-      drawAccentLine(pdf, margin, y, 50);
-      y += 14;
+      pdf.setCharSpace(1.5);
+      pdf.text("ANALISIS GRAFICO", margin, y);
+      pdf.setCharSpace(0);
+      y += 4;
+      drawAccentLine(pdf, margin, y, 40);
+      y += 16;
     }
 
-    const meta = CHART_TITLES[i] ?? { title: `Gráfico ${i + 1}`, desc: "" };
+    const meta = CHART_TITLES[i] ?? { title: `Grafico ${i + 1}`, desc: "" };
 
     // Chart title
     pdf.setFontSize(11);
     pdf.setFont("helvetica", "bold");
     setColor(pdf, DARK);
-    pdf.text(meta.title, margin, y);
+    pdf.text(sanitize(meta.title), margin, y);
     y += 5;
 
     // Description
     pdf.setFontSize(8);
     pdf.setFont("helvetica", "normal");
     setColor(pdf, GRAY);
-    pdf.text(meta.desc, margin, y);
-    y += 6;
+    pdf.text(sanitize(meta.desc), margin, y);
+    y += 7;
 
     // Chart image — proportional height
     pdf.addImage(chartImages[i].src, "PNG", margin, y, contentW, imgH);
-    y += imgH + 8;
+    y += imgH + 10;
   }
 }
 
 function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
   pdf.addPage();
   const w = pdf.internal.pageSize.getWidth();
-  const margin = 20;
+  const margin = 25;
   let y = 30;
 
-  // Section title
-  pdf.setFontSize(16);
-  pdf.setFont("helvetica", "bold");
+  // Section title — uppercase tracked
+  pdf.setFontSize(8);
+  pdf.setFont("helvetica", "normal");
   setColor(pdf, ACCENT);
-  pdf.text("Top 10 Trenes con Mayor Retraso", margin, y);
-  y += 3;
-  drawAccentLine(pdf, margin, y, 50);
-  y += 14;
+  pdf.setCharSpace(1.5);
+  pdf.text("TOP 10 TRENES CON MAYOR RETRASO", margin, y);
+  pdf.setCharSpace(0);
+  y += 4;
+  drawAccentLine(pdf, margin, y, 40);
+  y += 16;
 
   const top10 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 10);
+  const tableW = w - margin * 2;
 
-  // Table config
   const cols = [
-    { label: "Código", x: margin, w: 25 },
+    { label: "Codigo", x: margin, w: 25 },
     { label: "Origen", x: margin + 25, w: 35 },
     { label: "Destino", x: margin + 60, w: 35 },
     { label: "Servicio", x: margin + 95, w: 25 },
@@ -382,24 +418,25 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
     { label: "Salida", x: margin + 142, w: 16 },
     { label: "Retraso", x: margin + 158, w: 16 },
   ];
-  const tableW = w - margin * 2;
   const rowH = 8;
 
-  // Header row
-  pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  pdf.rect(margin, y - 1, tableW, rowH + 1, "F");
-  pdf.setFontSize(7.5);
+  // Header row — dark background matching web card style
+  const HEADER_BG = [26, 29, 39] as const;
+  pdf.setFillColor(HEADER_BG[0], HEADER_BG[1], HEADER_BG[2]);
+  pdf.roundedRect(margin, y - 1, tableW, rowH + 2, 1.5, 1.5, "F");
+  pdf.setFontSize(6.5);
   pdf.setFont("helvetica", "bold");
-  setColor(pdf, WHITE);
-  cols.forEach((col) => pdf.text(col.label, col.x + 2, y + 5));
-  y += rowH + 1;
+  pdf.setTextColor(255, 255, 255);
+  pdf.setCharSpace(0.5);
+  cols.forEach((col) => pdf.text(col.label.toUpperCase(), col.x + 3, y + 5));
+  pdf.setCharSpace(0);
+  y += rowH + 2;
 
   // Data rows
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7.5);
 
   top10.forEach((d, idx) => {
-    // Alternating row background
     if (idx % 2 === 0) {
       pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
       pdf.rect(margin, y - 1, tableW, rowH, "F");
@@ -407,23 +444,21 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
 
     setColor(pdf, DARK);
     const row = [
-      d.codigo_tren ?? "—",
-      (d.rutas?.origen_nombre ?? "—").slice(0, 20),
-      (d.rutas?.destino_nombre ?? "—").slice(0, 20),
-      (d.rutas?.tipo_servicio ?? "—").slice(0, 12),
-      d.fecha ?? "—",
-      d.hora_salida?.slice(0, 5) ?? "—",
+      sanitize(d.codigo_tren ?? "-"),
+      sanitize((d.rutas?.origen_nombre ?? "-").slice(0, 20)),
+      sanitize((d.rutas?.destino_nombre ?? "-").slice(0, 20)),
+      sanitize((d.rutas?.tipo_servicio ?? "-").slice(0, 12)),
+      sanitize(d.fecha ?? "-"),
+      sanitize(d.hora_salida?.slice(0, 5) ?? "-"),
       `${d.delay_minutos} min`,
     ];
 
-    row.forEach((v, i) => pdf.text(v, cols[i].x + 2, y + 5));
+    row.forEach((v, i) => pdf.text(v, cols[i].x + 3, y + 5));
     y += rowH;
   });
 
-  // Bottom line
-  pdf.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  pdf.setLineWidth(0.4);
-  pdf.line(margin, y, margin + tableW, y);
+  // Bottom accent line
+  drawAccentLine(pdf, margin, y + 2, tableW);
 }
 
 function buildLastPage(pdf: jsPDF) {
@@ -432,19 +467,28 @@ function buildLastPage(pdf: jsPDF) {
   const h = pdf.internal.pageSize.getHeight();
   const cx = w / 2;
 
-  drawAccentLine(pdf, 30, h / 2 - 20, w - 60);
+  drawAccentLine(pdf, 40, h / 2 - 16, w - 80);
 
-  pdf.setFontSize(12);
+  // Logo — lowercase matching web
+  pdf.setFontSize(14);
   pdf.setFont("helvetica", "bold");
   setColor(pdf, DARK);
-  pdf.text("OpenTren", cx, h / 2, { align: "center" });
+  const openW = pdf.getTextWidth("open");
+  const fullW = pdf.getTextWidth("opentren");
+  const logoX = cx - fullW / 2;
+  pdf.text("open", logoX, h / 2);
+  setColor(pdf, GRAY);
+  pdf.text("tren", logoX + openW, h / 2);
 
-  pdf.setFontSize(9);
+  // Subtitle
+  pdf.setFontSize(7);
   pdf.setFont("helvetica", "normal");
   setColor(pdf, GRAY);
-  pdf.text("Datos Renfe · opentren.es", cx, h / 2 + 8, { align: "center" });
+  pdf.setCharSpace(0.8);
+  pdf.text("DATOS RENFE  ·  OPENTREN.ES", cx, h / 2 + 8, { align: "center" });
+  pdf.setCharSpace(0);
 
-  drawAccentLine(pdf, 30, h / 2 + 16, w - 60);
+  drawAccentLine(pdf, 40, h / 2 + 14, w - 80);
 }
 
 /* ── Main export ── */
