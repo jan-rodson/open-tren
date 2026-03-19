@@ -467,19 +467,28 @@ function buildLastPage(pdf: jsPDF) {
   const h = pdf.internal.pageSize.getHeight();
   const cx = w / 2;
 
-  drawAccentLine(pdf, 30, h / 2 - 20, w - 60);
+  drawAccentLine(pdf, 40, h / 2 - 16, w - 80);
 
-  pdf.setFontSize(12);
+  // Logo — lowercase matching web
+  pdf.setFontSize(14);
   pdf.setFont("helvetica", "bold");
   setColor(pdf, DARK);
-  pdf.text("OpenTren", cx, h / 2, { align: "center" });
+  const openW = pdf.getTextWidth("open");
+  const fullW = pdf.getTextWidth("opentren");
+  const logoX = cx - fullW / 2;
+  pdf.text("open", logoX, h / 2);
+  setColor(pdf, GRAY);
+  pdf.text("tren", logoX + openW, h / 2);
 
-  pdf.setFontSize(9);
+  // Subtitle
+  pdf.setFontSize(7);
   pdf.setFont("helvetica", "normal");
   setColor(pdf, GRAY);
-  pdf.text("Datos Renfe · opentren.es", cx, h / 2 + 8, { align: "center" });
+  pdf.setCharSpace(0.8);
+  pdf.text("DATOS RENFE  ·  OPENTREN.ES", cx, h / 2 + 8, { align: "center" });
+  pdf.setCharSpace(0);
 
-  drawAccentLine(pdf, 30, h / 2 + 16, w - 60);
+  drawAccentLine(pdf, 40, h / 2 + 14, w - 80);
 }
 
 /* ── Main export ── */
