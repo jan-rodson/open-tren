@@ -92,7 +92,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
                   <TableCell className="text-xs">{c.rutas?.origen_nombre}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.destino_nombre}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{c.rutas?.tipo_servicio}</TableCell>
-                  <TableCell className="text-xs">{c.fecha}</TableCell>
+                  <TableCell className="text-xs">{c.fecha ? c.fecha.split("-").reverse().join("-") : "-"}</TableCell>
                   <TableCell className="text-xs">{c.hora_salida?.slice(0, 5)}</TableCell>
                   <TableCell className="text-xs">{c.hora_llegada?.slice(0, 5)}</TableCell>
                   <TableCell className="text-right text-xs">
