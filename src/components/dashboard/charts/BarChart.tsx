@@ -1,12 +1,11 @@
 import { useMemo } from "react";
 import { BarChart as RechartsBar, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { CirculacionComputed } from "@/types/train";
+import { getServiceColor } from "@/lib/service-colors";
 
 interface Props {
   data: CirculacionComputed[];
 }
-
-const BAR_COLORS = ["hsl(4 80% 52%)", "hsl(207 70% 55%)", "hsl(152 55% 50%)", "hsl(38 65% 60%)", "hsl(21 54% 50%)"];
 
 export function ServiceBarChart({ data }: Props) {
   const chartData = useMemo(() => {
@@ -36,8 +35,8 @@ export function ServiceBarChart({ data }: Props) {
             contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
           />
           <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[0, 2, 2, 0]} barSize={16}>
-            {chartData.map((_, i) => (
-              <Cell key={i} fill={BAR_COLORS[i % BAR_COLORS.length]} />
+            {chartData.map((entry) => (
+              <Cell key={entry.tipo} fill={getServiceColor(entry.tipo)} />
             ))}
           </Bar>
         </RechartsBar>

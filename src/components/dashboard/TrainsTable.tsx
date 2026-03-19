@@ -79,7 +79,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.map((c) => {
+            {paged.map((c, idx) => {
               const severity = getDelaySeverity(c.delay_minutos);
               const dotColor = severity === "ok"
                 ? "bg-delay-ok"
@@ -87,7 +87,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
                 ? "bg-delay-warn"
                 : "bg-delay-severe";
               return (
-                <TableRow key={c.trip_id} className="border-border hover:bg-muted/50">
+                <TableRow key={c.trip_id} className={cn("border-border hover:bg-muted/50", idx % 2 === 1 && "bg-muted/30")}>
                   <TableCell className="font-mono text-xs">{c.codigo_tren}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.origen_nombre}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.destino_nombre}</TableCell>
