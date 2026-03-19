@@ -413,16 +413,15 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
 
   const cols = [
     { label: "Codigo",   x: margin,       w: 22 },
-    { label: "Origen",   x: margin + 22,  w: 38 },
-    { label: "Destino",  x: margin + 60,  w: 38 },
-    { label: "Servicio", x: margin + 98,  w: 22 },
-    { label: "Fecha",    x: margin + 120, w: 24 },
-    { label: "Salida",   x: margin + 144, w: 16 },
+    { label: "Origen",   x: margin + 22,  w: 40 },
+    { label: "Destino",  x: margin + 62,  w: 40 },
+    { label: "Servicio", x: margin + 102, w: 24 },
+    { label: "Fecha",    x: margin + 126, w: 24 },
+    { label: "Retraso",  x: margin + 150, w: 20 },
   ];
-  const delayCol = { label: "Retraso", x: margin + tableW - 20, w: 20 };
   const rowH = 9;
 
-  // Header row — dark background matching web card style
+  // Header row
   const HEADER_BG = [26, 29, 39] as const;
   pdf.setFillColor(HEADER_BG[0], HEADER_BG[1], HEADER_BG[2]);
   pdf.roundedRect(margin, y - 2, tableW, rowH + 2, 1.5, 1.5, "F");
@@ -431,7 +430,6 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
   pdf.setTextColor(255, 255, 255);
   pdf.setCharSpace(0.5);
   cols.forEach((col) => pdf.text(col.label.toUpperCase(), col.x + 3, y + 5));
-  pdf.text(delayCol.label.toUpperCase(), delayCol.x + 3, y + 5);
   pdf.setCharSpace(0);
   y += rowH + 2;
 
@@ -451,22 +449,17 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
       sanitize(d.rutas?.origen_nombre ?? "-"),
       sanitize(d.rutas?.destino_nombre ?? "-"),
       sanitize(d.rutas?.tipo_servicio ?? "-"),
-      sanitize(d.fecha ?? "-"),
-      sanitize(d.hora_salida?.slice(0, 5) ?? "-"),
+      sanitize(d.fecha ? d.fecha.split("-").reverse().join("-") : "-"),
+      `${d.delay_minutos} min`,
     ];
 
     values.forEach((v, i) => {
-      // Clip text to column width
       let text = v;
       while (pdf.getTextWidth(text) > cols[i].w - 4 && text.length > 1) {
         text = text.slice(0, -1);
       }
       pdf.text(text, cols[i].x + 3, y + 5);
     });
-
-    // Delay column — right-aligned
-    const delayText = `${d.delay_minutos} min`;
-    pdf.text(delayText, delayCol.x + 3, y + 5);
 
     y += rowH;
   });
