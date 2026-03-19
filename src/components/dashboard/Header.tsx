@@ -27,6 +27,9 @@ export function Header({ onGeneratePdf, pdfLoading }: HeaderProps) {
           <span className="text-2xl font-bold tracking-tight text-foreground">
             Tren
           </span>
+          <span className="hidden sm:inline ml-4 text-xs text-muted-foreground font-normal tracking-normal">
+            Puntualidad de la red ferroviaria española · Datos Renfe
+          </span>
         </div>
         <div className="flex items-center gap-4">
           {onGeneratePdf && (
