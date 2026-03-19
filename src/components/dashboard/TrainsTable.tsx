@@ -62,7 +62,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
 
   return (
     <div className="px-6 py-5 md:px-10">
-      <p className="mb-3 text-xs font-medium text-muted-foreground">Detalle de circulaciones</p>
+      <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Detalle de circulaciones</p>
       <div className="overflow-auto">
         <Table>
           <TableHeader>
