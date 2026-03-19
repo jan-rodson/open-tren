@@ -1,12 +1,11 @@
 import { useMemo } from "react";
 import { LineChart as RechartsLine, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { CirculacionComputed } from "@/types/train";
+import { getServiceColor } from "@/lib/service-colors";
 
 interface Props {
   data: CirculacionComputed[];
 }
-
-const LINE_COLORS = ["hsl(4 80% 52%)", "hsl(207 70% 55%)", "hsl(152 55% 50%)", "hsl(38 65% 60%)", "hsl(21 54% 50%)"];
 
 export function TemporalLineChart({ data }: Props) {
   const { chartData, tipos } = useMemo(() => {
@@ -52,12 +51,12 @@ export function TemporalLineChart({ data }: Props) {
             contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
           />
           <Legend wrapperStyle={{ fontSize: 10 }} />
-          {tipos.map((tipo, i) => (
+          {tipos.map((tipo) => (
             <Line
               key={tipo}
               type="monotone"
               dataKey={tipo}
-              stroke={LINE_COLORS[i % LINE_COLORS.length]}
+              stroke={getServiceColor(tipo)}
               strokeWidth={1.5}
               dot={false}
               connectNulls
