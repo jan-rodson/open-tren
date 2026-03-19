@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { Header } from "@/components/dashboard/Header";
 import { FiltersBar } from "@/components/dashboard/FiltersBar";
 import { KpiCards } from "@/components/dashboard/KpiCards";
@@ -7,9 +7,12 @@ import { RouteScatterChart } from "@/components/dashboard/charts/ScatterChart";
 import { ServiceBarChart } from "@/components/dashboard/charts/BarChart";
 import { HistogramChart } from "@/components/dashboard/charts/HistogramChart";
 import { TemporalLineChart } from "@/components/dashboard/charts/LineChart";
+import { AiChat } from "@/components/dashboard/AiChat";
 import { useRutas, useCirculaciones } from "@/hooks/use-train-data";
 import { computeFields } from "@/lib/train-utils";
+import { generatePdfReport } from "@/lib/pdf-report";
 import { Filters } from "@/types/train";
+import { toast } from "sonner";
 
 const defaultFilters: Filters = {
   origen: null,
@@ -21,15 +24,29 @@ const defaultFilters: Filters = {
 
 const Index = () => {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const { data: rutas = [] } = useRutas();
   const { data: circulaciones = [], isLoading } = useCirculaciones(filters);
 
   const computed = useMemo(() => circulaciones.map(computeFields), [circulaciones]);
 
+  const handlePdf = useCallback(async () => {
+    setPdfLoading(true);
+    try {
+      await generatePdfReport(filters, computed);
+      toast.success("Informe PDF generado");
+    } catch (e) {
+      console.error(e);
+      toast.error("Error generando el PDF");
+    } finally {
+      setPdfLoading(false);
+    }
+  }, [filters, computed]);
+
   return (
     <div className="min-h-screen bg-background">
-      <Header />
+      <Header onGeneratePdf={handlePdf} pdfLoading={pdfLoading} />
       <div className="h-px bg-border mx-6 md:mx-10" />
       <FiltersBar
         rutas={rutas}
@@ -39,7 +56,7 @@ const Index = () => {
       <div className="h-px bg-border mx-6 md:mx-10" />
       <KpiCards data={computed} isLoading={isLoading} />
       <div className="h-px bg-border mx-6 md:mx-10" />
-      <div className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
+      <div data-charts-grid className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
         <div className="bg-background p-5">
           <RouteScatterChart data={computed} />
         </div>
@@ -55,6 +72,7 @@ const Index = () => {
       </div>
       <div className="h-px bg-border mx-6 md:mx-10" />
       <TrainsTable data={computed} isLoading={isLoading} />
+      <AiChat filters={filters} data={computed} />
     </div>
   );
 };
