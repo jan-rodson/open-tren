@@ -18,7 +18,7 @@ interface FiltersBarProps {
 
 export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps) {
   const origenes = useMemo(
-    () => [...new Set(rutas.map((r) => r.origen_nombre).filter(Boolean))] as string[],
+    () => ([...new Set(rutas.map((r) => r.origen_nombre).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es")),
     [rutas]
   );
 
@@ -26,11 +26,11 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
     const filtered = filters.origen
       ? rutas.filter((r) => r.origen_nombre === filters.origen)
       : rutas;
-    return [...new Set(filtered.map((r) => r.destino_nombre).filter(Boolean))] as string[];
+    return ([...new Set(filtered.map((r) => r.destino_nombre).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es"));
   }, [rutas, filters.origen]);
 
   const tiposServicio = useMemo(
-    () => [...new Set(rutas.map((r) => r.tipo_servicio).filter(Boolean))] as string[],
+    () => ([...new Set(rutas.map((r) => r.tipo_servicio).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es")),
     [rutas]
   );
 
