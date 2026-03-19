@@ -237,23 +237,28 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
 
 function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narrative: string | null) {
   const w = pdf.internal.pageSize.getWidth();
-  const margin = 20;
+  const margin = 25;
   const textMaxW = w - margin * 2;
   let y = 30;
 
-  // Section title
-  pdf.setFontSize(16);
-  pdf.setFont("helvetica", "bold");
+  // Section title — uppercase tracked like web
+  pdf.setFontSize(8);
+  pdf.setFont("helvetica", "normal");
   setColor(pdf, ACCENT);
-  pdf.text("Resumen Ejecutivo", margin, y);
-  y += 3;
-  drawAccentLine(pdf, margin, y, 50);
-  y += 14;
+  pdf.setCharSpace(1.5);
+  pdf.text("RESUMEN EJECUTIVO", margin, y);
+  pdf.setCharSpace(0);
+  y += 4;
+  drawAccentLine(pdf, margin, y, 40);
+  y += 16;
 
-  // KPI Cards — 2x2 grid
+  // KPI Cards — 2x2 grid with dark card style
+  const CARD_BG = [15, 17, 23] as const;   // #0F1117 matching web background
+  const CARD_SURFACE = [26, 29, 39] as const; // #1A1D27 matching web card
   const kpis = computeKpis(data);
-  const cardW = (textMaxW - 10) / 2;
-  const cardH = 32;
+  const gap = 8;
+  const cardW = (textMaxW - gap) / 2;
+  const cardH = 34;
   const cards = [
     { label: "CIRCULACIONES ANALIZADAS", value: kpis.total.toLocaleString("es-ES") },
     { label: "CON RETRASO (>2 MIN)", value: `${kpis.conRetraso.toLocaleString("es-ES")} (${kpis.pctRetraso}%)` },
@@ -264,41 +269,45 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
   for (let i = 0; i < cards.length; i++) {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const cx = margin + col * (cardW + 10);
-    const cy = y + row * (cardH + 8);
+    const cx = margin + col * (cardW + gap);
+    const cy = y + row * (cardH + gap);
 
-    // Card background
-    pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
+    // Dark card background
+    pdf.setFillColor(CARD_SURFACE[0], CARD_SURFACE[1], CARD_SURFACE[2]);
     pdf.roundedRect(cx, cy, cardW, cardH, 2, 2, "F");
 
     // Accent left bar
     pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-    pdf.rect(cx, cy, 2, cardH, "F");
+    pdf.rect(cx, cy, 1.5, cardH, "F");
 
-    // Value
-    pdf.setFontSize(20);
+    // Value — large bold white
+    pdf.setFontSize(22);
     pdf.setFont("helvetica", "bold");
-    setColor(pdf, DARK);
-    pdf.text(cards[i].value, cx + 10, cy + 15);
+    pdf.setTextColor(255, 255, 255);
+    pdf.text(cards[i].value, cx + 10, cy + 16);
 
-    // Label
-    pdf.setFontSize(7);
+    // Label — small uppercase tracked
+    pdf.setFontSize(6);
     pdf.setFont("helvetica", "normal");
-    setColor(pdf, GRAY);
-    pdf.text(cards[i].label, cx + 10, cy + 24);
+    pdf.setTextColor(107, 114, 128);
+    pdf.setCharSpace(0.6);
+    pdf.text(cards[i].label, cx + 10, cy + 26);
+    pdf.setCharSpace(0);
   }
 
-  y += (cardH + 8) * 2 + 15;
+  y += (cardH + gap) * 2 + 16;
 
   // AI Narrative
   if (narrative) {
-    pdf.setFontSize(12);
-    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(8);
+    pdf.setFont("helvetica", "normal");
     setColor(pdf, ACCENT);
-    pdf.text("Análisis", margin, y);
-    y += 3;
+    pdf.setCharSpace(1.5);
+    pdf.text("ANALISIS", margin, y);
+    pdf.setCharSpace(0);
+    y += 4;
     drawAccentLine(pdf, margin, y, 30);
-    y += 10;
+    y += 12;
 
     pdf.setFontSize(9.5);
     pdf.setFont("helvetica", "normal");
@@ -309,7 +318,7 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
       for (const line of lines) {
         if (y > 275) { pdf.addPage(); y = 30; }
         pdf.text(line, margin, y);
-        y += 5;
+        y += 5.2;
       }
       y += 3;
     }
