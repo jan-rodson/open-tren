@@ -20,8 +20,20 @@ export function Header() {
           </p>
         </div>
         <div className="hidden md:flex items-center gap-8">
-          <NavLink href="/" active>Dashboard</NavLink>
-          <NavLink href="/import">Importar datos</NavLink>
+          <NavLink
+            to="/"
+            className="text-sm tracking-wide text-muted-foreground hover:text-foreground transition-colors"
+            activeClassName="text-foreground font-medium"
+          >
+            Dashboard
+          </NavLink>
+          <NavLink
+            to="/import"
+            className="text-sm tracking-wide text-muted-foreground hover:text-foreground transition-colors"
+            activeClassName="text-foreground font-medium"
+          >
+            Importar datos
+          </NavLink>
         </div>
       </div>
       <div className="mt-8 h-px bg-border" />
