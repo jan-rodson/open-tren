@@ -299,22 +299,31 @@ const CHART_TITLES = [
   { title: "Evolución Temporal", desc: "Tendencia del retraso medio a lo largo del periodo analizado." },
 ];
 
-function buildChartPages(pdf: jsPDF, chartImages: string[]) {
+function buildChartPages(pdf: jsPDF, chartImages: ChartCapture[]) {
   const w = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
   const margin = 20;
   const contentW = w - margin * 2;
+  const headerSpace = 30; // space for section title + accent line
+  const chartTitleSpace = 16; // title + desc lines
 
-  // Two charts per page
+  let y = 0;
+  let pageStarted = false;
+
   for (let i = 0; i < chartImages.length; i++) {
-    if (i % 2 === 0) {
+    const imgH = contentW * chartImages[i].ratio;
+    const blockH = chartTitleSpace + imgH + 8;
+
+    // Need a new page?
+    const needsHeader = !pageStarted;
+    const spaceNeeded = blockH + (needsHeader ? headerSpace : 0);
+
+    if (!pageStarted || y + spaceNeeded > pageH - 20) {
       pdf.addPage();
-    }
+      y = 30;
+      pageStarted = true;
 
-    const isFirst = i % 2 === 0;
-    let y = isFirst ? 30 : 155;
-
-    // Section title on first chart of page
-    if (isFirst) {
+      // Section title
       pdf.setFontSize(16);
       pdf.setFont("helvetica", "bold");
       setColor(pdf, ACCENT);
@@ -340,11 +349,9 @@ function buildChartPages(pdf: jsPDF, chartImages: string[]) {
     pdf.text(meta.desc, margin, y);
     y += 6;
 
-    // Chart image
-    const img = new Image();
-    img.src = chartImages[i];
-    const imgH = 95;
-    pdf.addImage(chartImages[i], "PNG", margin, y, contentW, imgH);
+    // Chart image — proportional height
+    pdf.addImage(chartImages[i].src, "PNG", margin, y, contentW, imgH);
+    y += imgH + 8;
   }
 }
 
