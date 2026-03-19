@@ -52,7 +52,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
 
   if (isLoading) {
     return (
-      <div className="px-6 py-4 space-y-2">
+      <div className="px-8 py-6 md:px-12 space-y-2">
         {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
       </div>
     );
