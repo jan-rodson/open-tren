@@ -14,7 +14,68 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      circulaciones: {
+        Row: {
+          codigo_tren: string | null
+          delay_segundos: number | null
+          fecha: string | null
+          hora_llegada: string | null
+          hora_salida: string | null
+          route_id: string | null
+          trip_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          codigo_tren?: string | null
+          delay_segundos?: number | null
+          fecha?: string | null
+          hora_llegada?: string | null
+          hora_salida?: string | null
+          route_id?: string | null
+          trip_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          codigo_tren?: string | null
+          delay_segundos?: number | null
+          fecha?: string | null
+          hora_llegada?: string | null
+          hora_salida?: string | null
+          route_id?: string | null
+          trip_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "circulaciones_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "rutas"
+            referencedColumns: ["route_id"]
+          },
+        ]
+      }
+      rutas: {
+        Row: {
+          destino_nombre: string | null
+          origen_nombre: string | null
+          route_id: string
+          tipo_servicio: string | null
+        }
+        Insert: {
+          destino_nombre?: string | null
+          origen_nombre?: string | null
+          route_id: string
+          tipo_servicio?: string | null
+        }
+        Update: {
+          destino_nombre?: string | null
+          origen_nombre?: string | null
+          route_id?: string
+          tipo_servicio?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
