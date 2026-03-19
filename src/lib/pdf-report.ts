@@ -254,7 +254,6 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
   y += 16;
 
   // KPI Cards — 2x2 grid with dark card style
-  const CARD_BG = [15, 17, 23] as const;   // #0F1117 matching web background
   const CARD_SURFACE = [26, 29, 39] as const; // #1A1D27 matching web card
   const kpis = computeKpis(data);
   const gap = 8;
