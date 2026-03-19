@@ -11,38 +11,62 @@ export function HistogramChart({ data }: Props) {
     const delays = data.map((c) => c.delay_minutos);
     const maxDelay = Math.max(...delays, 0);
 
-    // Use 5-min bins if ≤20 bins, otherwise 10-min
     const binSize = Math.ceil(maxDelay / 5) > 20 ? 10 : 5;
     const maxBin = Math.ceil(maxDelay / binSize) * binSize;
 
-    const bins: { range: string; count: number; from: number }[] = [];
+    const bins: { range: string; count: number; sqrtCount: number; from: number }[] = [];
     for (let i = 0; i <= maxBin; i += binSize) {
       const upper = i + binSize;
+      const count = delays.filter((d) => d >= i && d < upper).length;
       bins.push({
         range: `${i}–${upper}`,
         from: i,
-        count: delays.filter((d) => d >= i && d < upper).length,
+        count,
+        sqrtCount: Math.sqrt(count),
       });
     }
 
-    if (bins.length === 0) bins.push({ range: "0–5", from: 0, count: 0 });
+    if (bins.length === 0) bins.push({ range: "0–5", from: 0, count: 0, sqrtCount: 0 });
 
     return bins;
   }, [data]);
 
+  // Generate nice tick values for sqrt scale
+  const yTicks = useMemo(() => {
+    const maxCount = Math.max(...chartData.map((d) => d.count), 1);
+    const candidates = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+    return candidates.filter((v) => v <= maxCount).map((v) => Math.sqrt(v));
+  }, [chartData]);
+
   return (
     <div>
-      <p className="mb-4 text-xs font-medium text-muted-foreground">Distribución de retrasos (min)</p>
+      <p className="mb-4 text-xs font-medium text-muted-foreground">Distribución de retrasos (min) — escala √</p>
       <ResponsiveContainer width="100%" height={240}>
         <BarChart data={chartData}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" vertical={false} />
           <XAxis dataKey="range" stroke="hsl(0 0% 35%)" fontSize={9} tickLine={false} axisLine={false} interval={0} angle={-45} textAnchor="end" height={40} />
-          <YAxis stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
-          <Tooltip
-            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
-            formatter={(value: number) => [`${value} trenes`, "Cantidad"]}
+          <YAxis
+            dataKey="sqrtCount"
+            stroke="hsl(0 0% 35%)"
+            fontSize={10}
+            tickLine={false}
+            axisLine={false}
+            ticks={yTicks}
+            tickFormatter={(v: number) => String(Math.round(v * v))}
           />
-          <Bar dataKey="count" name="Trenes" radius={[2, 2, 0, 0]}>
+          <Tooltip
+            contentStyle={{
+              backgroundColor: "hsl(0 0% 8%)",
+              border: "1px solid hsl(0 0% 14%)",
+              borderRadius: 4,
+              fontSize: 11,
+              color: "hsl(0 0% 90%)",
+            }}
+            labelStyle={{ color: "hsl(0 0% 80%)" }}
+            itemStyle={{ color: "hsl(0 0% 90%)" }}
+            formatter={(_v: number, _name: string, props: any) => [`${props.payload.count} trenes`, "Cantidad"]}
+          />
+          <Bar dataKey="sqrtCount" name="Trenes" radius={[2, 2, 0, 0]}>
             {chartData.map((entry) => (
               <Cell
                 key={entry.range}
