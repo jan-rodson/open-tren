@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { CirculacionComputed } from "@/types/train";
 import { getDelaySeverity } from "@/lib/train-utils";
 import { cn } from "@/lib/utils";
@@ -114,11 +114,17 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
             {page + 1} / {totalPages} · {sorted.length} registros
           </p>
           <div className="flex gap-1">
+            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setPage(0)} disabled={page === 0} aria-label="Primera página">
+              <ChevronsLeft className="h-3.5 w-3.5" />
+            </Button>
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setPage(Math.max(0, page - 1))} disabled={page === 0}>
               Anterior
             </Button>
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setPage(Math.min(totalPages - 1, page + 1))} disabled={page >= totalPages - 1}>
               Siguiente
+            </Button>
+            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => setPage(totalPages - 1)} disabled={page >= totalPages - 1} aria-label="Última página">
+              <ChevronsRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         </div>
