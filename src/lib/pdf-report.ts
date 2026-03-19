@@ -170,30 +170,37 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   const h = pdf.internal.pageSize.getHeight();
   const cx = w / 2;
 
-  // Accent line at top
-  drawAccentLine(pdf, 30, 40, w - 60);
+  // Thin accent line at top
+  drawAccentLine(pdf, 25, 25, w - 50);
 
-  // Logo
-  pdf.setFontSize(42);
+  // Logo — lowercase "opentren" matching web style
+  pdf.setFontSize(38);
   pdf.setFont("helvetica", "bold");
   setColor(pdf, DARK);
-  pdf.text("Open", cx + 1, h * 0.35, { align: "right" });
+  const logoText = "opentren";
+  const openW = pdf.getTextWidth("open");
+  const fullW = pdf.getTextWidth(logoText);
+  const logoX = cx - fullW / 2;
+  pdf.text("open", logoX, h * 0.34);
   setColor(pdf, GRAY);
-  pdf.text("Tren", cx - 1, h * 0.35, { align: "left" });
+  pdf.text("tren", logoX + openW, h * 0.34);
 
-  // Subtitle
-  pdf.setFontSize(14);
+  // Subtitle — uppercase, tracked, like web nav labels
+  pdf.setFontSize(8);
   pdf.setFont("helvetica", "normal");
-  setColor(pdf, DARK);
-  pdf.text("Informe de Puntualidad Ferroviaria", cx, h * 0.35 + 14, { align: "center" });
+  setColor(pdf, GRAY);
+  pdf.setCharSpace(1.5);
+  pdf.text("PUNTUALIDAD FERROVIARIA", cx, h * 0.34 + 10, { align: "center" });
+  pdf.setCharSpace(0);
 
   // Accent line below subtitle
-  drawAccentLine(pdf, cx - 40, h * 0.35 + 20, 80);
+  drawAccentLine(pdf, cx - 30, h * 0.34 + 15, 60);
 
   // Generation date
-  pdf.setFontSize(10);
+  pdf.setFontSize(9);
   setColor(pdf, GRAY);
-  pdf.text(`Generado el ${new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}`, cx, h * 0.50, { align: "center" });
+  pdf.setFont("helvetica", "normal");
+  pdf.text(`Generado el ${new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}`, cx, h * 0.48, { align: "center" });
 
   // Filters summary
   const filterParts: string[] = [];
@@ -204,23 +211,28 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   if (filters.fechaHasta) filterParts.push(`Hasta: ${formatDate(filters.fechaHasta)}`);
 
   if (filterParts.length > 0) {
-    pdf.setFontSize(9);
+    pdf.setFontSize(8);
     setColor(pdf, GRAY);
-    pdf.text("Filtros aplicados:", cx, h * 0.55, { align: "center" });
-    pdf.text(filterParts.join("  ·  "), cx, h * 0.55 + 6, { align: "center" });
+    pdf.setCharSpace(0.8);
+    pdf.text("FILTROS APLICADOS", cx, h * 0.53, { align: "center" });
+    pdf.setCharSpace(0);
+    pdf.setFontSize(9);
+    pdf.text(filterParts.join("  ·  "), cx, h * 0.53 + 7, { align: "center" });
   } else {
-    pdf.setFontSize(9);
+    pdf.setFontSize(8);
     setColor(pdf, GRAY);
-    pdf.text("Sin filtros aplicados — Todos los datos", cx, h * 0.55, { align: "center" });
+    pdf.text("Sin filtros aplicados - Todos los datos", cx, h * 0.53, { align: "center" });
   }
 
   // Bottom accent line
-  drawAccentLine(pdf, 30, h - 40, w - 60);
+  drawAccentLine(pdf, 25, h - 30, w - 50);
 
-  // Bottom text
-  pdf.setFontSize(8);
+  // Bottom text — matching web subtitle style
+  pdf.setFontSize(7);
   setColor(pdf, GRAY);
-  pdf.text("Datos Renfe · opentren.es", cx, h - 34, { align: "center" });
+  pdf.setCharSpace(0.8);
+  pdf.text("DATOS RENFE  ·  OPENTREN.ES", cx, h - 24, { align: "center" });
+  pdf.setCharSpace(0);
 }
 
 function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narrative: string | null) {
