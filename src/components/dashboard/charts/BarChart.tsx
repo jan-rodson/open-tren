@@ -2,12 +2,15 @@ import { useMemo } from "react";
 import { BarChart as RechartsBar, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { CirculacionComputed } from "@/types/train";
 import { getServiceColor } from "@/lib/service-colors";
+import { useChartColors } from "@/lib/chart-theme";
 
 interface Props {
   data: CirculacionComputed[];
 }
 
 export function ServiceBarChart({ data }: Props) {
+  const colors = useChartColors();
+
   const chartData = useMemo(() => {
     const map = new Map<string, { total: number; delaySum: number }>();
     data.forEach((c) => {
@@ -28,13 +31,13 @@ export function ServiceBarChart({ data }: Props) {
       <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Retraso medio por tipo de servicio</p>
       <ResponsiveContainer width="100%" height={Math.max(280, chartData.length * 28)}>
         <RechartsBar data={chartData} layout="vertical">
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" horizontal={false} />
-          <XAxis type="number" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="tipo" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} width={80} />
+          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} horizontal={false} />
+          <XAxis type="number" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="tipo" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} width={80} />
           <Tooltip
-            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11, color: "hsl(0 0% 90%)" }}
-            labelStyle={{ color: "hsl(0 0% 80%)" }}
-            itemStyle={{ color: "hsl(0 0% 90%)" }}
+            contentStyle={{ backgroundColor: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 4, fontSize: 11, color: colors.tooltipText }}
+            labelStyle={{ color: colors.tooltipMuted }}
+            itemStyle={{ color: colors.tooltipText }}
           />
           <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[0, 2, 2, 0]} barSize={16}>
             {chartData.map((entry) => (

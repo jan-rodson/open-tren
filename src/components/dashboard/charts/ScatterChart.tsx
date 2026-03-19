@@ -2,12 +2,15 @@ import { useMemo } from "react";
 import { ScatterChart as RechartsScatter, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis, Cell } from "recharts";
 import { CirculacionComputed } from "@/types/train";
 import { getServiceColor } from "@/lib/service-colors";
+import { useChartColors } from "@/lib/chart-theme";
 
 interface Props {
   data: CirculacionComputed[];
 }
 
 export function RouteScatterChart({ data }: Props) {
+  const colors = useChartColors();
+
   const { points, tipos } = useMemo(() => {
     const routeMap = new Map<string, { origen: string; destino: string; tipo: string; total: number; delayed: number; totalPct: number }>();
 
@@ -53,9 +56,9 @@ export function RouteScatterChart({ data }: Props) {
       <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Fiabilidad por ruta — escala √</p>
       <ResponsiveContainer width="100%" height={280}>
         <RechartsScatter data={points}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
-          <XAxis type="number" dataKey="x" name="Viajes con retraso" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} allowDecimals={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
-          <YAxis type="number" dataKey="sqrtY" name="% retraso medio" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} tickFormatter={(v: number) => `${Math.round(v * v)}%`} label={{ value: "% retraso medio (√)", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: "hsl(0 0% 35%)" } }} />
+          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
+          <XAxis type="number" dataKey="x" name="Viajes con retraso" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} allowDecimals={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, style: { fontSize: 10, fill: colors.axis } }} />
+          <YAxis type="number" dataKey="sqrtY" name="% retraso medio" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} domain={[0, 'dataMax']} tickFormatter={(v: number) => `${Math.round(v * v)}%`} label={{ value: "% retraso medio (√)", angle: -90, position: "insideLeft", style: { fontSize: 10, fill: colors.axis } }} />
           <ZAxis dataKey="totalViajes" range={[30, 300]} name="Total viajes" />
           <Tooltip
             content={({ payload }) => {
@@ -63,7 +66,7 @@ export function RouteScatterChart({ data }: Props) {
               const d = payload[0].payload;
               return (
                 <div className="rounded border border-border bg-popover px-3 py-2 text-xs shadow-lg">
-                  <p className="font-medium text-foreground">{d.origen} → {d.destino}</p>
+                  <p className="font-medium text-popover-foreground">{d.origen} → {d.destino}</p>
                   <p className="text-muted-foreground">{d.tipo} · Total: {d.totalViajes} · Con retraso: {d.x} · Media: {d.y}%</p>
                 </div>
               );

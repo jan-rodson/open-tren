@@ -2,12 +2,15 @@ import { useMemo } from "react";
 import { LineChart as RechartsLine, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { CirculacionComputed } from "@/types/train";
 import { getServiceColor } from "@/lib/service-colors";
+import { useChartColors } from "@/lib/chart-theme";
 
 interface Props {
   data: CirculacionComputed[];
 }
 
 export function TemporalLineChart({ data }: Props) {
+  const colors = useChartColors();
+
   const { chartData, tipos } = useMemo(() => {
     const dateMap = new Map<string, Map<string, { sum: number; count: number }>>();
     const tipoSet = new Set<string>();
@@ -44,11 +47,11 @@ export function TemporalLineChart({ data }: Props) {
       <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Evolución temporal del retraso</p>
       <ResponsiveContainer width="100%" height={280}>
         <RechartsLine data={chartData}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
-          <XAxis dataKey="fecha" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-          <YAxis stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
+          <XAxis dataKey="fecha" stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+          <YAxis stroke={colors.axis} fontSize={10} tickLine={false} axisLine={false} />
           <Tooltip
-            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
+            contentStyle={{ backgroundColor: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}`, borderRadius: 4, fontSize: 11, color: colors.tooltipText }}
           />
           <Legend wrapperStyle={{ fontSize: 10 }} />
           {tipos.map((tipo) => (

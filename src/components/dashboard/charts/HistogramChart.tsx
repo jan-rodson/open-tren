@@ -2,17 +2,19 @@ import { useMemo } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { CirculacionComputed } from "@/types/train";
 import { getServiceColor } from "@/lib/service-colors";
+import { useChartColors } from "@/lib/chart-theme";
 
 interface Props {
   data: CirculacionComputed[];
 }
 
 export function HistogramChart({ data }: Props) {
+  const colors = useChartColors();
+
   const { chartData, serviceTypes } = useMemo(() => {
     const delays = data.map((c) => ({ delay: c.delay_minutos, tipo: c.rutas?.tipo_servicio ?? "Desconocido" }));
     const maxDelay = Math.max(...delays.map((d) => d.delay), 0);
 
-    // Collect all service types
     const typesSet = new Set(delays.map((d) => d.tipo));
     const serviceTypes = Array.from(typesSet).sort();
 
@@ -43,14 +45,12 @@ export function HistogramChart({ data }: Props) {
     return { chartData: bins, serviceTypes };
   }, [data]);
 
-  // Generate nice tick values for sqrt scale
   const yTicks = useMemo(() => {
     const maxCount = Math.max(...chartData.map((d) => d._total), 1);
     const candidates = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
     return candidates.filter((v) => v <= maxCount).map((v) => Math.sqrt(v));
   }, [chartData]);
 
-  // Use sqrt stacking via a stackId — we need to transform data for sqrt scale
   const sqrtData = useMemo(() => {
     return chartData.map((bin) => {
       const entry: Record<string, any> = { range: bin.range, from: bin.from, _total: bin._total };
@@ -59,7 +59,6 @@ export function HistogramChart({ data }: Props) {
         serviceTypes.forEach((t) => (entry[t] = 0));
       } else {
         const sqrtTotal = Math.sqrt(total);
-        // Proportional sqrt scaling
         serviceTypes.forEach((t) => {
           entry[t] = total > 0 ? ((bin[t] as number) / total) * sqrtTotal : 0;
         });
@@ -73,10 +72,10 @@ export function HistogramChart({ data }: Props) {
       <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Distribución de retrasos (min) — escala √</p>
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={sqrtData}>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" vertical={false} />
-          <XAxis dataKey="range" stroke="hsl(0 0% 35%)" fontSize={9} tickLine={false} axisLine={false} interval="preserveStartEnd" angle={-45} textAnchor="end" height={40} />
+          <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
+          <XAxis dataKey="range" stroke={colors.axis} fontSize={9} tickLine={false} axisLine={false} interval="preserveStartEnd" angle={-45} textAnchor="end" height={40} />
           <YAxis
-            stroke="hsl(0 0% 35%)"
+            stroke={colors.axis}
             fontSize={10}
             tickLine={false}
             axisLine={false}
@@ -84,15 +83,6 @@ export function HistogramChart({ data }: Props) {
             tickFormatter={(v: number) => String(Math.round(v * v))}
           />
           <Tooltip
-            contentStyle={{
-              backgroundColor: "hsl(0 0% 8%)",
-              border: "1px solid hsl(0 0% 14%)",
-              borderRadius: 4,
-              fontSize: 11,
-              color: "hsl(0 0% 90%)",
-            }}
-            labelStyle={{ color: "hsl(0 0% 80%)" }}
-            itemStyle={{ color: "hsl(0 0% 90%)" }}
             content={({ active, payload, label }) => {
               if (!active || !payload?.length) return null;
               const bin = chartData.find((b) => b.range === label);
@@ -102,12 +92,12 @@ export function HistogramChart({ data }: Props) {
                 .filter((e) => e.count > 0)
                 .sort((a, b) => b.count - a.count);
               return (
-                <div style={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, padding: "6px 10px", fontSize: 11, color: "hsl(0 0% 90%)" }}>
-                  <p style={{ color: "hsl(0 0% 80%)", marginBottom: 4 }}>{label} min</p>
-                  <p style={{ fontWeight: 600, marginBottom: 4 }}>Total: {bin._total}</p>
+                <div className="rounded border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+                  <p className="text-muted-foreground mb-1">{label} min</p>
+                  <p className="font-semibold text-popover-foreground mb-1">Total: {bin._total}</p>
                   {entries.map((e) => (
-                    <div key={e.tipo} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: getServiceColor(e.tipo), display: "inline-block" }} />
+                    <div key={e.tipo} className="flex items-center gap-1.5 text-popover-foreground">
+                      <span className="w-2 h-2 rounded-sm inline-block" style={{ backgroundColor: getServiceColor(e.tipo) }} />
                       <span>{e.tipo}: {e.count}</span>
                     </div>
                   ))}
@@ -120,7 +110,6 @@ export function HistogramChart({ data }: Props) {
           ))}
         </BarChart>
       </ResponsiveContainer>
-      {/* Mini legend */}
       <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 px-1">
         {serviceTypes.map((tipo) => (
           <div key={tipo} className="flex items-center gap-1">
