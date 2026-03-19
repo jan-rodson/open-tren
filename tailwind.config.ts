@@ -52,12 +52,13 @@ export default {
           warn: "hsl(var(--delay-warn))",
           severe: "hsl(var(--delay-severe))",
         },
-        teal: {
-          DEFAULT: "hsl(197 58% 79%)",
-          dark: "hsl(193 70% 17%)",
+        data: {
+          red: "hsl(var(--color-red))",
+          blue: "hsl(var(--color-blue))",
+          green: "hsl(var(--color-green))",
+          amber: "hsl(var(--color-amber))",
+          copper: "hsl(var(--color-copper))",
         },
-        copper: "hsl(21 54% 43%)",
-        beige: "hsl(42 51% 80%)",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
