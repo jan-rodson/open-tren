@@ -74,7 +74,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("fecha")}>Fecha<SortIcon k="fecha" /></TableHead>
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("hora_salida")}>Salida<SortIcon k="hora_salida" /></TableHead>
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("hora_llegada")}>Llegada<SortIcon k="hora_llegada" /></TableHead>
-              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_minutos")}>Retraso<SortIcon k="delay_minutos" /></TableHead>
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_minutos")}>Retraso (min)<SortIcon k="delay_minutos" /></TableHead>
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_pct_trayecto")}>% tray.<SortIcon k="delay_pct_trayecto" /></TableHead>
             </TableRow>
           </TableHeader>
