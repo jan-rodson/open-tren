@@ -7,7 +7,7 @@ interface Props {
   data: CirculacionComputed[];
 }
 
-const COLORS = ["hsl(160 60% 45%)", "hsl(38 80% 55%)", "hsl(357 100% 45%)"];
+const COLORS = ["hsl(160 60% 45%)", "hsl(42 51% 80%)", "hsl(357 100% 45%)"];
 
 export function HistogramChart({ data }: Props) {
   const chartData = useMemo(() => {

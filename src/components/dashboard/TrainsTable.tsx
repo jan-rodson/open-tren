@@ -18,7 +18,7 @@ const PAGE_SIZE = 20;
 
 const rowBg: Record<string, string> = {
   ok: "bg-[hsl(160_60%_45%/0.06)]",
-  warn: "bg-[hsl(38_80%_55%/0.06)]",
+  warn: "bg-[hsl(42_51%_80%/0.06)]",
   severe: "bg-[hsl(357_100%_45%/0.06)]",
 };
 

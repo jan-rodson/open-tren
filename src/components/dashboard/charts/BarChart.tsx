@@ -9,7 +9,7 @@ interface Props {
 
 function getBarColor(delayMin: number): string {
   if (delayMin <= 2) return "hsl(160 60% 45%)";
-  if (delayMin <= 10) return "hsl(38 80% 55%)";
+  if (delayMin <= 10) return "hsl(42 51% 80%)";
   return "hsl(357 100% 45%)";
 }
 

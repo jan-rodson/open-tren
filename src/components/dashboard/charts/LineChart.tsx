@@ -7,7 +7,7 @@ interface Props {
   data: CirculacionComputed[];
 }
 
-const LINE_COLORS = ["hsl(357 100% 45%)", "hsl(38 80% 55%)", "hsl(160 60% 45%)", "hsl(195 60% 55%)", "hsl(280 50% 55%)"];
+const LINE_COLORS = ["hsl(357 100% 45%)", "hsl(42 51% 80%)", "hsl(160 60% 45%)", "hsl(197 58% 79%)", "hsl(21 54% 43%)"];
 
 export function TemporalLineChart({ data }: Props) {
   const { chartData, tipos } = useMemo(() => {
