@@ -174,9 +174,20 @@ export function AiChat({ filters, data }: AiChatProps) {
             <MessageSquare className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium text-foreground">Asistente IA</span>
           </div>
-          <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground">
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            {messages.length > 0 && (
+              <button
+                onClick={() => setMessages([])}
+                className="text-muted-foreground hover:text-foreground p-1"
+                title="Nueva conversacion"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button onClick={() => setOpen(false)} className="text-muted-foreground hover:text-foreground p-1">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
