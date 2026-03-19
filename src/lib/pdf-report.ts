@@ -115,12 +115,14 @@ Escribe en español, tono profesional pero accesible. Incluye observaciones, pat
 }
 
 /* ── Chart capture ── */
-async function captureCharts(): Promise<string[]> {
+interface ChartCapture { src: string; ratio: number; }
+
+async function captureCharts(): Promise<ChartCapture[]> {
   const grid = document.querySelector("[data-charts-grid]") as HTMLElement | null;
   if (!grid) return [];
 
   const chartContainers = grid.children;
-  const images: string[] = [];
+  const images: ChartCapture[] = [];
 
   for (let i = 0; i < chartContainers.length; i++) {
     const el = chartContainers[i] as HTMLElement;
@@ -131,7 +133,7 @@ async function captureCharts(): Promise<string[]> {
         useCORS: true,
         logging: false,
       });
-      images.push(canvas.toDataURL("image/png"));
+      images.push({ src: canvas.toDataURL("image/png"), ratio: canvas.height / canvas.width });
     } catch (e) {
       console.warn(`Could not capture chart ${i}:`, e);
     }
