@@ -23,8 +23,8 @@ async function fetchAllRows<T>(queryBuilder: any): Promise<T[]> {
 export function useRutas() {
   return useQuery({
     queryKey: ["rutas"],
-    queryFn: async () => {
-      return fetchAllRows(supabase.from("rutas").select("*"));
+    queryFn: async (): Promise<Ruta[]> => {
+      return fetchAllRows<Ruta>(supabase.from("rutas").select("*"));
     },
   });
 }
