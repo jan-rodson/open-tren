@@ -4,25 +4,26 @@ import { CirculacionComputed, Filters } from "@/types/train";
 
 const AI_CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
 
-/* ── Colors ── */
-const ACCENT = [227, 0, 15] as const;     // #E3000F
-const DARK = [26, 26, 26] as const;       // #1A1A1A
-const GRAY = [107, 114, 128] as const;    // #6B7280
-const LIGHT_GRAY = [245, 245, 245] as const; // #F5F5F5
+/* ── Colors (web palette — no red accent) ── */
+const DARK = [26, 26, 26] as const;         // #1A1A1A foreground
+const MID = [55, 55, 60] as const;           // #37373C section titles/lines
+const GRAY = [107, 114, 128] as const;       // #6B7280 muted
+const LIGHT_GRAY = [245, 245, 245] as const; // #F5F5F5 alt rows
 const WHITE = [255, 255, 255] as const;
+const CARD_SURFACE = [26, 29, 39] as const;  // #1A1D27 web card bg
 
 /* ── Helpers ── */
 function formatDate(d?: Date) {
-  return d ? d.toLocaleDateString("es-ES") : "—";
+  return d ? d.toLocaleDateString("es-ES") : "-";
 }
 
 function setColor(pdf: jsPDF, rgb: readonly [number, number, number]) {
   pdf.setTextColor(rgb[0], rgb[1], rgb[2]);
 }
 
-function drawAccentLine(pdf: jsPDF, x: number, y: number, length: number) {
-  pdf.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  pdf.setLineWidth(0.6);
+function drawLine(pdf: jsPDF, x: number, y: number, length: number, rgb: readonly [number, number, number] = MID) {
+  pdf.setDrawColor(rgb[0], rgb[1], rgb[2]);
+  pdf.setLineWidth(0.4);
   pdf.line(x, y, x + length, y);
 }
 
@@ -171,7 +172,7 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   const cx = w / 2;
 
   // Thin accent line at top
-  drawAccentLine(pdf, 25, 25, w - 50);
+  drawLine(pdf, 25, 25, w - 50);
 
   // Logo — lowercase "opentren" matching web style
   pdf.setFontSize(38);
@@ -194,7 +195,7 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   pdf.setCharSpace(0);
 
   // Accent line below subtitle
-  drawAccentLine(pdf, cx - 30, h * 0.34 + 15, 60);
+  drawLine(pdf, cx - 30, h * 0.34 + 15, 60);
 
   // Generation date
   pdf.setFontSize(9);
@@ -225,7 +226,7 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   }
 
   // Bottom accent line
-  drawAccentLine(pdf, 25, h - 30, w - 50);
+  drawLine(pdf, 25, h - 30, w - 50);
 
   // Bottom text — matching web subtitle style
   pdf.setFontSize(7);
@@ -244,16 +245,15 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
   // Section title — uppercase tracked like web
   pdf.setFontSize(8);
   pdf.setFont("helvetica", "normal");
-  setColor(pdf, ACCENT);
+  setColor(pdf, MID);
   pdf.setCharSpace(1.5);
   pdf.text("RESUMEN EJECUTIVO", margin, y);
   pdf.setCharSpace(0);
   y += 4;
-  drawAccentLine(pdf, margin, y, 40);
+  drawLine(pdf, margin, y, 40);
   y += 16;
 
   // KPI Cards — 2x2 grid with dark card style
-  const CARD_BG = [15, 17, 23] as const;   // #0F1117 matching web background
   const CARD_SURFACE = [26, 29, 39] as const; // #1A1D27 matching web card
   const kpis = computeKpis(data);
   const gap = 8;
@@ -277,7 +277,7 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
     pdf.roundedRect(cx, cy, cardW, cardH, 2, 2, "F");
 
     // Accent left bar
-    pdf.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+    pdf.setFillColor(MID[0], MID[1], MID[2]);
     pdf.rect(cx, cy, 1.5, cardH, "F");
 
     // Value — large bold white
@@ -301,12 +301,12 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
   if (narrative) {
     pdf.setFontSize(8);
     pdf.setFont("helvetica", "normal");
-    setColor(pdf, ACCENT);
+    setColor(pdf, MID);
     pdf.setCharSpace(1.5);
     pdf.text("ANALISIS", margin, y);
     pdf.setCharSpace(0);
     y += 4;
-    drawAccentLine(pdf, margin, y, 30);
+    drawLine(pdf, margin, y, 30);
     y += 12;
 
     pdf.setFontSize(9.5);
@@ -358,12 +358,12 @@ function buildChartPages(pdf: jsPDF, chartImages: ChartCapture[]) {
       // Section title — uppercase tracked
       pdf.setFontSize(8);
       pdf.setFont("helvetica", "normal");
-      setColor(pdf, ACCENT);
+      setColor(pdf, MID);
       pdf.setCharSpace(1.5);
       pdf.text("ANALISIS GRAFICO", margin, y);
       pdf.setCharSpace(0);
       y += 4;
-      drawAccentLine(pdf, margin, y, 40);
+      drawLine(pdf, margin, y, 40);
       y += 16;
     }
 
@@ -398,12 +398,12 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
   // Section title — uppercase tracked
   pdf.setFontSize(8);
   pdf.setFont("helvetica", "normal");
-  setColor(pdf, ACCENT);
+  setColor(pdf, MID);
   pdf.setCharSpace(1.5);
   pdf.text("TOP 10 TRENES CON MAYOR RETRASO", margin, y);
   pdf.setCharSpace(0);
   y += 4;
-  drawAccentLine(pdf, margin, y, 40);
+  drawLine(pdf, margin, y, 40);
   y += 16;
 
   const top10 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 10);
@@ -458,7 +458,7 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
   });
 
   // Bottom accent line
-  drawAccentLine(pdf, margin, y + 2, tableW);
+  drawLine(pdf, margin, y + 2, tableW);
 }
 
 function buildLastPage(pdf: jsPDF) {
@@ -467,7 +467,7 @@ function buildLastPage(pdf: jsPDF) {
   const h = pdf.internal.pageSize.getHeight();
   const cx = w / 2;
 
-  drawAccentLine(pdf, 40, h / 2 - 16, w - 80);
+  drawLine(pdf, 40, h / 2 - 16, w - 80);
 
   // Logo — lowercase matching web
   pdf.setFontSize(14);
@@ -488,7 +488,7 @@ function buildLastPage(pdf: jsPDF) {
   pdf.text("DATOS RENFE  ·  OPENTREN.ES", cx, h / 2 + 8, { align: "center" });
   pdf.setCharSpace(0);
 
-  drawAccentLine(pdf, 40, h / 2 + 14, w - 80);
+  drawLine(pdf, 40, h / 2 + 14, w - 80);
 }
 
 /* ── Main export ── */
