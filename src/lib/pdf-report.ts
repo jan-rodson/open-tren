@@ -1,6 +1,9 @@
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { supabase } from "@/integrations/supabase/client";
 import { CirculacionComputed, Filters } from "@/types/train";
+
+const AI_CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
 
 function formatDate(d?: Date) {
   return d ? d.toLocaleDateString("es-ES") : "—";
@@ -21,7 +24,6 @@ function buildDataSummary(filters: Filters, data: CirculacionComputed[]) {
 
   const top10 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 10);
 
-  // Group by service type
   const byService: Record<string, { count: number; totalDelay: number }> = {};
   data.forEach((d) => {
     const tipo = d.rutas?.tipo_servicio ?? "Desconocido";
@@ -34,9 +36,6 @@ function buildDataSummary(filters: Filters, data: CirculacionComputed[]) {
 }
 
 async function fetchAiNarrative(filters: Filters, data: CirculacionComputed[]): Promise<string | null> {
-  const apiKey = import.meta.env.VITE_ZAI_API_KEY;
-  if (!apiKey) return null;
-
   const summary = buildDataSummary(filters, data);
   const serviceLines = Object.entries(summary.byService)
     .map(([tipo, s]) => `${tipo}: ${s.count} trenes, retraso medio ${(s.totalDelay / s.count).toFixed(1)} min`)
@@ -57,14 +56,13 @@ async function fetchAiNarrative(filters: Filters, data: CirculacionComputed[]): 
 Escribe en español, tono profesional pero accesible. Incluye observaciones, patrones y una conclusión breve. NO uses encabezados markdown, solo párrafos de texto plano. Máximo 600 caracteres.`;
 
   try {
-    const resp = await fetch("https://api.z.ai/api/coding/paas/v4/chat/completions", {
+    const resp = await fetch(AI_CHAT_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
       },
       body: JSON.stringify({
-        model: "glm-4.7",
         messages: [
           { role: "system", content: "Eres un analista de datos de transporte ferroviario. Genera textos profesionales para informes PDF." },
           { role: "user", content: prompt },

@@ -3,6 +3,7 @@ import { MessageSquare, X, Send, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 import { CirculacionComputed, Filters } from "@/types/train";
 
 interface AiChatProps {
@@ -11,6 +12,8 @@ interface AiChatProps {
 }
 
 type Msg = { role: "user" | "assistant" | "system"; content: string };
+
+const AI_CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
 
 function buildSystemContext(filters: Filters, data: CirculacionComputed[]): string {
   const total = data.length;
@@ -69,40 +72,26 @@ export function AiChat({ filters, data }: AiChatProps) {
     setInput("");
     setLoading(true);
 
-    const apiKey = import.meta.env.VITE_ZAI_API_KEY;
-    if (!apiKey) {
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: "Error: API key no configurada (VITE_ZAI_API_KEY)." },
-      ]);
-      setLoading(false);
-      return;
-    }
-
     const systemPrompt = buildSystemContext(filters, data);
     const allMessages: Msg[] = [
       { role: "system", content: systemPrompt },
-      ...messages,
+      ...messages.slice(-20), // limit context window
       userMsg,
     ];
 
     try {
-      const resp = await fetch("https://api.z.ai/api/coding/paas/v4/chat/completions", {
+      const resp = await fetch(AI_CHAT_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
         },
-        body: JSON.stringify({
-          model: "glm-4.7",
-          messages: allMessages.map((m) => ({ role: m.role, content: m.content })),
-          stream: true,
-        }),
+        body: JSON.stringify({ messages: allMessages, stream: true }),
       });
 
       if (!resp.ok || !resp.body) {
-        const errText = await resp.text().catch(() => "Unknown error");
-        throw new Error(`API error ${resp.status}: ${errText}`);
+        const errJson = await resp.json().catch(() => ({ error: `Error ${resp.status}` }));
+        throw new Error(errJson.error || `Error ${resp.status}`);
       }
 
       const reader = resp.body.getReader();
@@ -160,7 +149,6 @@ export function AiChat({ filters, data }: AiChatProps) {
 
   return (
     <>
-      {/* Floating button */}
       <button
         onClick={() => setOpen(!open)}
         className={cn(
@@ -172,14 +160,12 @@ export function AiChat({ filters, data }: AiChatProps) {
         <MessageSquare className="h-5 w-5" />
       </button>
 
-      {/* Chat panel */}
       <div
         className={cn(
-          "fixed bottom-6 right-6 z-50 flex w-[380px] flex-col rounded-lg border border-border bg-card shadow-2xl transition-all duration-300",
+          "fixed bottom-6 right-6 z-50 flex w-[380px] max-w-[calc(100vw-3rem)] flex-col rounded-lg border border-border bg-card shadow-2xl transition-all duration-300",
           open ? "h-[520px] opacity-100 translate-y-0" : "h-0 opacity-0 translate-y-4 pointer-events-none"
         )}
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-muted-foreground" />
@@ -190,7 +176,6 @@ export function AiChat({ filters, data }: AiChatProps) {
           </button>
         </div>
 
-        {/* Messages */}
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
           {messages.length === 0 && (
             <p className="text-xs text-muted-foreground text-center mt-8">
@@ -226,7 +211,6 @@ export function AiChat({ filters, data }: AiChatProps) {
           )}
         </div>
 
-        {/* Input */}
         <div className="border-t border-border px-3 py-2">
           <form
             onSubmit={(e) => {
