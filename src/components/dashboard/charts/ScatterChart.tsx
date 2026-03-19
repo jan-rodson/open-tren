@@ -32,9 +32,11 @@ export function RouteScatterChart({ data }: Props) {
     const tipoSet = new Set<string>();
     const points = Array.from(routeMap.values()).map((r) => {
       tipoSet.add(r.tipo);
+      const yVal = r.delayed > 0 ? Math.round((r.totalPct / r.delayed) * 10) / 10 : 0;
       return {
         x: r.delayed,
-        y: r.delayed > 0 ? Math.round((r.totalPct / r.delayed) * 10) / 10 : 0,
+        y: yVal,
+        sqrtY: Math.sqrt(yVal),
         origen: r.origen,
         destino: r.destino,
         tipo: r.tipo,
