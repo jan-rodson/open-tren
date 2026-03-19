@@ -335,56 +335,57 @@ const CHART_TITLES = [
 function buildChartPages(pdf: jsPDF, chartImages: ChartCapture[]) {
   const w = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
-  const margin = 20;
+  const margin = 25;
   const contentW = w - margin * 2;
-  const headerSpace = 30; // space for section title + accent line
-  const chartTitleSpace = 16; // title + desc lines
+  const headerSpace = 28;
+  const chartTitleSpace = 16;
 
   let y = 0;
   let pageStarted = false;
 
   for (let i = 0; i < chartImages.length; i++) {
     const imgH = contentW * chartImages[i].ratio;
-    const blockH = chartTitleSpace + imgH + 8;
+    const blockH = chartTitleSpace + imgH + 10;
 
-    // Need a new page?
     const needsHeader = !pageStarted;
     const spaceNeeded = blockH + (needsHeader ? headerSpace : 0);
 
-    if (!pageStarted || y + spaceNeeded > pageH - 20) {
+    if (!pageStarted || y + spaceNeeded > pageH - 25) {
       pdf.addPage();
       y = 30;
       pageStarted = true;
 
-      // Section title
-      pdf.setFontSize(16);
-      pdf.setFont("helvetica", "bold");
+      // Section title — uppercase tracked
+      pdf.setFontSize(8);
+      pdf.setFont("helvetica", "normal");
       setColor(pdf, ACCENT);
-      pdf.text("Análisis Gráfico", margin, y);
-      y += 3;
-      drawAccentLine(pdf, margin, y, 50);
-      y += 14;
+      pdf.setCharSpace(1.5);
+      pdf.text("ANALISIS GRAFICO", margin, y);
+      pdf.setCharSpace(0);
+      y += 4;
+      drawAccentLine(pdf, margin, y, 40);
+      y += 16;
     }
 
-    const meta = CHART_TITLES[i] ?? { title: `Gráfico ${i + 1}`, desc: "" };
+    const meta = CHART_TITLES[i] ?? { title: `Grafico ${i + 1}`, desc: "" };
 
     // Chart title
     pdf.setFontSize(11);
     pdf.setFont("helvetica", "bold");
     setColor(pdf, DARK);
-    pdf.text(meta.title, margin, y);
+    pdf.text(sanitize(meta.title), margin, y);
     y += 5;
 
     // Description
     pdf.setFontSize(8);
     pdf.setFont("helvetica", "normal");
     setColor(pdf, GRAY);
-    pdf.text(meta.desc, margin, y);
-    y += 6;
+    pdf.text(sanitize(meta.desc), margin, y);
+    y += 7;
 
     // Chart image — proportional height
     pdf.addImage(chartImages[i].src, "PNG", margin, y, contentW, imgH);
-    y += imgH + 8;
+    y += imgH + 10;
   }
 }
 
