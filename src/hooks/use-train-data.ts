@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Circulacion, Filters } from "@/types/train";
+import { Circulacion, Filters, Ruta } from "@/types/train";
 
 const PAGE_SIZE = 1000;
 
