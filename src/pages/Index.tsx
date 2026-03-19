@@ -76,6 +76,7 @@ const Index = () => {
       </div>
       <div className="h-px bg-border mx-6 md:mx-10" />
       <TrainsTable data={computed} isLoading={isLoading} />
+      <Footer />
       <AiChat filters={filters} data={computed} />
     </div>
   );
