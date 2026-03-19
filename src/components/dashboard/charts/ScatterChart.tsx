@@ -69,7 +69,7 @@ export function RouteScatterChart({ data }: Props) {
               );
             }}
           />
-          <Scatter dataKey="y" fill="hsl(207 70% 55%)">
+          <Scatter dataKey="sqrtY" fill="hsl(207 70% 55%)">
             {points.map((p, i) => (
               <circle key={i} fill={p.fill} fillOpacity={0.7} />
             ))}
