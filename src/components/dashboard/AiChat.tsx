@@ -41,7 +41,7 @@ REGLAS DE COMPORTAMIENTO:
 - Tienes la herramienta "query_trains" para consultar la base de datos. USALA SIEMPRE que el usuario pregunte por datos concretos. NO pidas permiso, usala directamente.
 - Cuando presentes tablas markdown, muestra MAXIMO 5 filas (las mas relevantes, ej: mayor retraso). Usa columnas cortas: Tren, Fecha, Retraso, Servicio. NO incluyas columnas de origen/destino/hora si el usuario ya las ha especificado en su pregunta.
 - Despues de la tabla, anade UNA frase resumen (ej: "Retraso medio: X min, el peor fue el dia Y con Z min").
-- Si el usuario pregunta algo que ya esta en el contexto del dashboard, responde directamente sin consultar.`;
+- Si el usuario pregunta algo que ya esta en el contexto del dashboard, responde directamente sin consultar.
 
 CONTEXTO DEL DASHBOARD (datos ya filtrados en pantalla):
 - Filtros activos: origen=${filters.origen ?? "todos"}, destino=${filters.destino ?? "todos"}, tipo=${filters.tipoServicio ?? "todos"}, desde=${filters.fechaDesde?.toISOString().slice(0, 10) ?? "sin limite"}, hasta=${filters.fechaHasta?.toISOString().slice(0, 10) ?? "sin limite"}
