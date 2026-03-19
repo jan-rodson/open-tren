@@ -6,48 +6,48 @@
 
 @layer base {
   :root {
-    --background: 220 20% 6%;
-    --foreground: 0 0% 96%;
+    --background: 0 0% 3%;
+    --foreground: 0 0% 98%;
 
-    --card: 220 18% 10%;
-    --card-foreground: 0 0% 96%;
+    --card: 193 50% 10%;
+    --card-foreground: 0 0% 98%;
 
-    --popover: 220 18% 10%;
-    --popover-foreground: 0 0% 96%;
+    --popover: 193 50% 10%;
+    --popover-foreground: 0 0% 98%;
 
     --primary: 357 100% 45%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 195 30% 72%;
-    --secondary-foreground: 220 20% 6%;
+    --secondary: 197 58% 79%;
+    --secondary-foreground: 0 0% 3%;
 
-    --muted: 220 15% 14%;
-    --muted-foreground: 220 10% 55%;
+    --muted: 193 35% 14%;
+    --muted-foreground: 0 0% 62%;
 
-    --accent: 220 15% 14%;
-    --accent-foreground: 0 0% 96%;
+    --accent: 42 51% 80%;
+    --accent-foreground: 0 0% 3%;
 
     --destructive: 357 100% 45%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 15% 16%;
-    --input: 220 15% 16%;
-    --ring: 357 100% 45%;
+    --border: 193 30% 16%;
+    --input: 193 30% 16%;
+    --ring: 197 58% 79%;
 
     --radius: 0.625rem;
 
     --delay-ok: 160 60% 45%;
-    --delay-warn: 38 80% 55%;
+    --delay-warn: 42 51% 80%;
     --delay-severe: 357 100% 45%;
 
-    --sidebar-background: 220 20% 6%;
-    --sidebar-foreground: 0 0% 96%;
+    --sidebar-background: 0 0% 3%;
+    --sidebar-foreground: 0 0% 98%;
     --sidebar-primary: 357 100% 45%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 14%;
-    --sidebar-accent-foreground: 0 0% 96%;
-    --sidebar-border: 220 15% 16%;
-    --sidebar-ring: 357 100% 45%;
+    --sidebar-accent: 193 35% 14%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 193 30% 16%;
+    --sidebar-ring: 197 58% 79%;
   }
 }
 

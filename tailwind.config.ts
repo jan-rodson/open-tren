@@ -52,6 +52,12 @@ export default {
           warn: "hsl(var(--delay-warn))",
           severe: "hsl(var(--delay-severe))",
         },
+        teal: {
+          DEFAULT: "hsl(197 58% 79%)",
+          dark: "hsl(193 70% 17%)",
+        },
+        copper: "hsl(21 54% 43%)",
+        beige: "hsl(42 51% 80%)",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
@@ -70,20 +76,12 @@ export default {
       },
       keyframes: {
         "accordion-down": {
-          from: {
-            height: "0",
-          },
-          to: {
-            height: "var(--radix-accordion-content-height)",
-          },
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
         },
         "accordion-up": {
-          from: {
-            height: "var(--radix-accordion-content-height)",
-          },
-          to: {
-            height: "0",
-          },
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
         },
       },
       animation: {
