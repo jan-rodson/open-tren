@@ -4,12 +4,13 @@ import { CirculacionComputed, Filters } from "@/types/train";
 
 const AI_CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
 
-/* ── Colors ── */
-const ACCENT = [227, 0, 15] as const;     // #E3000F
-const DARK = [26, 26, 26] as const;       // #1A1A1A
-const GRAY = [107, 114, 128] as const;    // #6B7280
-const LIGHT_GRAY = [245, 245, 245] as const; // #F5F5F5
+/* ── Colors (web palette — no red accent) ── */
+const DARK = [26, 26, 26] as const;         // #1A1A1A foreground
+const MID = [55, 55, 60] as const;           // #37373C section titles/lines
+const GRAY = [107, 114, 128] as const;       // #6B7280 muted
+const LIGHT_GRAY = [245, 245, 245] as const; // #F5F5F5 alt rows
 const WHITE = [255, 255, 255] as const;
+const CARD_SURFACE = [26, 29, 39] as const;  // #1A1D27 web card bg
 
 /* ── Helpers ── */
 function formatDate(d?: Date) {
