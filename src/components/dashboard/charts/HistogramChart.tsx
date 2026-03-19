@@ -69,11 +69,11 @@ export function HistogramChart({ data }: Props) {
 
   return (
     <div>
-      <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Distribución de retrasos (min) — escala √</p>
+      <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Distribución de retrasos</p>
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={sqrtData}>
           <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} vertical={false} />
-          <XAxis dataKey="range" stroke={colors.axis} fontSize={9} tickLine={false} axisLine={false} interval="preserveStartEnd" angle={-45} textAnchor="end" height={40} />
+          <XAxis dataKey="range" stroke={colors.axis} fontSize={9} tickLine={false} axisLine={false} interval="preserveStartEnd" angle={-45} textAnchor="end" height={50} label={{ value: "Retraso (min)", position: "insideBottom", offset: 0, fontSize: 10, fill: colors.axis }} />
           <YAxis
             stroke={colors.axis}
             fontSize={10}
@@ -81,6 +81,7 @@ export function HistogramChart({ data }: Props) {
             axisLine={false}
             ticks={yTicks}
             tickFormatter={(v: number) => String(Math.round(v * v))}
+            label={{ value: "Nº de trenes (escala √)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: colors.axis, style: { textAnchor: "middle" } }}
           />
           <Tooltip
             content={({ active, payload, label }) => {
