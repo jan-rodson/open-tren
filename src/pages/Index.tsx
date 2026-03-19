@@ -35,7 +35,6 @@ const Index = () => {
         rutas={rutas}
         filters={filters}
         onFiltersChange={setFilters}
-        onApply={() => setAppliedFilters(filters)}
       />
       <div className="h-px bg-border mx-6 md:mx-10" />
       <KpiCards data={computed} isLoading={isLoading} />
