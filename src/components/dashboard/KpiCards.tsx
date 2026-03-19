@@ -7,17 +7,20 @@ interface KpiCardsProps {
   isLoading: boolean;
 }
 
-function KpiCard({ label, value, isLoading }: { label: string; value: string; isLoading: boolean }) {
+function KpiCard({ label, value, subtitle, isLoading }: { label: string; value: string; subtitle?: string; isLoading: boolean }) {
   return (
     <Card className="bg-card border-border">
-      <CardContent className="p-5 md:p-6">
-        <p className="text-xs uppercase tracking-[0.15em] text-muted-foreground mb-3">{label}</p>
+      <CardContent className="p-5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
         {isLoading ? (
-          <Skeleton className="h-9 w-24" />
+          <Skeleton className="mt-3 h-10 w-20" />
         ) : (
-          <p className="text-3xl font-bold text-foreground" style={{ fontFamily: 'var(--font-display)' }}>
-            {value}
-          </p>
+          <>
+            <p className="mt-3 text-3xl font-extrabold tracking-tight text-foreground leading-none">{value}</p>
+            {subtitle && (
+              <p className="mt-1.5 text-xs text-muted-foreground">{subtitle}</p>
+            )}
+          </>
         )}
       </CardContent>
     </Card>
@@ -36,12 +39,12 @@ export function KpiCards({ data, isLoading }: KpiCardsProps) {
     : "0";
 
   return (
-    <div className="grid grid-cols-2 gap-4 px-8 py-6 md:grid-cols-5 md:px-12">
-      <KpiCard label="Total trenes" value={String(total)} isLoading={isLoading} />
-      <KpiCard label="Con retraso" value={String(conRetraso)} isLoading={isLoading} />
-      <KpiCard label="% con retraso" value={`${pctRetraso}%`} isLoading={isLoading} />
-      <KpiCard label="Retraso medio" value={`${retrasoMedio} min`} isLoading={isLoading} />
-      <KpiCard label="% trayecto" value={`${retrasoPctMedio}%`} isLoading={isLoading} />
+    <div className="grid grid-cols-2 gap-3 px-6 py-4 md:grid-cols-5 md:px-10">
+      <KpiCard label="Total trenes" value={total.toLocaleString("es-ES")} isLoading={isLoading} />
+      <KpiCard label="Con retraso" value={conRetraso.toLocaleString("es-ES")} subtitle={`de ${total.toLocaleString("es-ES")} trenes`} isLoading={isLoading} />
+      <KpiCard label="% Con retraso" value={`${pctRetraso}%`} isLoading={isLoading} />
+      <KpiCard label="Retraso medio" value={`${retrasoMedio}`} subtitle="minutos" isLoading={isLoading} />
+      <KpiCard label="% Trayecto" value={`${retrasoPctMedio}%`} subtitle="retraso medio" isLoading={isLoading} />
     </div>
   );
 }

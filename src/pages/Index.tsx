@@ -31,20 +31,22 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
+      <div className="h-px bg-border mx-6 md:mx-10" />
       <FiltersBar
         rutas={rutas}
         filters={filters}
         onFiltersChange={setFilters}
         onApply={() => setAppliedFilters(filters)}
       />
+      <div className="h-px bg-border mx-6 md:mx-10" />
       <KpiCards data={computed} isLoading={isLoading} />
-      <TrainsTable data={computed} isLoading={isLoading} />
-      <div className="grid gap-6 px-8 py-8 md:grid-cols-2 md:px-12">
+      <div className="grid gap-3 px-6 py-4 md:grid-cols-2 md:px-10">
         <RouteScatterChart data={computed} />
         <ServiceBarChart data={computed} />
         <HistogramChart data={computed} />
         <TemporalLineChart data={computed} />
       </div>
+      <TrainsTable data={computed} isLoading={isLoading} />
     </div>
   );
 };

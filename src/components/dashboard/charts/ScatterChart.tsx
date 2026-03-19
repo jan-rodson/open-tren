@@ -40,24 +40,22 @@ export function RouteScatterChart({ data }: Props) {
   return (
     <Card className="bg-card border-border">
       <CardHeader className="pb-2">
-        <CardTitle className="text-xs uppercase tracking-[0.15em] font-medium text-muted-foreground">Fiabilidad por ruta</CardTitle>
+        <CardTitle className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Fiabilidad por ruta</CardTitle>
       </CardHeader>
       <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={280}>
           <RechartsScatter data={points}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(230 14% 22%)" />
-            <XAxis dataKey="x" name="Viajes con retraso" stroke="hsl(220 9% 46%)" fontSize={11} />
-            <YAxis dataKey="y" name="Retraso medio %" stroke="hsl(220 9% 46%)" fontSize={11} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220 15% 16%)" />
+            <XAxis dataKey="x" name="Viajes con retraso" stroke="hsl(220 10% 45%)" fontSize={10} />
+            <YAxis dataKey="y" name="Retraso medio %" stroke="hsl(220 10% 45%)" fontSize={10} />
             <ZAxis range={[40, 400]} />
             <Tooltip
               cursor={{ strokeDasharray: "3 3" }}
-              contentStyle={{ backgroundColor: "hsl(230 18% 13%)", border: "1px solid hsl(230 14% 22%)", borderRadius: 8, fontSize: 12 }}
-              labelStyle={{ color: "white" }}
               content={({ payload }) => {
                 if (!payload?.length) return null;
                 const d = payload[0].payload;
                 return (
-                  <div className="rounded-lg border border-border bg-card p-2 text-xs">
+                  <div className="rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg">
                     <p className="font-medium text-foreground">{d.origen} → {d.destino}</p>
                     <p className="text-muted-foreground">Tipo: {d.tipo}</p>
                     <p className="text-muted-foreground">Total viajes: {d.totalViajes}</p>
@@ -67,7 +65,7 @@ export function RouteScatterChart({ data }: Props) {
                 );
               }}
             />
-            <Scatter dataKey="y" fill="hsl(357 100% 45%)" />
+            <Scatter dataKey="y" fill="hsl(var(--primary))" />
           </RechartsScatter>
         </ResponsiveContainer>
       </CardContent>

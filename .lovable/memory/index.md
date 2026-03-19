@@ -4,18 +4,22 @@ Updated: now
 OpenTren - Spanish railway punctuality dashboard (Renfe)
 
 ## Design System
-- Dark mode only, editorial/magazine aesthetic inspired by Voyager template
-- Primary: Renfe red #E3000F (357 100% 45%)
-- Background: #0F1117 (228 15% 7%), Card: hsl(230 18% 11%)
-- Muted text: hsl(220 9% 52%)
-- Display font: Playfair Display (serif) for h1-h3
-- Body font: Inter (sans-serif)
-- Labels: uppercase, tracking-[0.15em], text-xs
-- Delay colors: green #22C55E (≤2min), yellow #EAB308 (2-10min), red #E3000F (>10min)
-- Spacing: generous px-8/md:px-12, py-6/py-8
-- No gradients, no animations
+- Dark mode only, clean clinical aesthetic inspired by biotxai/dribbble
+- Font: Inter (sans-serif), all weights 300-800
+- Primary: Renfe red (357 100% 45%)
+- Background: hsl(220 20% 6%), Card: hsl(220 18% 10%)
+- Border: hsl(220 15% 16%), Muted text: hsl(220 10% 55%)
+- Labels: text-[10px] font-semibold uppercase tracking-[0.2em]
+- KPI values: text-3xl font-extrabold tracking-tight
+- Delay colors: green hsl(160 60% 45%), yellow hsl(38 80% 55%), red hsl(357 100% 45%)
+- Chart grid: hsl(220 15% 16%), axis text: hsl(220 10% 45%) fontSize 10
+- No serif fonts, no gradients, no animations
+- Spacing: px-6/md:px-10 horizontal, compact vertical
 
 ## Backend
 - Lovable Cloud (Supabase) with tables: rutas, circulaciones
 - Public read-only RLS policies
 - Computed fields (delay_minutos, tiempo_trayecto, delay_pct) are frontend-only
+
+## Date picker
+- Single range calendar (mode="range") with 2 months, replaces two separate date inputs

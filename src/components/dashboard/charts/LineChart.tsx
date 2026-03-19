@@ -7,7 +7,7 @@ interface Props {
   data: CirculacionComputed[];
 }
 
-const LINE_COLORS = ["hsl(357 100% 45%)", "hsl(45 93% 47%)", "hsl(142 71% 45%)", "hsl(220 70% 55%)", "hsl(280 60% 55%)"];
+const LINE_COLORS = ["hsl(357 100% 45%)", "hsl(38 80% 55%)", "hsl(160 60% 45%)", "hsl(195 60% 55%)", "hsl(280 50% 55%)"];
 
 export function TemporalLineChart({ data }: Props) {
   const { chartData, tipos } = useMemo(() => {
@@ -44,18 +44,18 @@ export function TemporalLineChart({ data }: Props) {
   return (
     <Card className="bg-card border-border">
       <CardHeader className="pb-2">
-        <CardTitle className="text-xs uppercase tracking-[0.15em] font-medium text-muted-foreground">Evolución temporal del retraso</CardTitle>
+        <CardTitle className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Evolución temporal del retraso</CardTitle>
       </CardHeader>
       <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={280}>
           <RechartsLine data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(230 14% 22%)" />
-            <XAxis dataKey="fecha" stroke="hsl(220 9% 46%)" fontSize={11} />
-            <YAxis stroke="hsl(220 9% 46%)" fontSize={11} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220 15% 16%)" />
+            <XAxis dataKey="fecha" stroke="hsl(220 10% 45%)" fontSize={10} />
+            <YAxis stroke="hsl(220 10% 45%)" fontSize={10} />
             <Tooltip
-              contentStyle={{ backgroundColor: "hsl(230 18% 13%)", border: "1px solid hsl(230 14% 22%)", borderRadius: 8, fontSize: 12 }}
+              contentStyle={{ backgroundColor: "hsl(220 18% 10%)", border: "1px solid hsl(220 15% 16%)", borderRadius: 8, fontSize: 11 }}
             />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Legend wrapperStyle={{ fontSize: 10 }} />
             {tipos.map((tipo, i) => (
               <Line
                 key={tipo}

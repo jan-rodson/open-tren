@@ -7,7 +7,7 @@ interface Props {
   data: CirculacionComputed[];
 }
 
-const COLORS = ["hsl(142 71% 45%)", "hsl(45 93% 47%)", "hsl(357 100% 45%)"];
+const COLORS = ["hsl(160 60% 45%)", "hsl(38 80% 55%)", "hsl(357 100% 45%)"];
 
 export function HistogramChart({ data }: Props) {
   const chartData = useMemo(() => {
@@ -28,19 +28,19 @@ export function HistogramChart({ data }: Props) {
   return (
     <Card className="bg-card border-border">
       <CardHeader className="pb-2">
-        <CardTitle className="text-xs uppercase tracking-[0.15em] font-medium text-muted-foreground">Distribución de retrasos</CardTitle>
+        <CardTitle className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Distribución de retrasos</CardTitle>
       </CardHeader>
       <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={280}>
           <BarChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(230 14% 22%)" />
-            <XAxis dataKey="name" stroke="hsl(220 9% 46%)" fontSize={11} />
-            <YAxis stroke="hsl(220 9% 46%)" fontSize={11} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(220 15% 16%)" />
+            <XAxis dataKey="name" stroke="hsl(220 10% 45%)" fontSize={10} />
+            <YAxis stroke="hsl(220 10% 45%)" fontSize={10} />
             <Tooltip
-              contentStyle={{ backgroundColor: "hsl(230 18% 13%)", border: "1px solid hsl(230 14% 22%)", borderRadius: 8, fontSize: 12 }}
+              contentStyle={{ backgroundColor: "hsl(220 18% 10%)", border: "1px solid hsl(220 15% 16%)", borderRadius: 8, fontSize: 11 }}
               formatter={(value: number, _name: string, props: any) => [`${value} (${props.payload.pct}%)`, "Trenes"]}
             />
-            <Bar dataKey="count" name="Trenes" radius={[4, 4, 0, 0]}>
+            <Bar dataKey="count" name="Trenes" radius={[3, 3, 0, 0]}>
               {chartData.map((_, i) => (
                 <Cell key={i} fill={COLORS[i]} />
               ))}
