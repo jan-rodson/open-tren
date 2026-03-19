@@ -8,6 +8,7 @@ import { ServiceBarChart } from "@/components/dashboard/charts/BarChart";
 import { HistogramChart } from "@/components/dashboard/charts/HistogramChart";
 import { TemporalLineChart } from "@/components/dashboard/charts/LineChart";
 import { AiChat } from "@/components/dashboard/AiChat";
+import { Footer } from "@/components/dashboard/Footer";
 import { useRutas, useCirculaciones } from "@/hooks/use-train-data";
 import { computeFields } from "@/lib/train-utils";
 import { generatePdfReport } from "@/lib/pdf-report";
