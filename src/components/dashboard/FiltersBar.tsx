@@ -107,7 +107,7 @@ function FilterSelect({
 }: { value: string; onChange: (v: string) => void; options: string[]; placeholder: string }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-8 w-auto min-w-[120px] bg-transparent text-xs border-border">
+      <SelectTrigger className="h-8 w-full bg-transparent text-xs border-border">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
