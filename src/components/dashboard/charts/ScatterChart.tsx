@@ -50,7 +50,7 @@ export function RouteScatterChart({ data }: Props) {
 
   return (
     <div>
-      <p className="mb-4 text-xs font-medium text-muted-foreground">Fiabilidad por ruta — escala √</p>
+      <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Fiabilidad por ruta — escala √</p>
       <ResponsiveContainer width="100%" height={280}>
         <RechartsScatter data={points}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />

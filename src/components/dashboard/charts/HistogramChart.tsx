@@ -70,7 +70,7 @@ export function HistogramChart({ data }: Props) {
 
   return (
     <div>
-      <p className="mb-4 text-xs font-medium text-muted-foreground">Distribución de retrasos (min) — escala √</p>
+      <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Distribución de retrasos (min) — escala √</p>
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={sqrtData}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" vertical={false} />

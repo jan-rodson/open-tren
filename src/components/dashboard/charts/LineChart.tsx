@@ -41,7 +41,7 @@ export function TemporalLineChart({ data }: Props) {
 
   return (
     <div>
-      <p className="mb-4 text-xs font-medium text-muted-foreground">Evolución temporal del retraso</p>
+      <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Evolución temporal del retraso</p>
       <ResponsiveContainer width="100%" height={280}>
         <RechartsLine data={chartData}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
