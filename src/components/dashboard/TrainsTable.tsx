@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { CirculacionComputed } from "@/types/train";
 import { getDelaySeverity } from "@/lib/train-utils";
 import { cn } from "@/lib/utils";
