@@ -74,20 +74,12 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("fecha")}>Fecha<SortIcon k="fecha" /></TableHead>
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("hora_salida")}>Salida<SortIcon k="hora_salida" /></TableHead>
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground" onClick={() => toggleSort("hora_llegada")}>Llegada<SortIcon k="hora_llegada" /></TableHead>
-              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_minutos")}>Retraso<SortIcon k="delay_minutos" /></TableHead>
+              <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_minutos")}>Retraso (min)<SortIcon k="delay_minutos" /></TableHead>
               <TableHead className="cursor-pointer text-xs font-medium text-muted-foreground text-right" onClick={() => toggleSort("delay_pct_trayecto")}>% tray.<SortIcon k="delay_pct_trayecto" /></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.map((c) => {
-              const delay = c.delay_minutos ?? 0;
-              // Map delay to a 0-1 range: 0min=green, 5min=amber, 15+=red
-              const t = Math.min(1, Math.max(0, delay / 15));
-              // Interpolate: green(142,70%,45%) -> amber(38,80%,50%) -> red(4,80%,50%)
-              const h = t <= 0.5 ? 142 - (142 - 38) * (t / 0.5) : 38 - (38 - 4) * ((t - 0.5) / 0.5);
-              const bgOpacity = delay <= 0 ? 0 : 0.08 + t * 0.07;
-              const rowBg = delay <= 0 ? undefined : `hsla(${h}, 70%, 50%, ${bgOpacity})`;
-
+            {paged.map((c, idx) => {
               const severity = getDelaySeverity(c.delay_minutos);
               const dotColor = severity === "ok"
                 ? "bg-delay-ok"
@@ -95,7 +87,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
                 ? "bg-delay-warn"
                 : "bg-delay-severe";
               return (
-                <TableRow key={c.trip_id} className="border-border hover:bg-muted/50" style={rowBg ? { backgroundColor: rowBg } : undefined}>
+                <TableRow key={c.trip_id} className={cn("border-border hover:bg-muted/50", idx % 2 === 1 && "bg-muted/30")}>
                   <TableCell className="font-mono text-xs">{c.codigo_tren}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.origen_nombre}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.destino_nombre}</TableCell>
