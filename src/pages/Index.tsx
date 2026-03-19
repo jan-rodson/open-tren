@@ -60,7 +60,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header onGeneratePdf={handlePdf} pdfLoading={pdfLoading} />
+      <Header onGeneratePdf={handlePdf} pdfLoading={pdfLoading} onResetFilters={() => setFilters(defaultFilters)} />
       <div className="h-px bg-border mx-6 md:mx-10" />
       <FiltersBar
         rutas={rutas}
