@@ -410,50 +410,62 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
   const tableW = w - margin * 2;
 
   const cols = [
-    { label: "Codigo", x: margin, w: 25 },
-    { label: "Origen", x: margin + 25, w: 35 },
-    { label: "Destino", x: margin + 60, w: 35 },
-    { label: "Servicio", x: margin + 95, w: 25 },
-    { label: "Fecha", x: margin + 120, w: 22 },
-    { label: "Salida", x: margin + 142, w: 16 },
-    { label: "Retraso", x: margin + 158, w: 16 },
+    { label: "Codigo",   x: margin,       w: 22 },
+    { label: "Origen",   x: margin + 22,  w: 38 },
+    { label: "Destino",  x: margin + 60,  w: 38 },
+    { label: "Servicio", x: margin + 98,  w: 22 },
+    { label: "Fecha",    x: margin + 120, w: 24 },
+    { label: "Salida",   x: margin + 144, w: 16 },
   ];
-  const rowH = 8;
+  const delayCol = { label: "Retraso", x: margin + tableW - 20, w: 20 };
+  const rowH = 9;
 
   // Header row — dark background matching web card style
   const HEADER_BG = [26, 29, 39] as const;
   pdf.setFillColor(HEADER_BG[0], HEADER_BG[1], HEADER_BG[2]);
-  pdf.roundedRect(margin, y - 1, tableW, rowH + 2, 1.5, 1.5, "F");
+  pdf.roundedRect(margin, y - 2, tableW, rowH + 2, 1.5, 1.5, "F");
   pdf.setFontSize(6.5);
   pdf.setFont("helvetica", "bold");
   pdf.setTextColor(255, 255, 255);
   pdf.setCharSpace(0.5);
   cols.forEach((col) => pdf.text(col.label.toUpperCase(), col.x + 3, y + 5));
+  pdf.text(delayCol.label.toUpperCase(), delayCol.x + 3, y + 5);
   pdf.setCharSpace(0);
   y += rowH + 2;
 
   // Data rows
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(7.5);
+  pdf.setFontSize(8);
 
   top10.forEach((d, idx) => {
     if (idx % 2 === 0) {
       pdf.setFillColor(LIGHT_GRAY[0], LIGHT_GRAY[1], LIGHT_GRAY[2]);
-      pdf.rect(margin, y - 1, tableW, rowH, "F");
+      pdf.rect(margin, y - 2, tableW, rowH, "F");
     }
 
     setColor(pdf, DARK);
-    const row = [
+    const values = [
       sanitize(d.codigo_tren ?? "-"),
-      sanitize((d.rutas?.origen_nombre ?? "-").slice(0, 20)),
-      sanitize((d.rutas?.destino_nombre ?? "-").slice(0, 20)),
-      sanitize((d.rutas?.tipo_servicio ?? "-").slice(0, 12)),
+      sanitize(d.rutas?.origen_nombre ?? "-"),
+      sanitize(d.rutas?.destino_nombre ?? "-"),
+      sanitize(d.rutas?.tipo_servicio ?? "-"),
       sanitize(d.fecha ?? "-"),
       sanitize(d.hora_salida?.slice(0, 5) ?? "-"),
-      `${d.delay_minutos} min`,
     ];
 
-    row.forEach((v, i) => pdf.text(v, cols[i].x + 3, y + 5));
+    values.forEach((v, i) => {
+      // Clip text to column width
+      let text = v;
+      while (pdf.getTextWidth(text) > cols[i].w - 4 && text.length > 1) {
+        text = text.slice(0, -1);
+      }
+      pdf.text(text, cols[i].x + 3, y + 5);
+    });
+
+    // Delay column — right-aligned
+    const delayText = `${d.delay_minutos} min`;
+    pdf.text(delayText, delayCol.x + 3, y + 5);
+
     y += rowH;
   });
 
