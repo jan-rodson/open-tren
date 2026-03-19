@@ -10,11 +10,16 @@ function KpiCard({ label, value, isLoading }: { label: string; value: string; is
   return (
     <div className="space-y-1">
       {isLoading ? (
-        <Skeleton className="h-8 w-16" />
+        <Skeleton className="h-8 w-20" />
       ) : (
-        <p className="text-2xl font-bold tracking-tight text-foreground">{value}</p>
+        <p
+          className="text-2xl font-semibold tracking-[-0.02em] text-foreground"
+          style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+        >
+          {value}
+        </p>
       )}
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -35,7 +40,7 @@ export function KpiCards({ data, isLoading }: KpiCardsProps) {
       <KpiCard label="Total trenes" value={total.toLocaleString("es-ES")} isLoading={isLoading} />
       <KpiCard label="Con retraso" value={conRetraso.toLocaleString("es-ES")} isLoading={isLoading} />
       <KpiCard label="% con retraso" value={`${pctRetraso}%`} isLoading={isLoading} />
-      <KpiCard label="Retraso medio (min)" value={retrasoMedio} isLoading={isLoading} />
+      <KpiCard label="Retraso medio" value={`${retrasoMedio} min`} isLoading={isLoading} />
       <KpiCard label="% del trayecto" value={`${retrasoPctMedio}%`} isLoading={isLoading} />
     </div>
   );

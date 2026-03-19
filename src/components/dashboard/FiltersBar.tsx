@@ -73,7 +73,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
             variant="outline"
             size="sm"
             className={cn(
-              "h-8 justify-start text-xs font-normal border-border bg-transparent",
+              "h-8 justify-start text-[11px] font-normal border-border bg-transparent uppercase tracking-[0.05em]",
               !dateRange?.from && "text-muted-foreground"
             )}
           >

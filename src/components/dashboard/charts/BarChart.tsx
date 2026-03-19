@@ -25,7 +25,7 @@ export function ServiceBarChart({ data }: Props) {
 
   return (
     <div>
-      <p className="mb-4 text-xs font-medium text-muted-foreground">Retraso medio por tipo de servicio</p>
+      <p className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Retraso medio por tipo de servicio</p>
       <ResponsiveContainer width="100%" height={Math.max(280, chartData.length * 28)}>
         <RechartsBar data={chartData} layout="vertical">
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" horizontal={false} />
