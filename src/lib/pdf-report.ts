@@ -21,9 +21,9 @@ function setColor(pdf: jsPDF, rgb: readonly [number, number, number]) {
   pdf.setTextColor(rgb[0], rgb[1], rgb[2]);
 }
 
-function drawAccentLine(pdf: jsPDF, x: number, y: number, length: number) {
-  pdf.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
-  pdf.setLineWidth(0.6);
+function drawLine(pdf: jsPDF, x: number, y: number, length: number, rgb: readonly [number, number, number] = MID) {
+  pdf.setDrawColor(rgb[0], rgb[1], rgb[2]);
+  pdf.setLineWidth(0.4);
   pdf.line(x, y, x + length, y);
 }
 
