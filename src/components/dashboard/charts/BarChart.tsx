@@ -1,17 +1,12 @@
 import { useMemo } from "react";
 import { BarChart as RechartsBar, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CirculacionComputed } from "@/types/train";
 
 interface Props {
   data: CirculacionComputed[];
 }
 
-function getBarColor(delayMin: number): string {
-  if (delayMin <= 2) return "hsl(160 60% 45%)";
-  if (delayMin <= 10) return "hsl(42 51% 80%)";
-  return "hsl(357 100% 45%)";
-}
+const BAR_COLORS = ["hsl(4 80% 52%)", "hsl(207 70% 55%)", "hsl(152 55% 50%)", "hsl(38 65% 60%)", "hsl(21 54% 50%)"];
 
 export function ServiceBarChart({ data }: Props) {
   const chartData = useMemo(() => {
@@ -30,27 +25,23 @@ export function ServiceBarChart({ data }: Props) {
   }, [data]);
 
   return (
-    <Card className="bg-card border-border">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Retraso medio por tipo de servicio</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={280}>
-          <RechartsBar data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(193 30% 16%)" />
-            <XAxis dataKey="tipo" stroke="hsl(0 0% 50%)" fontSize={10} />
-            <YAxis stroke="hsl(0 0% 50%)" fontSize={10} />
-            <Tooltip
-              contentStyle={{ backgroundColor: "hsl(193 50% 10%)", border: "1px solid hsl(193 30% 16%)", borderRadius: 8, fontSize: 11 }}
-            />
-            <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[3, 3, 0, 0]}>
-              {chartData.map((entry, i) => (
-                <Cell key={i} fill={getBarColor(entry.retrasoMedio)} />
-              ))}
-            </Bar>
-          </RechartsBar>
-        </ResponsiveContainer>
-      </CardContent>
-    </Card>
+    <div>
+      <p className="mb-4 text-xs font-medium text-muted-foreground">Retraso medio por tipo de servicio</p>
+      <ResponsiveContainer width="100%" height={240}>
+        <RechartsBar data={chartData} layout="vertical">
+          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" horizontal={false} />
+          <XAxis type="number" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="tipo" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} width={80} />
+          <Tooltip
+            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
+          />
+          <Bar dataKey="retrasoMedio" name="Retraso medio (min)" radius={[0, 2, 2, 0]} barSize={16}>
+            {chartData.map((_, i) => (
+              <Cell key={i} fill={BAR_COLORS[i % BAR_COLORS.length]} />
+            ))}
+          </Bar>
+        </RechartsBar>
+      </ResponsiveContainer>
+    </div>
   );
 }

@@ -1,13 +1,12 @@
 import { useMemo } from "react";
 import { LineChart as RechartsLine, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CirculacionComputed } from "@/types/train";
 
 interface Props {
   data: CirculacionComputed[];
 }
 
-const LINE_COLORS = ["hsl(357 100% 45%)", "hsl(42 51% 80%)", "hsl(160 60% 45%)", "hsl(197 58% 79%)", "hsl(21 54% 43%)"];
+const LINE_COLORS = ["hsl(4 80% 52%)", "hsl(207 70% 55%)", "hsl(152 55% 50%)", "hsl(38 65% 60%)", "hsl(21 54% 50%)"];
 
 export function TemporalLineChart({ data }: Props) {
   const { chartData, tipos } = useMemo(() => {
@@ -42,34 +41,30 @@ export function TemporalLineChart({ data }: Props) {
   }, [data]);
 
   return (
-    <Card className="bg-card border-border">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Evolución temporal del retraso</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={280}>
-          <RechartsLine data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(193 30% 16%)" />
-            <XAxis dataKey="fecha" stroke="hsl(0 0% 50%)" fontSize={10} />
-            <YAxis stroke="hsl(0 0% 50%)" fontSize={10} />
-            <Tooltip
-              contentStyle={{ backgroundColor: "hsl(193 50% 10%)", border: "1px solid hsl(193 30% 16%)", borderRadius: 8, fontSize: 11 }}
+    <div>
+      <p className="mb-4 text-xs font-medium text-muted-foreground">Evolución temporal del retraso</p>
+      <ResponsiveContainer width="100%" height={240}>
+        <RechartsLine data={chartData}>
+          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
+          <XAxis dataKey="fecha" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
+          <YAxis stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
+          <Tooltip
+            contentStyle={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 14%)", borderRadius: 4, fontSize: 11 }}
+          />
+          <Legend wrapperStyle={{ fontSize: 10 }} />
+          {tipos.map((tipo, i) => (
+            <Line
+              key={tipo}
+              type="monotone"
+              dataKey={tipo}
+              stroke={LINE_COLORS[i % LINE_COLORS.length]}
+              strokeWidth={1.5}
+              dot={false}
+              connectNulls
             />
-            <Legend wrapperStyle={{ fontSize: 10 }} />
-            {tipos.map((tipo, i) => (
-              <Line
-                key={tipo}
-                type="monotone"
-                dataKey={tipo}
-                stroke={LINE_COLORS[i % LINE_COLORS.length]}
-                strokeWidth={2}
-                dot={false}
-                connectNulls
-              />
-            ))}
-          </RechartsLine>
-        </ResponsiveContainer>
-      </CardContent>
-    </Card>
+          ))}
+        </RechartsLine>
+      </ResponsiveContainer>
+    </div>
   );
 }

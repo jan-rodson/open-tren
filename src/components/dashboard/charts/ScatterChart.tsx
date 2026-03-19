@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { ScatterChart as RechartsScatter, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ZAxis } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CirculacionComputed } from "@/types/train";
 
 interface Props {
@@ -38,37 +37,29 @@ export function RouteScatterChart({ data }: Props) {
   }, [data]);
 
   return (
-    <Card className="bg-card border-border">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Fiabilidad por ruta</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ResponsiveContainer width="100%" height={280}>
-          <RechartsScatter data={points}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(193 30% 16%)" />
-            <XAxis dataKey="x" name="Viajes con retraso" stroke="hsl(0 0% 50%)" fontSize={10} />
-            <YAxis dataKey="y" name="Retraso medio %" stroke="hsl(0 0% 50%)" fontSize={10} />
-            <ZAxis range={[40, 400]} />
-            <Tooltip
-              cursor={{ strokeDasharray: "3 3" }}
-              content={({ payload }) => {
-                if (!payload?.length) return null;
-                const d = payload[0].payload;
-                return (
-                  <div className="rounded-lg border border-border bg-card p-2.5 text-xs shadow-lg">
-                    <p className="font-medium text-foreground">{d.origen} → {d.destino}</p>
-                    <p className="text-muted-foreground">Tipo: {d.tipo}</p>
-                    <p className="text-muted-foreground">Total viajes: {d.totalViajes}</p>
-                    <p className="text-muted-foreground">Con retraso: {d.x}</p>
-                    <p className="text-muted-foreground">Retraso medio: {d.y}%</p>
-                  </div>
-                );
-              }}
-            />
-            <Scatter dataKey="y" fill="hsl(var(--primary))" />
-          </RechartsScatter>
-        </ResponsiveContainer>
-      </CardContent>
-    </Card>
+    <div>
+      <p className="mb-4 text-xs font-medium text-muted-foreground">Fiabilidad por ruta</p>
+      <ResponsiveContainer width="100%" height={240}>
+        <RechartsScatter data={points}>
+          <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 14%)" />
+          <XAxis dataKey="x" name="Con retraso" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
+          <YAxis dataKey="y" name="Retraso %" stroke="hsl(0 0% 35%)" fontSize={10} tickLine={false} axisLine={false} />
+          <ZAxis range={[30, 300]} />
+          <Tooltip
+            content={({ payload }) => {
+              if (!payload?.length) return null;
+              const d = payload[0].payload;
+              return (
+                <div className="rounded border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+                  <p className="font-medium text-foreground">{d.origen} → {d.destino}</p>
+                  <p className="text-muted-foreground">Total: {d.totalViajes} · Retraso: {d.x} · Media: {d.y}%</p>
+                </div>
+              );
+            }}
+          />
+          <Scatter dataKey="y" fill="hsl(4 80% 52%)" fillOpacity={0.7} />
+        </RechartsScatter>
+      </ResponsiveContainer>
+    </div>
   );
 }
