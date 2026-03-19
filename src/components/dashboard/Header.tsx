@@ -19,8 +19,9 @@ export function Header({ onGeneratePdf, pdfLoading, onResetFilters }: HeaderProp
       <div className="flex items-end justify-between">
         <div>
           <h1
-            className="text-[28px] font-bold tracking-[-0.04em] leading-none text-foreground"
+            className="text-[28px] font-bold tracking-[-0.04em] leading-none text-foreground cursor-pointer"
             style={{ fontFamily: "'Space Grotesk', sans-serif" }}
+            onClick={onResetFilters}
           >
             open<span className="text-muted-foreground">tren</span>
           </h1>
