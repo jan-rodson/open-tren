@@ -182,7 +182,7 @@ export function AiChat({ filters, data }: AiChatProps) {
         <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
           {messages.length === 0 && (
             <p className="text-xs text-muted-foreground text-center mt-8">
-              Pregúntame sobre los datos del dashboard. Tengo acceso a los filtros y KPIs actuales.
+              Preguntame sobre los datos ferroviarios. Puedo consultar la base de datos directamente con cualquier filtro.
             </p>
           )}
           {messages
