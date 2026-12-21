@@ -37,15 +37,20 @@ const Index = () => {
   const [pdfLoading, setPdfLoading] = useState(false);
 
   const { data: rutas = [] } = useRutas();
-  const { data: circulaciones = [], isLoading } = useCirculaciones(filters);
+  const { data: circulaciones = [], isLoading, isError, dataUpdatedAt } = useCirculaciones(filters);
 
-  const computed = useMemo(() => circulaciones.map(computeFields), [circulaciones]);
+  const computed = useMemo(() => {
+    const ahora = new Date(dataUpdatedAt);
+    return circulaciones.map((c) => computeFields(c, ahora));
+  }, [circulaciones, dataUpdatedAt]);
+  // Un tren que aún no ha salido no es un tren puntual: no cuenta en métricas ni gráficos.
+  const salidos = useMemo(() => computed.filter((c) => c.ha_salido), [computed]);
 
   const handlePdf = useCallback(async () => {
     setPdfLoading(true);
     const toastId = toast.loading("Preparando informe…");
     try {
-      await generatePdfReport(filters, computed, (status) => {
+      await generatePdfReport(filters, salidos, (status) => {
         toast.loading(status, { id: toastId });
       });
       toast.success("Informe PDF generado", { id: toastId });
@@ -55,7 +60,7 @@ const Index = () => {
     } finally {
       setPdfLoading(false);
     }
-  }, [filters, computed]);
+  }, [filters, salidos]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -67,24 +72,29 @@ const Index = () => {
         onFiltersChange={setFilters}
       />
       <div className="h-px bg-border mx-6 md:mx-10" />
-      <KpiCards data={computed} isLoading={isLoading} />
+      {isError && (
+        <p role="alert" className="px-6 md:px-10 py-3 text-sm text-destructive">
+          No se han podido cargar los datos. Comprueba la conexión y vuelve a intentarlo.
+        </p>
+      )}
+      <KpiCards data={salidos} isLoading={isLoading} />
       <div className="h-px bg-border mx-6 md:mx-10" />
       <div data-charts-grid className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
         <div className="bg-background p-5">
-          {isLoading ? <ChartSkeleton /> : <RouteScatterChart data={computed} />}
+          {isLoading ? <ChartSkeleton /> : <RouteScatterChart data={salidos} />}
         </div>
         <div className="bg-background p-5">
-          {isLoading ? <ChartSkeleton /> : <ServiceBarChart data={computed} />}
+          {isLoading ? <ChartSkeleton /> : <ServiceBarChart data={salidos} />}
         </div>
         <div className="bg-background p-5">
-          {isLoading ? <ChartSkeleton /> : <HistogramChart data={computed} />}
+          {isLoading ? <ChartSkeleton /> : <HistogramChart data={salidos} />}
         </div>
         <div className="bg-background p-5">
-          {isLoading ? <ChartSkeleton /> : <TemporalLineChart data={computed} />}
+          {isLoading ? <ChartSkeleton /> : <TemporalLineChart data={salidos} />}
         </div>
       </div>
       <div className="h-px bg-border mx-6 md:mx-10" />
-      <TrainsTable data={computed} isLoading={isLoading} />
+      {!(isError && computed.length === 0) && <TrainsTable data={computed} isLoading={isLoading} />}
       <Footer />
     </div>
   );

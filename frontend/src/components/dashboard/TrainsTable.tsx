@@ -19,7 +19,7 @@ const PAGE_SIZE = 20;
 export function TrainsTable({ data, isLoading }: TrainsTableProps) {
   const [sortKey, setSortKey] = useState<SortKey>("fecha");
   const [sortAsc, setSortAsc] = useState(false);
-  const [page, setPage] = useState(0);
+  const [paginaElegida, setPage] = useState(0);
 
   const sorted = useMemo(() => {
     const copy = [...data];
@@ -32,8 +32,10 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
     return copy;
   }, [data, sortKey, sortAsc]);
 
-  const paged = sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  // Al filtrar puede haber menos páginas que antes: nunca se pasa de la última.
+  const page = Math.min(paginaElegida, Math.max(0, totalPages - 1));
+  const paged = sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortAsc(!sortAsc);
@@ -80,6 +82,8 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
           </TableHeader>
           <TableBody>
             {paged.map((c, idx) => {
+              // Sin salir y sin retraso anunciado: aún no se sabe si será puntual.
+              const programado = !c.ha_salido && c.delay_minutos === 0;
               const severity = getDelaySeverity(c.delay_minutos);
               const dotColor = severity === "ok"
                 ? "bg-delay-ok"
@@ -96,12 +100,16 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
                   <TableCell className="text-xs">{c.hora_salida?.slice(0, 5)}</TableCell>
                   <TableCell className="text-xs">{c.hora_llegada?.slice(0, 5)}</TableCell>
                   <TableCell className="text-right text-xs">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />
-                      {c.delay_minutos}
-                    </span>
+                    {programado ? (
+                      <span className="text-muted-foreground">Programado</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />
+                        {c.delay_minutos}
+                      </span>
+                    )}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs text-muted-foreground">{c.delay_pct_trayecto}%</TableCell>
+                  <TableCell className="text-right font-mono text-xs text-muted-foreground">{programado ? "–" : `${c.delay_pct_trayecto}%`}</TableCell>
                 </TableRow>
               );
             })}

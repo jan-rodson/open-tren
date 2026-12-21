@@ -16,34 +16,34 @@ export type Database = {
     Tables: {
       circulaciones: {
         Row: {
-          codigo_tren: string | null
-          delay_segundos: number | null
-          fecha: string | null
-          hora_llegada: string | null
-          hora_salida: string | null
+          codigo_tren: string
+          delay_segundos: number
+          fecha: string
+          hora_llegada: string
+          hora_salida: string
           route_id: string | null
           trip_id: string
-          updated_at: string | null
+          updated_at: string
         }
         Insert: {
-          codigo_tren?: string | null
-          delay_segundos?: number | null
-          fecha?: string | null
-          hora_llegada?: string | null
-          hora_salida?: string | null
+          codigo_tren: string
+          delay_segundos?: number
+          fecha: string
+          hora_llegada: string
+          hora_salida: string
           route_id?: string | null
           trip_id: string
-          updated_at?: string | null
+          updated_at?: string
         }
         Update: {
-          codigo_tren?: string | null
-          delay_segundos?: number | null
-          fecha?: string | null
-          hora_llegada?: string | null
-          hora_salida?: string | null
+          codigo_tren?: string
+          delay_segundos?: number
+          fecha?: string
+          hora_llegada?: string
+          hora_salida?: string
           route_id?: string | null
           trip_id?: string
-          updated_at?: string | null
+          updated_at?: string
         }
         Relationships: [
           {
@@ -57,22 +57,25 @@ export type Database = {
       }
       rutas: {
         Row: {
-          destino_nombre: string | null
-          origen_nombre: string | null
+          destino_nombre: string
+          origen_nombre: string
           route_id: string
-          tipo_servicio: string | null
+          tipo_servicio: string
+          updated_at: string
         }
         Insert: {
-          destino_nombre?: string | null
-          origen_nombre?: string | null
+          destino_nombre?: string
+          origen_nombre?: string
           route_id: string
-          tipo_servicio?: string | null
+          tipo_servicio?: string
+          updated_at?: string
         }
         Update: {
-          destino_nombre?: string | null
-          origen_nombre?: string | null
+          destino_nombre?: string
+          origen_nombre?: string
           route_id?: string
-          tipo_servicio?: string | null
+          tipo_servicio?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -81,7 +84,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      actualizar_delays: {
+        Args: { p_actualizaciones: Json }
+        Returns: number
+      }
+      reiniciar_delays_ausentes: {
+        Args: { p_ahora: string; p_presentes: string[] }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

@@ -21,6 +21,8 @@ export interface CirculacionComputed extends Circulacion {
   delay_minutos: number;
   tiempo_trayecto_minutos: number;
   delay_pct_trayecto: number;
+  /** Si ya ha pasado su salida programada; solo estos cuentan en las métricas. */
+  ha_salido: boolean;
 }
 
 export interface Filters {

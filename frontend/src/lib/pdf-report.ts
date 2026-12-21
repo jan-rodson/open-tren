@@ -71,9 +71,9 @@ function addPageNumbers(pdf: jsPDF, startPage = 2) {
 }
 
 /* ── Resumen: calculado a partir de los datos, sin IA ── */
-function buildNarrative(data: CirculacionComputed[]): string {
+export function buildNarrative(data: CirculacionComputed[]): string {
   const total = data.length;
-  if (total === 0) return "No hay circulaciones que analizar con los filtros actuales.";
+  if (total === 0) return "No hay trenes que ya hayan salido con los filtros actuales.";
 
   const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
   const pctRetraso = ((conRetraso / total) * 100).toFixed(1);
@@ -97,7 +97,7 @@ function buildNarrative(data: CirculacionComputed[]): string {
     .join("; ");
 
   return [
-    `De las ${total.toLocaleString("es-ES")} circulaciones analizadas, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) llegaron con más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
+    `De las ${total.toLocaleString("es-ES")} circulaciones que ya han salido, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) registran más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
     `Por tipo de servicio: ${servicios}.`,
     `Los cinco trenes con mayor retraso fueron: ${peores}.`,
   ].join("\n");
@@ -198,7 +198,7 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   } else {
     pdf.setFontSize(8);
     setColor(pdf, GRAY);
-    pdf.text("Sin filtros aplicados - Todos los datos", cx, h * 0.53, { align: "center" });
+    pdf.text("Sin filtros aplicados - Todos los trenes que ya han salido", cx, h * 0.53, { align: "center" });
   }
 
   // Bottom accent line

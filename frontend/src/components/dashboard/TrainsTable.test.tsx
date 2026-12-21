@@ -1,0 +1,35 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { computeFields } from "@/lib/train-utils";
+import { circulacion } from "@/test/datos";
+import { TrainsTable } from "./TrainsTable";
+
+const AHORA = new Date("2026-12-21T12:00:00Z");
+
+const trenes = (total: number) =>
+  Array.from({ length: total }, (_, i) =>
+    computeFields(circulacion({ trip_id: `t${i}`, codigo_tren: `T${i}` }), AHORA),
+  );
+
+describe("TrainsTable", () => {
+  it("vuelve a una página con datos cuando un filtro reduce los resultados", () => {
+    const { rerender } = render(<TrainsTable data={trenes(100)} isLoading={false} />);
+    fireEvent.click(screen.getByLabelText("Última página"));
+    expect(screen.getByText(/5 \/ 5/)).toBeInTheDocument();
+
+    rerender(<TrainsTable data={trenes(25)} isLoading={false} />);
+    expect(screen.getByText(/2 \/ 2/)).toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(1 + 5);
+
+    rerender(<TrainsTable data={trenes(3)} isLoading={false} />);
+    expect(screen.getAllByRole("row")).toHaveLength(1 + 3);
+  });
+
+  it("marca como programado un tren que aún no ha salido", () => {
+    const futuro = computeFields(circulacion({ fecha: "2026-12-24" }), AHORA);
+
+    render(<TrainsTable data={[futuro]} isLoading={false} />);
+
+    expect(screen.getByText("Programado")).toBeInTheDocument();
+  });
+});

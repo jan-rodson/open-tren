@@ -1,4 +1,7 @@
 import { Circulacion, CirculacionComputed } from "@/types/train";
+import { instanteMadrid } from "@/lib/fechas";
+
+const MINUTOS_DIA = 24 * 60;
 
 export function timeToMinutes(time: string | null): number {
   if (!time) return 0;
@@ -6,19 +9,26 @@ export function timeToMinutes(time: string | null): number {
   return parseInt(parts[0]) * 60 + parseInt(parts[1]);
 }
 
-export function computeFields(c: Circulacion): CirculacionComputed {
+/** Si la salida programada del tren ya ha pasado. */
+export function haSalido(c: Pick<Circulacion, "fecha" | "hora_salida">, ahora: Date): boolean {
+  if (!c.fecha || !c.hora_salida) return false;
+  return `${c.fecha}T${c.hora_salida}` <= instanteMadrid(ahora);
+}
+
+export function computeFields(c: Circulacion, ahora: Date): CirculacionComputed {
   const delayMin = (c.delay_segundos ?? 0) / 60;
   const salidaMin = timeToMinutes(c.hora_salida);
   const llegadaMin = timeToMinutes(c.hora_llegada);
   let trayecto = llegadaMin - salidaMin;
-  if (trayecto <= 0) trayecto = 1; // avoid division by zero
-  const pct = (delayMin / trayecto) * 100;
+  if (trayecto < 0) trayecto += MINUTOS_DIA; // llega pasada la medianoche
+  const pct = trayecto > 0 ? (delayMin / trayecto) * 100 : 0;
 
   return {
     ...c,
     delay_minutos: Math.round(delayMin * 10) / 10,
     tiempo_trayecto_minutos: trayecto,
     delay_pct_trayecto: Math.round(pct * 10) / 10,
+    ha_salido: haSalido(c, ahora),
   };
 }
 

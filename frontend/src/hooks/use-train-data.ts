@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { rangoConsulta } from "@/lib/fechas";
 import { Circulacion, Filters, Ruta } from "@/types/train";
 
 const PAGE_SIZE = 1000;
@@ -29,7 +30,7 @@ export function useRutas() {
   return useQuery({
     queryKey: ["rutas"],
     queryFn: async (): Promise<Ruta[]> => {
-      return fetchAllRows<Ruta>(supabase.from("rutas").select("*"));
+      return fetchAllRows<Ruta>(supabase.from("rutas").select("*").order("route_id"));
     },
   });
 }
@@ -58,6 +59,7 @@ export function useCirculaciones(filters: Filters) {
       // If filters matched no routes, return empty
       if (routeIds !== null && routeIds.length === 0) return [];
 
+      const { desde, hasta } = rangoConsulta(filters);
       const allData: Circulacion[] = [];
       let from = 0;
       let hasMore = true;
@@ -65,20 +67,18 @@ export function useCirculaciones(filters: Filters) {
       while (hasMore) {
         let query = supabase
           .from("circulaciones")
-          .select("*, rutas!inner(*)");
+          .select("*, rutas!inner(*)")
+          .lte("fecha", hasta);
 
         if (routeIds !== null) {
           query = query.in("route_id", routeIds);
         }
-        if (filters.fechaDesde) {
-          query = query.gte("fecha", filters.fechaDesde.toISOString().split("T")[0]);
-        }
-        if (filters.fechaHasta) {
-          query = query.lte("fecha", filters.fechaHasta.toISOString().split("T")[0]);
+        if (desde !== null) {
+          query = query.gte("fecha", desde);
         }
 
-        query = query.range(from, from + PAGE_SIZE - 1);
-        const { data, error } = await query;
+        // Sin un orden estable, las páginas podrían repetir u omitir filas.
+        const { data, error } = await query.order("trip_id").range(from, from + PAGE_SIZE - 1);
         if (error) throw error;
         if (data) allData.push(...(data as Circulacion[]));
         hasMore = data?.length === PAGE_SIZE;
