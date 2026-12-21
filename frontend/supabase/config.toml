@@ -1,7 +1,0 @@
-project_id = "meayhbreibrepnogwomr"
-
-[functions.import-csv]
-verify_jwt = false
-
-[functions.ai-chat]
-verify_jwt = false

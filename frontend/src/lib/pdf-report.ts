@@ -2,7 +2,7 @@ import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { CirculacionComputed, Filters } from "@/types/train";
 
-const AI_CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-chat`;
+
 
 /* ── Colors (web palette — no red accent) ── */
 const DARK = [26, 26, 26] as const;         // #1A1A1A foreground
@@ -69,12 +69,14 @@ function addPageNumbers(pdf: jsPDF, startPage = 2) {
   }
 }
 
-/* ── AI Narrative ── */
-async function fetchAiNarrative(filters: Filters, data: CirculacionComputed[]): Promise<string | null> {
+/* ── Resumen: calculado a partir de los datos, sin IA ── */
+function buildNarrative(data: CirculacionComputed[]): string {
   const total = data.length;
+  if (total === 0) return "No hay circulaciones que analizar con los filtros actuales.";
+
   const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
-  const pctRetraso = total > 0 ? ((conRetraso / total) * 100).toFixed(1) : "0";
-  const retrasoMedio = total > 0 ? (data.reduce((s, d) => s + d.delay_minutos, 0) / total).toFixed(1) : "0";
+  const pctRetraso = ((conRetraso / total) * 100).toFixed(1);
+  const retrasoMedio = (data.reduce((s, d) => s + d.delay_minutos, 0) / total).toFixed(1);
 
   const byService: Record<string, { count: number; totalDelay: number }> = {};
   data.forEach((d) => {
@@ -83,48 +85,21 @@ async function fetchAiNarrative(filters: Filters, data: CirculacionComputed[]): 
     byService[tipo].count++;
     byService[tipo].totalDelay += d.delay_minutos;
   });
+  const servicios = Object.entries(byService)
+    .map(([tipo, s]) => `${tipo} (${(s.totalDelay / s.count).toFixed(1)} min de media en ${s.count} trenes)`)
+    .join(", ");
 
-  const serviceLines = Object.entries(byService)
-    .map(([tipo, s]) => `${tipo}: ${s.count} trenes, retraso medio ${(s.totalDelay / s.count).toFixed(1)} min`)
+  const peores = [...data]
+    .sort((a, b) => b.delay_minutos - a.delay_minutos)
+    .slice(0, 5)
+    .map((d) => `${d.codigo_tren} ${d.rutas?.origen_nombre}-${d.rutas?.destino_nombre} (${d.delay_minutos} min)`)
     .join("; ");
 
-  const top5 = [...data].sort((a, b) => b.delay_minutos - a.delay_minutos).slice(0, 5);
-  const top5Lines = top5.map(
-    (d) => `${d.codigo_tren} (${d.rutas?.origen_nombre}→${d.rutas?.destino_nombre}): ${d.delay_minutos} min`
-  ).join("; ");
-
-  const prompt = `Genera un análisis ejecutivo de 3-4 párrafos cortos para un informe PDF de puntualidad ferroviaria. Datos:
-- Periodo: ${formatDate(filters.fechaDesde)} a ${formatDate(filters.fechaHasta)}
-- Filtros: origen=${filters.origen ?? "todos"}, destino=${filters.destino ?? "todos"}, tipo=${filters.tipoServicio ?? "todos"}
-- ${total} circulaciones analizadas
-- ${conRetraso} con retraso >2min (${pctRetraso}%)
-- Retraso medio: ${retrasoMedio} min
-- Por servicio: ${serviceLines}
-- Top 5 retrasos: ${top5Lines}
-
-Escribe en español, tono profesional pero accesible. Incluye observaciones, patrones y una conclusión breve. NO uses encabezados markdown, solo párrafos de texto plano. Máximo 600 caracteres.`;
-
-  try {
-    const resp = await fetch(AI_CHAT_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-      },
-      body: JSON.stringify({
-        messages: [
-          { role: "system", content: "Eres un analista de datos de transporte ferroviario. Genera textos profesionales para informes PDF." },
-          { role: "user", content: prompt },
-        ],
-        stream: false,
-      }),
-    });
-    if (!resp.ok) return null;
-    const json = await resp.json();
-    return json.choices?.[0]?.message?.content ?? null;
-  } catch {
-    return null;
-  }
+  return [
+    `De las ${total.toLocaleString("es-ES")} circulaciones analizadas, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) llegaron con más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
+    `Por tipo de servicio: ${servicios}.`,
+    `Los cinco trenes con mayor retraso fueron: ${peores}.`,
+  ].join("\n");
 }
 
 /* ── Chart capture ── */
@@ -236,7 +211,7 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   pdf.setCharSpace(0);
 }
 
-function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narrative: string | null) {
+function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narrative: string) {
   const w = pdf.internal.pageSize.getWidth();
   const margin = 25;
   const textMaxW = w - margin * 2;
@@ -299,7 +274,7 @@ function buildExecutiveSummaryPage(pdf: jsPDF, data: CirculacionComputed[], narr
 
   y += (cardH + gap) * 2 + 16;
 
-  // AI Narrative
+  // Análisis
   if (narrative) {
     pdf.setFontSize(8);
     pdf.setFont("helvetica", "normal");
@@ -504,8 +479,8 @@ export async function generatePdfReport(
   data: CirculacionComputed[],
   onStatus?: (status: string) => void
 ) {
-  onStatus?.("Generando análisis con IA…");
-  const narrative = await fetchAiNarrative(filters, data);
+  onStatus?.("Calculando resumen…");
+  const narrative = buildNarrative(data);
 
   onStatus?.("Capturando gráficos…");
   const chartImages = await captureCharts();
@@ -516,7 +491,7 @@ export async function generatePdfReport(
   // Page 1: Cover
   buildCoverPage(pdf, filters);
 
-  // Page 2: Executive summary + KPIs + AI narrative
+  // Page 2: Resumen ejecutivo, KPIs y análisis
   pdf.addPage();
   buildExecutiveSummaryPage(pdf, data, narrative);
 

@@ -64,13 +64,6 @@ export function Header({ onGeneratePdf, pdfLoading, onResetFilters }: HeaderProp
             >
               Dashboard
             </NavLink>
-            <NavLink
-              to="/import"
-              className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-              activeClassName="text-foreground"
-            >
-              Importar
-            </NavLink>
           </nav>
           <button
             className="md:hidden text-muted-foreground hover:text-foreground"
@@ -91,14 +84,6 @@ export function Header({ onGeneratePdf, pdfLoading, onResetFilters }: HeaderProp
             onClick={() => setMobileMenuOpen(false)}
           >
             Dashboard
-          </NavLink>
-          <NavLink
-            to="/import"
-            className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-1"
-            activeClassName="text-foreground"
-            onClick={() => setMobileMenuOpen(false)}
-          >
-            Importar
           </NavLink>
         </nav>
       )}
