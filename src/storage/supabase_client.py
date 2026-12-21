@@ -26,8 +26,9 @@ class Almacenamiento(Protocol):
     def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int: ...
 
 
-def _lotes[T](elementos: Sequence[T], tamano: int = TAMANO_LOTE) -> Iterator[Sequence[T]]:
-    """Divide una secuencia en lotes consecutivos de tamaño `tamano`."""
+def _lotes[T](elementos: Sequence[T], tamano: int | None = None) -> Iterator[Sequence[T]]:
+    """Divide una secuencia en lotes de `tamano` elementos (por defecto, `TAMANO_LOTE`)."""
+    tamano = TAMANO_LOTE if tamano is None else tamano
     for inicio in range(0, len(elementos), tamano):
         yield elementos[inicio : inicio + tamano]
 

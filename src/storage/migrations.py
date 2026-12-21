@@ -11,6 +11,7 @@ Uso::
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import LiteralString, cast
@@ -123,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
 
-    database_url: str = args.database_url or ""
+    database_url = args.database_url or os.environ.get("DATABASE_URL", "")
     if not database_url:
         print("ERROR: falta --database-url o la variable DATABASE_URL", file=sys.stderr)
         return 2

@@ -8,6 +8,14 @@ interface Props {
   data: CirculacionComputed[];
 }
 
+/** Un tramo del histograma: rango, totales y un conteo por tipo de servicio. */
+type FilaHistograma = {
+  range: string;
+  from: number;
+  _total: number;
+  _sqrtTotal: number;
+} & Record<string, string | number>;
+
 export function HistogramChart({ data }: Props) {
   const colors = useChartColors();
 
@@ -21,10 +29,10 @@ export function HistogramChart({ data }: Props) {
     const binSize = Math.ceil(maxDelay / 5) > 20 ? 10 : 5;
     const maxBin = Math.ceil(maxDelay / binSize) * binSize;
 
-    const bins: Record<string, any>[] = [];
+    const bins: FilaHistograma[] = [];
     for (let i = 0; i <= maxBin; i += binSize) {
       const upper = i + binSize;
-      const bin: Record<string, any> = { range: `${i}–${upper}`, from: i };
+      const bin: FilaHistograma = { range: `${i}–${upper}`, from: i, _total: 0, _sqrtTotal: 0 };
       let totalCount = 0;
       serviceTypes.forEach((tipo) => {
         const count = delays.filter((d) => d.delay >= i && d.delay < upper && d.tipo === tipo).length;
@@ -37,7 +45,7 @@ export function HistogramChart({ data }: Props) {
     }
 
     if (bins.length === 0) {
-      const emptyBin: Record<string, any> = { range: "0–5", from: 0, _total: 0, _sqrtTotal: 0 };
+      const emptyBin: FilaHistograma = { range: "0–5", from: 0, _total: 0, _sqrtTotal: 0 };
       serviceTypes.forEach((t) => (emptyBin[t] = 0));
       bins.push(emptyBin);
     }
@@ -53,8 +61,13 @@ export function HistogramChart({ data }: Props) {
 
   const sqrtData = useMemo(() => {
     return chartData.map((bin) => {
-      const entry: Record<string, any> = { range: bin.range, from: bin.from, _total: bin._total };
-      const total = bin._total as number;
+      const entry: FilaHistograma = {
+        range: bin.range,
+        from: bin.from,
+        _total: bin._total,
+        _sqrtTotal: bin._sqrtTotal,
+      };
+      const total = bin._total;
       if (total === 0) {
         serviceTypes.forEach((t) => (entry[t] = 0));
       } else {

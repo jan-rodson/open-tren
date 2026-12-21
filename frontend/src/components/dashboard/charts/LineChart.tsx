@@ -31,7 +31,7 @@ export function TemporalLineChart({ data }: Props) {
     const entries = Array.from(dateMap.entries())
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([fecha, tipoMap]) => {
-        const row: Record<string, any> = { fecha };
+        const row: Record<string, string | number | null> = { fecha };
         tipos.forEach((t) => {
           const v = tipoMap.get(t);
           row[t] = v ? Math.round((v.sum / v.count) * 10) / 10 : null;

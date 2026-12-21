@@ -35,6 +35,7 @@ function sanitize(text: string): string {
     .replace(/[\u2013\u2014]/g, "-")                // en/em dashes
     .replace(/\u2026/g, "...")                       // ellipsis
     .replace(/[\u2022\u2023\u25E6]/g, "-")          // bullets
+    // eslint-disable-next-line no-control-regex -- recorta lo que queda fuera de Latin-1
     .replace(/[^\x00-\xFF]/g, "");                   // strip anything outside Latin-1
 }
 

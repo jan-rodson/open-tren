@@ -4,7 +4,12 @@ import { Circulacion, Filters, Ruta } from "@/types/train";
 
 const PAGE_SIZE = 1000;
 
-async function fetchAllRows<T>(queryBuilder: any): Promise<T[]> {
+/** Parte de una consulta de supabase-js que se puede paginar con `range`. */
+interface ConsultaPaginada<T> {
+  range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown }>;
+}
+
+async function fetchAllRows<T>(queryBuilder: ConsultaPaginada<T>): Promise<T[]> {
   const allData: T[] = [];
   let from = 0;
   let hasMore = true;

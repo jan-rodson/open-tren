@@ -1,0 +1,26 @@
+# Imagen de la ingesta: Python con uv, el código y las migraciones.
+# La usan los servicios `ingest` y `migrate` de compose.yaml.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1
+
+COPY --from=ghcr.io/astral-sh/uv:0.9.24 /uv /uvx /bin/
+
+WORKDIR /app
+
+# Las dependencias van primero: esa capa se reaprovecha entre builds.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY src ./src
+COPY scripts ./scripts
+COPY supabase ./supabase
+
+RUN useradd --create-home --uid 10001 app
+USER app
+
+CMD ["python", "scripts/ingestar.py"]
