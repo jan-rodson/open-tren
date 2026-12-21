@@ -10,6 +10,7 @@ export function circulacion(campos: Partial<Circulacion> = {}): Circulacion {
     hora_salida: "10:00:00",
     hora_llegada: "12:00:00",
     delay_segundos: 0,
+    cancelado: false,
     updated_at: null,
     rutas: { route_id: "R1", tipo_servicio: "AVE", origen_nombre: "Madrid", destino_nombre: "Sevilla" },
     ...campos,

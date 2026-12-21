@@ -32,4 +32,16 @@ describe("TrainsTable", () => {
 
     expect(screen.getByText("Programado")).toBeInTheDocument();
   });
+
+  it("marca como cancelado un tren cancelado, haya pasado o no su salida", () => {
+    const cancelados = [
+      computeFields(circulacion({ trip_id: "a", cancelado: true }), AHORA),
+      computeFields(circulacion({ trip_id: "b", cancelado: true, fecha: "2026-12-24" }), AHORA),
+    ];
+
+    render(<TrainsTable data={cancelados} isLoading={false} />);
+
+    expect(screen.getAllByText("Cancelado")).toHaveLength(2);
+    expect(screen.queryByText("Programado")).not.toBeInTheDocument();
+  });
 });

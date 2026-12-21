@@ -10,7 +10,7 @@ import { TemporalLineChart } from "@/components/dashboard/charts/LineChart";
 import { Footer } from "@/components/dashboard/Footer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRutas, useCirculaciones } from "@/hooks/use-train-data";
-import { computeFields } from "@/lib/train-utils";
+import { clasificar, computeFields } from "@/lib/train-utils";
 import { generatePdfReport } from "@/lib/pdf-report";
 import { Filters } from "@/types/train";
 import { toast } from "sonner";
@@ -43,14 +43,13 @@ const Index = () => {
     const ahora = new Date(dataUpdatedAt);
     return circulaciones.map((c) => computeFields(c, ahora));
   }, [circulaciones, dataUpdatedAt]);
-  // Un tren que aún no ha salido no es un tren puntual: no cuenta en métricas ni gráficos.
-  const salidos = useMemo(() => computed.filter((c) => c.ha_salido), [computed]);
+  const { salidos, cancelados } = useMemo(() => clasificar(computed), [computed]);
 
   const handlePdf = useCallback(async () => {
     setPdfLoading(true);
     const toastId = toast.loading("Preparando informe…");
     try {
-      await generatePdfReport(filters, salidos, (status) => {
+      await generatePdfReport(filters, salidos, cancelados.length, (status) => {
         toast.loading(status, { id: toastId });
       });
       toast.success("Informe PDF generado", { id: toastId });
@@ -60,7 +59,7 @@ const Index = () => {
     } finally {
       setPdfLoading(false);
     }
-  }, [filters, salidos]);
+  }, [filters, salidos, cancelados]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -77,7 +76,7 @@ const Index = () => {
           No se han podido cargar los datos. Comprueba la conexión y vuelve a intentarlo.
         </p>
       )}
-      <KpiCards data={salidos} isLoading={isLoading} />
+      <KpiCards data={salidos} cancelados={cancelados.length} isLoading={isLoading} />
       <div className="h-px bg-border mx-6 md:mx-10" />
       <div data-charts-grid className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
         <div className="bg-background p-5">

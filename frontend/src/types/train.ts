@@ -13,6 +13,7 @@ export interface Circulacion {
   hora_salida: string | null;
   hora_llegada: string | null;
   delay_segundos: number | null;
+  cancelado: boolean;
   updated_at: string | null;
   rutas: Ruta | null;
 }
@@ -21,7 +22,7 @@ export interface CirculacionComputed extends Circulacion {
   delay_minutos: number;
   tiempo_trayecto_minutos: number;
   delay_pct_trayecto: number;
-  /** Si ya ha pasado su salida programada; solo estos cuentan en las métricas. */
+  /** Si ya ha pasado su salida programada. */
   ha_salido: boolean;
 }
 

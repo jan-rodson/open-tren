@@ -16,6 +16,8 @@ export type Database = {
     Tables: {
       circulaciones: {
         Row: {
+          ausente_desde: string | null
+          cancelado: boolean
           codigo_tren: string
           delay_segundos: number
           fecha: string
@@ -26,6 +28,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          ausente_desde?: string | null
+          cancelado?: boolean
           codigo_tren: string
           delay_segundos?: number
           fecha: string
@@ -36,6 +40,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ausente_desde?: string | null
+          cancelado?: boolean
           codigo_tren?: string
           delay_segundos?: number
           fecha?: string

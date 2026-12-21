@@ -32,6 +32,22 @@ export function computeFields(c: Circulacion, ahora: Date): CirculacionComputed 
   };
 }
 
+/**
+ * Separa lo que cuenta en las métricas de puntualidad de lo que no.
+ *
+ * - `salidos`: trenes cuya salida programada ya ha pasado. Uno que aún no ha salido no es puntual.
+ * - `cancelados`: no son puntuales ni llegan tarde; se cuentan aparte, hayan debido salir o no.
+ */
+export function clasificar(circulaciones: CirculacionComputed[]): {
+  salidos: CirculacionComputed[];
+  cancelados: CirculacionComputed[];
+} {
+  return {
+    salidos: circulaciones.filter((c) => c.ha_salido && !c.cancelado),
+    cancelados: circulaciones.filter((c) => c.cancelado),
+  };
+}
+
 export function getDelaySeverity(delayMin: number): "ok" | "warn" | "severe" {
   if (delayMin <= 2) return "ok";
   if (delayMin <= 10) return "warn";

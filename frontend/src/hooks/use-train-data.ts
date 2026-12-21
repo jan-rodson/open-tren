@@ -5,6 +5,12 @@ import { Circulacion, Filters, Ruta } from "@/types/train";
 
 const PAGE_SIZE = 1000;
 
+/**
+ * Cada cuánto se recargan los datos con la página abierta. También hace avanzar qué trenes «han
+ * salido» y, al pasar la medianoche, el día en que acaba la consulta.
+ */
+export const INTERVALO_RECARGA_MS = 5 * 60 * 1000;
+
 /** Parte de una consulta de supabase-js que se puede paginar con `range`. */
 interface ConsultaPaginada<T> {
   range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown }>;
@@ -52,6 +58,7 @@ async function getFilteredRouteIds(filters: Filters): Promise<string[] | null> {
 export function useCirculaciones(filters: Filters) {
   return useQuery({
     queryKey: ["circulaciones", filters],
+    refetchInterval: INTERVALO_RECARGA_MS,
     queryFn: async () => {
       // Pre-filter route_ids on the server
       const routeIds = await getFilteredRouteIds(filters);

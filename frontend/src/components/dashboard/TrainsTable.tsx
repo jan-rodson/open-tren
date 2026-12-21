@@ -82,8 +82,12 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
           </TableHeader>
           <TableBody>
             {paged.map((c, idx) => {
-              // Sin salir y sin retraso anunciado: aún no se sabe si será puntual.
-              const programado = !c.ha_salido && c.delay_minutos === 0;
+              // Sin salir y sin retraso anunciado aún no se sabe si será puntual.
+              const estado = c.cancelado
+                ? "Cancelado"
+                : !c.ha_salido && c.delay_minutos === 0
+                ? "Programado"
+                : null;
               const severity = getDelaySeverity(c.delay_minutos);
               const dotColor = severity === "ok"
                 ? "bg-delay-ok"
@@ -100,8 +104,8 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
                   <TableCell className="text-xs">{c.hora_salida?.slice(0, 5)}</TableCell>
                   <TableCell className="text-xs">{c.hora_llegada?.slice(0, 5)}</TableCell>
                   <TableCell className="text-right text-xs">
-                    {programado ? (
-                      <span className="text-muted-foreground">Programado</span>
+                    {estado ? (
+                      <span className={c.cancelado ? "text-destructive" : "text-muted-foreground"}>{estado}</span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
                         <span className={cn("h-1.5 w-1.5 rounded-full", dotColor)} />
@@ -109,7 +113,7 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs text-muted-foreground">{programado ? "–" : `${c.delay_pct_trayecto}%`}</TableCell>
+                  <TableCell className="text-right font-mono text-xs text-muted-foreground">{estado ? "–" : `${c.delay_pct_trayecto}%`}</TableCell>
                 </TableRow>
               );
             })}

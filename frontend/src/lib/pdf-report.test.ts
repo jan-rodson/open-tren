@@ -9,13 +9,21 @@ describe("buildNarrative", () => {
   it("no afirma que los trenes hayan llegado", () => {
     const datos = [circulacion({ delay_segundos: 600 }), circulacion()].map((c) => computeFields(c, AHORA));
 
-    const texto = buildNarrative(datos);
+    const texto = buildNarrative(datos, 0);
 
     expect(texto).toContain("De las 2 circulaciones que ya han salido, 1 (50.0%)");
     expect(texto).not.toContain("llegaron");
+    expect(texto).not.toContain("cancelados");
   });
 
   it("explica que no hay datos", () => {
-    expect(buildNarrative([])).toContain("No hay trenes que ya hayan salido");
+    expect(buildNarrative([], 0)).toContain("No hay trenes que ya hayan salido");
+  });
+
+  it("menciona los cancelados aparte, también si no ha salido ninguno", () => {
+    const datos = [computeFields(circulacion(), AHORA)];
+
+    expect(buildNarrative(datos, 3)).toContain("Trenes cancelados: 3.");
+    expect(buildNarrative([], 3)).toContain("Trenes cancelados: 3.");
   });
 });

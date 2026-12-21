@@ -71,9 +71,15 @@ function addPageNumbers(pdf: jsPDF, startPage = 2) {
 }
 
 /* ── Resumen: calculado a partir de los datos, sin IA ── */
-export function buildNarrative(data: CirculacionComputed[]): string {
+export function buildNarrative(data: CirculacionComputed[], cancelados: number): string {
   const total = data.length;
-  if (total === 0) return "No hay trenes que ya hayan salido con los filtros actuales.";
+  const fraseCancelados =
+    cancelados > 0
+      ? [`Trenes cancelados: ${cancelados.toLocaleString("es-ES")}. No cuentan en las cifras de puntualidad.`]
+      : [];
+  if (total === 0) {
+    return ["No hay trenes que ya hayan salido con los filtros actuales.", ...fraseCancelados].join("\n");
+  }
 
   const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
   const pctRetraso = ((conRetraso / total) * 100).toFixed(1);
@@ -100,6 +106,7 @@ export function buildNarrative(data: CirculacionComputed[]): string {
     `De las ${total.toLocaleString("es-ES")} circulaciones que ya han salido, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) registran más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
     `Por tipo de servicio: ${servicios}.`,
     `Los cinco trenes con mayor retraso fueron: ${peores}.`,
+    ...fraseCancelados,
   ].join("\n");
 }
 
@@ -478,10 +485,11 @@ function buildLastPage(pdf: jsPDF) {
 export async function generatePdfReport(
   filters: Filters,
   data: CirculacionComputed[],
+  cancelados: number,
   onStatus?: (status: string) => void
 ) {
   onStatus?.("Calculando resumen…");
-  const narrative = buildNarrative(data);
+  const narrative = buildNarrative(data, cancelados);
 
   onStatus?.("Capturando gráficos…");
   const chartImages = await captureCharts();
