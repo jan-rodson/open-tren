@@ -2,92 +2,88 @@
 
 Dashboard de puntualidad ferroviaria en España.
 
-Captura y archiva automáticamente datos de puntualidad e incidencias de trenes Renfe en tiempo real, creando el primer repositorio público de datos históricos sobre puntualidad ferroviaria en España.
+## Qué es
 
-## Estado del Proyecto
+Captura automáticamente datos de puntualidad de trenes Renfe y los muestra en un dashboard interactivo.
 
-| Fase                                    | Estado              |
-| --------------------------------------- | ------------------- |
-| Fase 0: Exploración                     | ✅ Completada       |
-| Fase 1: Pipeline de Ingesta y procesado | ⏳ En proceso       |
-| Fase 2: Dashboard para visualización    | ⏳ En planificación |
+## Arquitectura
 
-## ¿Qué hace?
+```
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│  GitHub Actions │     │   Tu Máquina    │     │    Supabase     │
+│  (Automático)   │     │                 │     │    (Cloud)      │
+│                 │     │  ┌───────────┐  │     │                 │
+│  scripts/       │────▶│  │ Frontend  │──┼────▶│  PostgreSQL   │
+│  cada 5 min     │     │  │ :8080     │  │     │  + API        │
+└─────────────────┘     │  └───────────┘  │     │                 │
+                        └─────────────────┘     └─────────────────┘
+```
 
-- **Descarga** de horarios semanales de trenes
-- **Captura constante** de datos de trenes con retrasos en tiempo real
-- **Archivo de avisos** e incidencias de Renfe
-- **Almacenamiento versionado** de snapshots en formato JSON
+- **scripts/**: Python, capturan datos de Renfe (ejecutados por GitHub Actions)
+- **frontend/**: React, muestra el dashboard (lee de Supabase)
+- **Supabase**: PostgreSQL en la nube (almacena los datos)
 
-## Stack Tecnológico
-
-- **Python 3.12+** con type hints estrictos
-- **httpx** - Cliente HTTP asíncrono
-- **pydantic** - Validación de datos
-- **pytest** - Testing
-- **ruff** - Linter y formatter
-- **basedpyright** - Type checking
-- **uv** - Gestor de dependencias
-
-## Instalación
+## Quick Start
 
 ```bash
-# Clonar repositorio
-git clone https://github.com/jan-rodson/open-tren.git
-cd open-tren
+# 1. Instalar dependencias
+make install
 
-# Instalar dependencias
-uv sync
+# 2. Configurar variables de entorno
+cp .env.example .env.local
+# Editar .env.local con tus credenciales de Supabase
+
+# 3. Iniciar frontend
+make dev
+# Abre http://localhost:8080
 ```
 
-## Uso
-
-### Captura manual de datos
+## Scripts Útiles
 
 ```bash
-# Capturar datos de tiempo real
-uv run python scripts/captura_tiempo_real.py
-
-# Capturar avisos e incidencias
-uv run python scripts/captura_avisos.py
-
-# Actualizar GTFS estático
-uv run python scripts/actualizar_gtfs.py
+make dev              # Frontend en http://localhost:8080
+make dev-backend      # Ejecutar captura manual
+make test             # Tests de Python
+make lint             # Linting Python
+make lint-frontend    # Linting React
 ```
 
-### Tests y calidad de código
+## Estructura
+
+```
+open-tren/
+├── src/           # Python - fetchers, processors, models
+├── scripts/       # Python - captura de datos
+├── tests/         # Python - tests
+├── frontend/      # React - dashboard
+├── pyproject.toml # Dependencias Python
+└── Makefile       # Comandos útiles
+```
+
+## Variables de Entorno
+
+Crear `.env.local`:
 
 ```bash
-# Ejecutar tests
-uv run pytest tests/ -v
+# Frontend
+VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=tu-publishable-key
 
-# Ejecutar linter
-uv run ruff check .
-```
-
-## Estructura de Datos
-
-Los datos capturados se almacenan en:
-
-```
-data/
-├── raw/
-│   ├── tiempo_real/    # Snapshots GTFS-RT (JSON)
-│   └── avisos/         # Avisos Renfe (JSON)
-└── gtfs/
-    └── renfe_av_ld_md/ # GTFS estático descomprimido
+# Backend (para captura manual)
+SUPABASE_URL=https://tu-proyecto.supabase.co
+SUPABASE_KEY=tu-service-role-key
 ```
 
 ## Documentación
 
-- **[Fase 0: Exploración](./docs/fase-0-exploracion.md)** - Validación de endpoints y estructura de datos
-- **[Fase 1-1: Pipeline de Ingesta](./docs/fase-1-1-pipeline-ingestion.md)** - Implementación del sistema de captura
+- [Fase 0: Exploración](./docs/fase-0-exploracion.md)
+- [Fase 1: Pipeline de Ingesta](./docs/fase-1-1-pipeline-ingestion.md)
 
 ## Licencia
 
-- **Código:** [MIT License](./LICENSE)
-- **Datos:** CC-BY-4.0 (datos de Renfe Operadora)
+- Código: [MIT](./LICENSE)
+- Datos: CC-BY-4.0 (Renfe)
 
 ---
 
-**Nota:** Este es un proyecto independiente sin afiliación oficial con Renfe.
+*Proyecto independiente sin afiliación oficial con Renfe.*

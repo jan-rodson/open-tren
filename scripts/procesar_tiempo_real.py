@@ -13,8 +13,7 @@ from src.fetchers import FetcherError, GtfsRtFetcher
 from src.models import Actualizacion
 from src.processors.gtfs_rt import GtfsRtLoader
 from src.storage import save_snapshot
-from src.storage.database import Database
-from src.storage.repositories import CirculacionRepository
+from src.storage.supabase_client import DryRunStorage, SupabaseStorage
 
 logging.basicConfig(
     level=logging.INFO,
@@ -64,10 +63,10 @@ def _procesar_dict(rt_data: dict[str, Any]) -> list[Actualizacion]:
     return actualizaciones
 
 
-async def procesar_y_cargar(
+def procesar_y_cargar(
     rt_data: dict[str, Any] | None = None,
     rt_path: Path | None = None,
-    db: Database | None = None,
+    storage: SupabaseStorage | DryRunStorage | None = None,
 ) -> int:
     """Procesa datos RT y actualiza delays en BD."""
     if rt_path:
@@ -80,12 +79,11 @@ async def procesar_y_cargar(
 
     logger.info("Parseadas %d actualizaciones de GTFS-RT", len(trip_updates))
 
-    if db is None:
-        logger.info("Modo --no-insert: sin inserción en BD")
+    if storage is None:
+        logger.info("Modo --dry-run: sin inserción en BD")
         return len(trip_updates)
 
-    repo_circulaciones = CirculacionRepository(db)
-    count = await repo_circulaciones.actualizar_batch_delays(trip_updates)
+    count = storage.update_delays(trip_updates)
     logger.info("Actualizados %d delays en BD", count)
     return count
 
@@ -101,7 +99,7 @@ async def main() -> None:
         help="Path a JSON local en vez de descargar de API",
     )
     parser.add_argument(
-        "--no-insert",
+        "--dry-run",
         action="store_true",
         help="Solo descargar/procesar, sin insertar en BD",
     )
@@ -131,22 +129,24 @@ async def main() -> None:
             logger.error("Error al descargar GTFS-RT: %s", e)
             raise
 
-    db: Database | None = None
-    if not args.no_insert:
-        db = Database()
-        if not db.database_url:
-            logger.error("ERROR: DATABASE_URL no configurada")
-            logger.error("Exporta: export DATABASE_URL='postgresql://...'")
-            return
-
-        await db.conectar()
+    # Inicializar storage (Supabase o DryRun)
+    storage: SupabaseStorage | DryRunStorage | None = None
+    if not args.dry_run:
+        storage = SupabaseStorage()
+        logger.info("Conectado a Supabase")
+    else:
+        storage = DryRunStorage()
+        logger.info("Modo --dry-run: sin inserción en BD")
 
     try:
-        count = await procesar_y_cargar(rt_data=rt_data, rt_path=snapshot_path, db=db)
+        count = procesar_y_cargar(rt_data=rt_data, rt_path=snapshot_path, storage=storage)
         logger.info("Completado: %d actualizaciones", count)
-    finally:
-        if db:
-            await db.desconectar()
+
+        if isinstance(storage, DryRunStorage):
+            storage.print_summary()
+    except Exception:
+        logger.exception("Error procesando GTFS-RT")
+        raise
 
 
 if __name__ == "__main__":

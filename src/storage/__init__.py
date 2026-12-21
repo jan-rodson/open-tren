@@ -5,16 +5,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from src.storage.database import Database
-from src.storage.repositories import (
-    CirculacionRepository,
-    RutaRepository,
-)
+from src.storage.supabase_client import DryRunStorage, SupabaseStorage
 
 __all__ = [
-    "CirculacionRepository",
-    "Database",
-    "RutaRepository",
+    "DryRunStorage",
+    "SupabaseStorage",
     "save_snapshot",
 ]
 
