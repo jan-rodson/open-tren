@@ -1,81 +1,133 @@
 # Open Tren 🚄
 
-Dashboard de puntualidad ferroviaria en España.
+Dashboard de puntualidad ferroviaria en España. Captura datos de Renfe
+(GTFS-RT, avisos y GTFS estático), los guarda en PostgreSQL y los muestra en un
+dashboard interactivo.
 
-## Qué es
+Todo el proyecto —dashboard, ingesta y Supabase— se despliega con un solo
+`docker compose up`.
 
-Captura automáticamente datos de puntualidad de trenes Renfe y los muestra en un dashboard interactivo.
+## Qué incluye
 
-## Arquitectura
+- **`frontend/`**: dashboard React + Vite + Tailwind servido por nginx.
+- **`src/` + `scripts/`**: ingesta en Python que descarga Renfe cada pocos
+  minutos, filtra servicios finalizados y escribe en la base.
+- **`supabase/` + `deploy/`**: esquema versionado y configuración de Supabase
+  auto-alojado (PostgreSQL, Kong, Auth, REST, Realtime, Storage, Studio...).
+- **`compose.yaml`**: front, ingesta programada, migraciones automáticas y
+  Supabase, todo en un stack.
 
-```
-┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│  GitHub Actions │     │   Tu Máquina    │     │    Supabase     │
-│  (Automático)   │     │                 │     │    (Cloud)      │
-│                 │     │  ┌───────────┐  │     │                 │
-│  scripts/       │────▶│  │ Frontend  │──┼────▶│  PostgreSQL   │
-│  cada 5 min     │     │  │ :8080     │  │     │  + API        │
-└─────────────────┘     │  └───────────┘  │     │                 │
-                        └─────────────────┘     └─────────────────┘
-```
+## Arranque rápido
 
-- **scripts/**: Python, capturan datos de Renfe (ejecutados por GitHub Actions)
-- **frontend/**: React, muestra el dashboard (lee de Supabase)
-- **Supabase**: PostgreSQL en la nube (almacena los datos)
-
-## Quick Start
+Requisitos: Docker (con Compose v2) o Podman con el CLI de Docker, y Python 3.12+
+para generar el `.env`.
 
 ```bash
-# 1. Instalar dependencias
-make install
+# 1. Generar .env con contraseñas, JWT_SECRET y claves anónima/servicio
+#    (no pisa un .env existente; usa --force para regenerarlo)
+uv run python scripts/gen_env.py
 
-# 2. Configurar variables de entorno
-cp .env.example .env.local
-# Editar .env.local con tus credenciales de Supabase
+# 2. Levantar todo: base de datos, migraciones, Supabase, ingesta y front
+docker compose up -d
 
-# 3. Iniciar frontend
-make dev
-# Abre http://localhost:8080
+# 3. Abrir el dashboard
+#    http://localhost:8080
 ```
 
-## Scripts Útiles
+La primera vez `migrate` aplica el esquema y termina; `ingest` arranca y hace
+una captura inicial (si `EJECUTAR_AL_ARRANCAR=true`, por defecto) antes de
+seguir con su calendario: tiempo real cada 15 min, avisos cada 60 min y GTFS
+estático a las 03:20 (hora de Madrid).
+
+- **Front:** <http://localhost:8080> (configurable con `FRONTEND_PORT`).
+- **API de Supabase (Kong):** <http://localhost:8000> (configurable con
+  `KONG_HTTP_PORT`).
+- **Studio:** <http://localhost:8000> con usuario/contraseña
+  (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` de `.env`).
+
+Para parar sin perder datos: `docker compose down`. Para borrar también los
+volúmenes (¡se pierden los datos!): `docker compose down -v`.
+
+## Desarrollo local
 
 ```bash
-make dev              # Frontend en http://localhost:8080
-make dev-backend      # Ejecutar captura manual
-make test             # Tests de Python
-make lint             # Linting Python
-make lint-frontend    # Linting React
+make install        # uv sync + npm ci
+make test           # pytest
+make lint           # ruff + basedpyright
+make test-frontend  # vitest
+make lint-frontend  # tsc + eslint
+make check          # todo lo anterior
 ```
 
-## Estructura
-
-```
-open-tren/
-├── src/           # Python - fetchers, processors, models
-├── scripts/       # Python - captura de datos
-├── tests/         # Python - tests
-├── frontend/      # React - dashboard
-├── pyproject.toml # Dependencias Python
-└── Makefile       # Comandos útiles
-```
-
-## Variables de Entorno
-
-Crear `.env.local`:
+Para el front en desarrollo (`cd frontend && npm run dev`,
+<http://localhost:5173>) crea `frontend/.env.local` con la URL y la
+`ANON_KEY` del `.env` generado:
 
 ```bash
-# Frontend
-VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=tu-publishable-key
-
-# Backend (para captura manual)
-SUPABASE_URL=https://tu-proyecto.supabase.co
-SUPABASE_KEY=tu-service-role-key
+VITE_SUPABASE_URL=http://localhost:8000
+VITE_SUPABASE_PUBLISHABLE_KEY=<valor de ANON_KEY en .env>
 ```
+
+## Cómo funciona
+
+```
+Renfe (GTFS-RT, avisos, GTFS) ──▶ fetchers ──▶ processors ──▶ Supabase/PostgreSQL
+                                                              (Kong + PostgREST)
+                                                                     │
+Dashboard React (nginx) ◀── REST con ANON_KEY (solo lectura) ◀───────┘
+```
+
+- **Ingesta programada** (`src/pipeline/scheduler.py`, contenedor `ingest`):
+  - **Tiempo real:** descarga GTFS-RT, descarta actualizaciones de servicios ya
+    finalizados (el feed de Renfe los publica tarde y crearían retrasos falsos)
+    y actualiza `circulaciones.delay_segundos` con la función SQL
+    `actualizar_delays` (solo toca viajes existentes y cambios reales).
+  - **Avisos:** descarga las incidencias de Renfe y guarda snapshots.
+  - **GTFS estático:** descarga el ZIP, carga rutas y circulaciones de los
+    próximos `GTFS_DIAS_FUTUROS` días (7 por defecto).
+- **Base de datos:** dos tablas, `rutas` y `circulaciones`, con RLS activo.
+  `anon` solo puede leer; la escritura queda reservada a `service_role`, que
+  únicamente usa la ingesta.
+- **Frontend:** lee de la API REST con la clave pública. En el contenedor la
+  configuración se inyecta al arrancar en `/env.js`
+  (`window.__ENV__`), así que la misma imagen sirve para cualquier dominio.
+- **PDF:** el informe se genera en el navegador con los datos ya cargados, sin
+  servicios externos ni resumen con IA.
+
+## Variables de entorno
+
+`.env.example` documenta todas las variables del despliegue. Las más relevantes:
+
+| Variable | Descripción |
+| --- | --- |
+| `FRONTEND_PORT` | Puerto publicado del dashboard (8080). |
+| `KONG_HTTP_PORT` | Puerto público de la API de Supabase (8000). |
+| `SUPABASE_PUBLIC_URL` | URL pública de la API (cámbiala con dominio/HTTPS). |
+| `SITE_URL` | URL pública del dashboard. |
+| `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | Generadas por `scripts/gen_env.py`. |
+| `EJECUTAR_AL_ARRANCAR` | Si la ingesta hace una captura completa al arrancar (`true`). |
+| `INTERVALO_TIEMPO_REAL_MINUTOS` | Frecuencia de captura GTFS-RT (15). |
+| `INTERVALO_AVISOS_MINUTOS` | Frecuencia de captura de avisos (60). |
+| `GTFS_HORA`, `GTFS_DIAS_FUTUROS` | Hora local de Madrid de la carga GTFS (03:20) y días a cargar (7). |
+
+Para publicar en un servidor con dominio, cambia los puertos, las URLs
+(`SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`) y pon delante un proxy
+con TLS.
+
+## Base de datos y migraciones
+
+El esquema vive en `supabase/migrations/`. El servicio `migrate` aplica las
+migraciones pendientes al arrancar y registra las aplicadas en
+`supabase_migrations.schema_migrations`. Para añadir un cambio de esquema, crea
+una migración nueva; no edites la base a mano.
 
 ## Documentación
 
+- [Objetivo de la consolidación](./docs/goal-consolidacion.md)
+- [Arquitectura](./docs/steering/arquitectura.md)
+- [Decisiones técnicas](./docs/steering/decisiones.md)
+- [Convenciones de estilo](./docs/steering/convenciones-estilo.md)
+- [Testing](./docs/steering/testing.md)
 - [Fase 0: Exploración](./docs/fase-0-exploracion.md)
 - [Fase 1: Pipeline de Ingesta](./docs/fase-1-1-pipeline-ingestion.md)
 

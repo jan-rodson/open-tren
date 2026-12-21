@@ -1,42 +1,29 @@
 # TODO - Open Tren
 
-## Processors(`src/processors/`)
+## Corto plazo
 
-- [ ] **Validación de respuestas con Pydantic**
-  - Crear modelos Pydantic para cada respuesta de API (GTFS-RT, Avisos, GTFS estático)
-  - Validar estructura mínima antes de procesar
-  - Requiere conocer bien los esquemas reales de las APIs de Renfe
+- [ ] **Configurar dominio y TLS** para producción: cambiar puertos y URLs en
+      `.env` (`SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`) y poner un
+      proxy inverso delante.
+- [ ] **Backup de la base**: incluir un procedimiento para `pg_dump` de los
+      volúmenes (o del contenedor `db`) y probar una restauración.
+- [ ] **Alertas de la ingesta**: avisar si una captura falla repetidamente o si
+      la base deja de recibir actualizaciones.
 
-## Models (`src/models/schemas.py`)
+## Mejoras de datos
 
-### Circulacion Model
+- [ ] **Backfill histórico** de GTFS estático y retrasos para poblar el
+      dashboard con más rango de fechas.
+- [ ] **Validar respuestas con Pydantic** antes de procesar los JSON de Renfe
+      (GTFS-RT y avisos) para detectar cambios de esquema.
+- [ ] **Revisar valores anómalos de `delay_segundos`**: el feed de Renfe a
+      veces publica retrasos muy negativos; decidir si se acotan o se marcan.
+- [ ] **Limpieza de circulaciones antiguas**: política de retención para
+      fechas pasadas (la ingesta carga ventanas futuras, pero la tabla crece).
 
-- [ ] `hora_salida_programada`, `hora_salida_real`, `hora_llegada_programada`, `hora_llegada_estimada`
-  - **Problema**: Son strings, no hay validación de formato
-  - **Mejora**: Usar `datetime.time` o validar formato HH:MM con regex
+## Frontend
 
-- [ ] `estado`
-  - **Problema**: String libre, puede ser cualquier valor
-  - **Mejora**: Usar `Enum` con valores válidos (PROGRAMADO, EN_RUTA, LLEGADO, CANCELADO)
-
-- [ ] `tipo_servicio`
-  - **Problema**: String libre, sin validación
-  - **Mejora**: Usar `Enum` con valores de `config.TIPOS_SERVICIO`
-
-- [ ] `retraso_minutos`
-  - **Problema**: Puede ser negativo
-  - **Mejora**: Añadir `Field(ge=0)` para garantizar >= 0
-
-- [ ] `codigo_tren`
-  - **Problema**: No hay formato definido
-  - **Mejora**: Añadir validador de regex si se conoce el formato
-
-### Incidencia Model
-
-- [ ] `tipo`
-  - **Problema**: String libre
-  - **Mejora**: Usar `Enum` (OBRAS, INCIDENCIA, HUELGA, METEOROLOGIA)
-
-- [ ] `fecha_inicio`, `fecha_fin`
-  - **Problema**: Son strings, no fechas validadas
-  - **Mejora**: Usar `datetime.date` o validar formato
+- [ ] **Tests de componentes** adicionales en vitest (hoy hay uno básico).
+- [ ] **Accesibilidad**: revisar contraste y navegación con teclado.
+- [ ] **Resumen IA del PDF** (opcional): si se recupera, hacerlo en servidor
+      con clave gestionada fuera del repo y sin exponerla al navegador.

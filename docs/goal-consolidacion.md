@@ -30,14 +30,14 @@ El proyecto estaba repartido en tres sitios:
 
 ## Definición de terminado
 
-- [ ] `git clone` + `docker compose up` levanta front, ingesta y Supabase sin pasos manuales salvo generar `.env`.
-- [ ] Las migraciones se aplican solas al arrancar la base.
-- [ ] El front carga con datos y el PDF se genera sin el resumen IA.
-- [ ] La ingesta captura tiempo real, avisos y GTFS estático, y escribe en la base.
-- [ ] Python: `make test` y `make lint` pasan.
-- [ ] Front: `tsc`, `eslint` y `vitest` pasan.
-- [ ] No quedan claves en el repo ni políticas de escritura abiertas.
-- [ ] `AGENTS.md`, steering docs y `README.md` describen el estado real.
+- [x] `git clone` + `docker compose up` levanta front, ingesta y Supabase sin pasos manuales salvo generar `.env`.
+- [x] Las migraciones se aplican solas al arrancar la base.
+- [x] El front carga con datos y el PDF se genera sin el resumen IA.
+- [x] La ingesta captura tiempo real, avisos y GTFS estático, y escribe en la base.
+- [x] Python: `make test` y `make lint` pasan.
+- [x] Front: `tsc`, `eslint` y `vitest` pasan.
+- [x] No quedan claves en el repo ni políticas de escritura abiertas.
+- [x] `AGENTS.md`, steering docs y `README.md` describen el estado real.
 - [ ] PR abierto a `main` con todo lo anterior.
 
 Fuera de alcance: backfill de datos históricos, despliegue en un servidor
@@ -47,14 +47,25 @@ concreto, publicación de imágenes en un registro.
 
 1. [x] Instantánea del trabajo pendiente y rama nueva.
 2. [x] Traer el front de Lovable con su historial (`git subtree`).
-3. [ ] Limpiar el front: sin chat IA, sin importación, config en tiempo de ejecución.
-4. [ ] Esquema de Supabase limpio (una migración base) y cliente Python corregido.
-5. [ ] Compose: front, ingesta programada y Supabase auto-alojado.
-6. [ ] Tests, lint y type-check en verde.
-7. [ ] CI y docs.
+3. [x] Limpiar el front: sin chat IA, sin importación, config en tiempo de ejecución.
+4. [x] Esquema de Supabase limpio (una migración base) y cliente Python corregido.
+5. [x] Compose: front, ingesta programada y Supabase auto-alojado.
+6. [x] Tests, lint y type-check en verde.
+7. [x] CI y docs.
 8. [ ] PR y cierre.
 
 ## Registro
 
 - 2026-12-21 — Instantánea (`48e402c`), importación del front (`be1f9f7`).
   Los commits van sin firma: la clave GPG del dueño no puede firmar sin passphrase.
+- 2026-12-21 — Front limpio y esquema base (`3f04d23`); pipeline reutilizable,
+  programador y cliente Supabase (`ead1748`); compose con Supabase auto-alojado
+  y tests (`202cbb7`). Después: docs, CI, Makefile y fixes de entorno.
+- Verificado con Podman rootless: `docker compose up -d` levanta los 15
+  servicios; `migrate` aplica la migración y termina; `ingest` carga 666 rutas,
+  1330 viajes y actualiza retrasos (58 modificados en una pasada); front en
+  :8080 carga 1330 trenes, RLS bloquea escrituras con `anon` y el PDF se genera
+  desde el navegador sin errores de consola. Python: 158 tests, ruff y
+  basedpyright (0 errores). Front: tsc, eslint (0 errores), vitest y build OK.
+- Pendiente: confirmación del dueño para push/PR y para archivar `opentren` y
+  el worktree Streamlit.

@@ -16,6 +16,9 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
+# uv instala las dependencias en /app/.venv: `python` debe ser el de ese entorno.
+ENV PATH="/app/.venv/bin:$PATH"
+
 COPY src ./src
 COPY scripts ./scripts
 COPY supabase ./supabase

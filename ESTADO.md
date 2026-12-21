@@ -1,203 +1,134 @@
 # Estado del Proyecto - Open Tren
 
-**Fecha:** 2025-01-06  
-**Estado:** Simplificación completada ✅
+**Fecha:** 2026-12-21  
+**Estado:** consolidación en un solo repo desplegable con contenedores ✅
 
 ---
 
-## 🎯 Resumen
+## Resumen
 
-Dashboard de puntualidad ferroviaria que captura datos de Renfe y los visualiza.
+Un único repositorio (`open-tren`) con todo el proyecto:
 
-**Arquitectura simplificada:** Python scripts + React frontend → Supabase
+- **Ingesta Python** que captura tiempo real, avisos y GTFS estático de Renfe.
+- **Dashboard React** (procedente del proyecto Lovable, con su historial).
+- **Esquema Supabase** versionado en una migración base.
+- **Un solo `docker compose up`** levanta frontend, ingesta programada,
+  migraciones y Supabase auto-alojado.
 
 ---
 
-## 📁 Estructura Actual
+## Estructura
 
 ```
 open-tren/
-├── src/                    # Python - código fuente
-│   ├── config.py          # URLs y constantes
-│   ├── fetchers/          # Clientes HTTP para APIs Renfe
-│   ├── models/            # Modelos Pydantic
-│   ├── processors/        # Procesamiento de datos
-│   └── storage/           # Cliente Supabase
-├── scripts/               # Scripts ejecutables
-│   ├── capturar_avisos.py
-│   ├── procesar_tiempo_real.py
-│   ├── procesar_gtfs_static.py
-│   └── ...
-├── tests/                 # Tests unitarios
-├── frontend/              # React - dashboard
-│   ├── src/
-│   │   ├── pages/         # Index.tsx (dashboard)
-│   │   ├── components/    # Header, Filters, Charts, etc.
-│   │   ├── hooks/         # use-train-data.ts
-│   │   └── ...
-│   └── package.json
-├── pyproject.toml         # Dependencias Python (uv)
-├── uv.lock               # Lock Python
-├── Makefile              # Comandos útiles
-├── README.md             # Documentación
-└── .env.example          # Template variables
+├── compose.yaml          # Stack completo (app + Supabase auto-alojado)
+├── Dockerfile            # Imagen Python (ingesta y migraciones)
+├── .env.example          # Plantilla; scripts/gen_env.py crea .env
+├── frontend/             # React + Vite + Tailwind, nginx en producción
+├── supabase/
+│   ├── config.toml
+│   └── migrations/       # Migración base (tablas, RLS, función de delays)
+├── deploy/supabase/      # Configuración de Supabase auto-alojado
+├── src/
+│   ├── config.py         # URLs y carga de entorno
+│   ├── env.py            # Generación de .env y claves JWT
+│   ├── fetchers/         # Clientes HTTP async (GTFS-RT, avisos, GTFS)
+│   ├── models/           # Modelos Pydantic
+│   ├── processors/       # Parseo/filtrado GTFS-RT, GTFS y trip_id
+│   ├── pipeline/         # Capturas y programador periódico
+│   └── storage/          # Snapshots, migraciones y cliente Supabase
+├── scripts/              # Entry points ejecutables
+├── tests/                # Tests pytest
+└── docs/                 # Documentación y steering
 ```
 
 ---
 
-## 🚀 Comandos Disponibles
+## Arranque
 
-### Instalación
 ```bash
-make install          # uv sync + bun install
+uv run python scripts/gen_env.py   # crea .env con claves aleatorias
+docker compose up -d               # base, migraciones, ingesta y front
+# Dashboard: http://localhost:8080
 ```
 
-### Desarrollo
-```bash
-make dev              # Frontend: http://localhost:8080
-make dev-backend      # Ejecutar captura manual
-```
+La ingesta corre en el contenedor `ingest`: tiempo real cada 15 min, avisos
+cada 60 min y GTFS estático a las 03:20 (hora de Madrid). Las migraciones se
+aplican solas al arrancar (`migrate`).
 
-### Testing & Calidad
+---
+
+## Comandos
+
 ```bash
-make test             # pytest
-make lint             # ruff + basedpyright
-make lint-frontend    # bun run lint
-make clean            # limpiar caches
+make check          # pytest + ruff + basedpyright + vitest + tsc + eslint
+make test           # pytest
+make test-frontend  # vitest
+make lint           # ruff check + ruff format --check + basedpyright
+make lint-frontend  # tsc + eslint
+make up             # docker compose up -d --build
+make down           # parar contenedores (conserva datos)
+make logs           # logs de la ingesta
+make reset-db       # parar y borrar volúmenes (¡borra datos!)
 ```
 
 ---
 
-## 🔄 Flujo de Datos
+## Flujo de datos
 
 ```
-GitHub Actions (scripts/) ──▶ Supabase (cloud) ◀── Frontend (React)
-     Cada 5 min                    PostgreSQL           Lee datos
+Renfe (GTFS-RT, avisos, GTFS) ──▶ fetchers ──▶ processors ──▶ PostgreSQL
+                                                              (Supabase auto-alojado)
+                                                                      │
+Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀──────────┘
 ```
 
-1. **GitHub Actions** ejecuta scripts de captura automáticamente
-2. **Supabase** almacena todos los datos (rutas, circulaciones, delays)
-3. **Frontend** lee directamente de Supabase y muestra el dashboard
+- `circular` descarta actualizaciones GTFS-RT de servicios finalizados.
+- `service_role` es la única clave con escritura; `anon` solo lee.
+- El frontend recibe su configuración en `/env.js` al arrancar.
 
 ---
 
-## 🛠️ Stack Tecnológico
+## Stack
 
-### Backend (Python)
-- Python 3.12+
-- httpx - Cliente HTTP
-- pydantic - Validación de datos
-- supabase - Cliente PostgreSQL
-- pytest - Testing
-- uv - Gestor de dependencias
+### Backend (Python 3.12+)
 
-### Frontend (React)
-- React 18 + TypeScript
-- Vite - Build tool
-- Tailwind CSS + shadcn/ui
-- TanStack Query - Data fetching
-- Recharts - Visualizaciones
-- Bun - Package manager
+- `httpx` + `tenacity` para descargas con reintentos
+- `pydantic` para modelos
+- `gtfs-kit` para GTFS estático
+- `supabase` (PostgREST) y `psycopg` para migraciones
+- `pytest`, `respx`, `ruff`, `basedpyright` (estricto en `src/`)
+
+### Frontend
+
+- React 18 + TypeScript + Vite
+- Tailwind CSS + shadcn/ui + Recharts
+- vitest, eslint y tsc
+- PDF generado en el navegador (sin resumen IA)
 
 ### Infraestructura
-- Supabase - PostgreSQL + API REST
-- GitHub Actions - CI/CD automático
+
+- Docker Compose / Podman: front (nginx), ingesta, migraciones
+- Supabase auto-alojado: PostgreSQL, Kong, PostgREST, Auth, Realtime,
+  Storage, imgproxy, meta, Studio y Supavisor
 
 ---
 
-## ⚙️ Variables de Entorno
-
-Crear `.env.local` en raíz:
-
-```bash
-# Frontend (se lee en build time)
-VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=eyJ...
-
-# Backend (para scripts manuales)
-SUPABASE_URL=https://tu-proyecto.supabase.co
-SUPABASE_KEY=eyJ...  # Service Role Key
-```
-
----
-
-## ✅ Estado de Implementación
+## Estado de implementación
 
 | Componente | Estado | Notas |
-|------------|--------|-------|
-| Fetchers (APIs Renfe) | ✅ Completo | GTFS-RT, GTFS Static, Avisos |
-| Modelos Pydantic | ✅ Completo | Viaje, Ruta, Actualizacion |
-| Procesadores | ✅ Completo | Carga de datos a Supabase |
-| Tests Python | ✅ 51/59 pasan | Algunos fallos preexistentes |
-| Dashboard React | ✅ Completo | Filtros, KPIs, 4 gráficos, tabla |
-| Docker | ❌ Eliminado | No era necesario para desarrollo |
-| GitHub Actions | ✅ Configurado | Captura automática cada 5 min |
+| --- | --- | --- |
+| Fetchers (APIs Renfe) | ✅ | GTFS-RT, avisos, GTFS estático |
+| Pipeline y programador | ✅ | Tiempo real, avisos y GTFS; contenedor `ingest` |
+| Esquema y RLS | ✅ | Migración base, solo lectura pública, escritura `service_role` |
+| Migraciones automáticas | ✅ | Servicio `migrate` al arrancar |
+| Frontend | ✅ | Dashboard, filtros, gráficos, PDF local; sin chat IA ni CSV |
+| Compose completo | ✅ | Probado con Podman rootless |
+| Tests Python | ✅ | 158 tests |
+| Calidad | ✅ | ruff, basedpyright, tsc, eslint |
+| CI | ✅ | Workflow de tests, lint y build |
+| Backfill histórico | ⏳ | Fuera de alcance de la consolidación |
 
 ---
 
-## 🗑️ Eliminado en esta refactorización
-
-- ❌ `backend/` - Scripts movidos a raíz
-- ❌ `docker-compose.yml` - No era necesario
-- ❌ `frontend/Dockerfile` - `bun dev` es suficiente
-- ❌ `frontend/nginx.conf` - No era necesario
-- ❌ Comandos Docker del Makefile
-
-**Razón:** Simplificación. Docker añadía complejidad sin beneficio real para desarrollo local.
-
----
-
-## 📝 Próximos Pasos Sugeridos
-
-### Prioridad Alta
-1. **Configurar Supabase** - Asegurar que las tablas existen
-2. **Probar flujo completo** - Ejecutar captura y verificar dashboard
-3. **Commit inicial** - Subir a GitHub
-
-### Prioridad Media
-4. **Actualizar GitHub Actions** - Verificar que usan paths correctos (`scripts/`, no `backend/scripts/`)
-5. **Configurar Vercel** - Desplegar frontend (cuando estés listo)
-
-### Mejoras Futuras
-6. Tests E2E para el dashboard
-7. Documentación de API de Supabase
-8. Optimización de queries en el frontend
-
----
-
-## 🤔 Decisiones de Diseño
-
-### ¿Por qué no hay BD local?
-Los datos siempre están en Supabase (cloud). Esto simplifica el setup y asegura consistencia.
-
-### ¿Por qué no hay Docker?
-Para desarrollo local, `bun dev` y `uv run` son más rápidos y simples. Docker añadía overhead sin beneficio.
-
-### ¿Por qué scripts/ en raíz y no en src/?
-Los scripts son entry points ejecutables. `src/` contiene el código reutilizable (librería).
-
-### ¿Por qué frontend/ separado de src/?
-Son dos proyectos distintos (Python vs Node) con sus propias herramientas y configuraciones.
-
----
-
-## 📊 Métricas del Proyecto
-
-- **Archivos Python:** ~25
-- **Archivos TypeScript/React:** ~40
-- **Tests:** 59 (51 pasan)
-- **Dependencias Python:** 67
-- **Dependencias Node:** ~585
-- **Tamaño repo:** ~2MB (sin datos)
-
----
-
-## 🔗 Links Útiles
-
-- Documentación: `docs/`
-- Variables ejemplo: `.env.example`
-- Comandos: `make help`
-
----
-
-**Estado general:** ✅ Listo para desarrollo y despliegue
+**Estado general:** ✅ Listo para desplegar con `docker compose up`.
