@@ -1,233 +1,229 @@
-"""Cliente para Supabase.
+"""Cliente de almacenamiento en Supabase.
 
-Reemplaza el uso de asyncpg para guardar datos en Supabase.
+Escribe y lee las tablas `rutas` y `circulaciones` definidas en `supabase/migrations`.
 """
 
+import logging
 import os
-from typing import Any
-
-from supabase import Client, create_client
+from collections.abc import Iterator, Sequence
+from typing import Any, Protocol, cast
 
 from src.models import Actualizacion, Ruta, Viaje
+from supabase import Client, create_client
+
+logger = logging.getLogger(__name__)
+
+TAMANO_LOTE = 1000
+
+
+class Almacenamiento(Protocol):
+    """Operaciones de persistencia que necesita el pipeline."""
+
+    def upsert_rutas(self, rutas: Sequence[Ruta]) -> int: ...
+
+    def upsert_circulaciones(self, viajes: Sequence[Viaje]) -> int: ...
+
+    def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int: ...
+
+
+def _lotes[T](elementos: Sequence[T], tamano: int = TAMANO_LOTE) -> Iterator[Sequence[T]]:
+    """Divide una secuencia en lotes consecutivos de tamaño `tamano`."""
+    for inicio in range(0, len(elementos), tamano):
+        yield elementos[inicio : inicio + tamano]
 
 
 class SupabaseStorage:
-    """Cliente de almacenamiento para Supabase."""
+    """Almacenamiento en Supabase con la clave `service_role` (única que puede escribir)."""
 
-    def __init__(self, url: str | None = None, key: str | None = None):
-        """Inicializa el cliente Supabase.
+    url: str
+    key: str
+    client: Client
+
+    def __init__(
+        self,
+        url: str | None = None,
+        key: str | None = None,
+        client: Client | None = None,
+    ) -> None:
+        """Inicializa el cliente.
 
         Args:
-            url: URL de Supabase. Si no se proporciona, usa SUPABASE_URL del env.
-            key: API key de Supabase. Si no se proporciona, usa SUPABASE_KEY del env.
+            url: URL de Supabase. Si no se pasa, se usa `SUPABASE_URL` del entorno.
+            key: Clave con rol `service_role`. Si no se pasa, se usa `SUPABASE_KEY`.
+            client: Cliente de supabase-py ya construido (útil en tests); si se pasa, se
+                ignora el resto.
+
+        Raises:
+            ValueError: Si falta la URL o la clave y no se pasó `client`.
         """
+        if client is not None:
+            self.client = client
+            self.url = ""
+            self.key = ""
+            return
+
         self.url = url or os.environ.get("SUPABASE_URL", "")
         self.key = key or os.environ.get("SUPABASE_KEY", "")
-
         if not self.url or not self.key:
             raise ValueError(
-                "Se requiere SUPABASE_URL y SUPABASE_KEY. "
-                "Configura las variables de entorno o pasa los parámetros."
+                "Se requiere SUPABASE_URL y SUPABASE_KEY. Configúralas en el entorno "
+                "(o en .env.local) o pásalas como parámetros."
             )
+        self.client = create_client(self.url, self.key)
 
-        self.client: Client = create_client(self.url, self.key)
-
-    def upsert_rutas(self, rutas: list[Ruta], batch_size: int = 1000) -> int:
-        """Inserta o actualiza rutas en Supabase.
-
-        Args:
-            rutas: Lista de rutas a insertar/actualizar.
-            batch_size: Tamaño del lote para upsert.
+    def upsert_rutas(self, rutas: Sequence[Ruta]) -> int:
+        """Inserta o actualiza rutas por `route_id`.
 
         Returns:
             Número de rutas procesadas.
         """
-        if not rutas:
-            return 0
-
         total = 0
-        for i in range(0, len(rutas), batch_size):
-            batch = rutas[i : i + batch_size]
-            data = [
-                {
-                    "route_id": r.route_id,
-                    "tipo_servicio": r.tipo_servicio,
-                    "origen_nombre": r.origen_nombre,
-                    "destino_nombre": r.destino_nombre,
-                }
-                for r in batch
-            ]
-
-            result = self.client.table("rutas").upsert(data, on_conflict="route_id").execute()
-            total += len(result.data) if result.data else 0
-
+        for lote in _lotes(rutas):
+            datos = [r.model_dump() for r in lote]
+            resultado = self.client.table("rutas").upsert(datos, on_conflict="route_id").execute()
+            total += len(resultado.data or [])
         return total
 
-    def upsert_circulaciones(self, viajes: list[Viaje], batch_size: int = 1000) -> int:
-        """Inserta o actualiza circulaciones en Supabase.
+    def upsert_circulaciones(self, viajes: Sequence[Viaje]) -> int:
+        """Inserta o actualiza los datos estáticos de los viajes por `trip_id`.
 
-        Args:
-            viajes: Lista de viajes a insertar/actualizar.
-            batch_size: Tamaño del lote para upsert.
+        No envía `delay_segundos`: los viajes nuevos toman el valor por defecto (0) y los
+        existentes conservan el retraso que ya han recibido del tiempo real.
 
         Returns:
             Número de viajes procesados.
         """
-        if not viajes:
-            return 0
-
         total = 0
-        for i in range(0, len(viajes), batch_size):
-            batch = viajes[i : i + batch_size]
-            data = [
+        for lote in _lotes(viajes):
+            datos = [
                 {
                     "trip_id": v.trip_id,
                     "codigo_tren": v.codigo_tren,
-                    "fecha": v.fecha.isoformat() if v.fecha else None,
+                    "fecha": v.fecha.isoformat(),
                     "route_id": v.route_id,
-                    "hora_salida": v.hora_salida.isoformat() if v.hora_salida else None,
-                    "hora_llegada": v.hora_llegada.isoformat() if v.hora_llegada else None,
-                    "delay_segundos": v.delay_segundos,
+                    "hora_salida": v.hora_salida.isoformat(),
+                    "hora_llegada": v.hora_llegada.isoformat(),
                 }
-                for v in batch
+                for v in lote
             ]
-
-            result = (
-                self.client.table("circulaciones").upsert(data, on_conflict="trip_id").execute()
+            resultado = (
+                self.client.table("circulaciones").upsert(datos, on_conflict="trip_id").execute()
             )
-            total += len(result.data) if result.data else 0
-
+            total += len(resultado.data or [])
         return total
 
-    def update_delays(self, actualizaciones: list[Actualizacion], batch_size: int = 1000) -> int:
-        """Actualiza los delays de circulaciones existentes.
+    def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int:
+        """Actualiza el retraso de los viajes existentes.
 
-        Args:
-            actualizaciones: Lista de actualizaciones con nuevos delays.
-            batch_size: Tamaño del lote para updates.
+        Llama a la función `actualizar_delays` de la base, que solo toca viajes que ya
+        existen (un trip desconocido no crea una fila vacía) y no reescribe filas cuyo
+        retraso no cambia. Si un viaje aparece varias veces, gana la última actualización.
 
         Returns:
-            Número de actualizaciones procesadas.
+            Número de retrasos modificados.
         """
-        if not actualizaciones:
-            return 0
+        ultimo_retraso: dict[str, int] = {a.trip_id: a.delay_segundos for a in actualizaciones}
+        elementos = [{"trip_id": t, "delay_segundos": d} for t, d in ultimo_retraso.items()]
 
         total = 0
-        for i in range(0, len(actualizaciones), batch_size):
-            batch = actualizaciones[i : i + batch_size]
-
-            # Supabase no tiene update masivo directo, usamos upsert
-            data = [
-                {
-                    "trip_id": a.trip_id,
-                    "delay_segundos": a.delay_segundos,
-                }
-                for a in batch
-            ]
-
-            result = (
-                self.client.table("circulaciones").upsert(data, on_conflict="trip_id").execute()
-            )
-            total += len(result.data) if result.data else 0
-
+        for lote in _lotes(elementos):
+            resultado = self.client.rpc("actualizar_delays", {"p_actualizaciones": lote}).execute()
+            total += cast(int | None, resultado.data) or 0
         return total
 
     def obtener_por_filtros(
         self,
         fecha_desde: str,
         fecha_hasta: str,
+        *,
         tipo_servicio: str | None = None,
         origen: str | None = None,
         destino: str | None = None,
-        limit: int = 100,
+        limite: int = 100,
         offset: int = 0,
     ) -> list[dict[str, Any]]:
-        """Obtiene circulaciones filtradas.
+        """Obtiene circulaciones con su ruta entre dos fechas.
 
         Args:
-            fecha_desde: Fecha inicial (YYYY-MM-DD).
-            fecha_hasta: Fecha final (YYYY-MM-DD).
-            tipo_servicio: Filtrar por tipo de servicio (opcional).
-            origen: Filtrar por estación origen (opcional).
-            destino: Filtrar por estación destino (opcional).
-            limit: Límite de resultados.
-            offset: Offset para paginación.
+            fecha_desde: Fecha inicial (YYYY-MM-DD), incluida.
+            fecha_hasta: Fecha final (YYYY-MM-DD), incluida.
+            tipo_servicio: Filtra por tipo de servicio exacto.
+            origen: Filtra por texto contenido en el nombre del origen.
+            destino: Filtra por texto contenido en el nombre del destino.
+            limite: Número máximo de filas.
+            offset: Fila a partir de la cual se devuelve (paginación).
 
         Returns:
-            Lista de circulaciones como diccionarios.
+            Lista de circulaciones; cada una lleva su ruta en la clave `rutas`.
         """
-        query = (
+        consulta = (
             self.client.table("circulaciones")
-            .select("*, rutas(*)")
+            .select("*, rutas!inner(*)")
             .gte("fecha", fecha_desde)
             .lte("fecha", fecha_hasta)
         )
-
         if tipo_servicio:
-            query = query.eq("rutas.tipo_servicio", tipo_servicio)
+            consulta = consulta.eq("rutas.tipo_servicio", tipo_servicio)
+        if origen:
+            consulta = consulta.ilike("rutas.origen_nombre", f"%{origen}%")
+        if destino:
+            consulta = consulta.ilike("rutas.destino_nombre", f"%{destino}%")
 
-        # Nota: origen/destino requieren join con rutas
-        # La query con select("*, rutas(*)") ya incluye los datos de la ruta
-
-        result = query.limit(limit).offset(offset).execute()
-        return result.data if result.data else []
+        resultado = (
+            consulta.order("fecha")
+            .order("hora_salida")
+            .range(offset, offset + limite - 1)
+            .execute()
+        )
+        return cast(list[dict[str, Any]], resultado.data)
 
 
 class DryRunStorage:
-    """Modo dry-run: simula operaciones sin tocar la BD."""
+    """Modo dry-run: registra las operaciones sin tocar la base."""
 
     def __init__(self) -> None:
-        """Inicializa el modo dry-run."""
-        self.operations: list[dict[str, Any]] = []
+        """Inicializa el registro de operaciones."""
+        self.operaciones: list[dict[str, Any]] = []
 
-    def upsert_rutas(self, rutas: list[Ruta], batch_size: int = 1000) -> int:
-        """Simula upsert de rutas."""
-        if not rutas:
-            return 0
-        self.operations.append(
+    def upsert_rutas(self, rutas: Sequence[Ruta]) -> int:
+        """Registra un upsert de rutas y devuelve cuántas habría procesado."""
+        return self._registrar("upsert_rutas", rutas)
+
+    def upsert_circulaciones(self, viajes: Sequence[Viaje]) -> int:
+        """Registra un upsert de circulaciones y devuelve cuántas habría procesado."""
+        return self._registrar("upsert_circulaciones", viajes)
+
+    def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int:
+        """Registra una actualización de retrasos y devuelve cuántos habría tocado."""
+        return self._registrar("update_delays", actualizaciones)
+
+    def _registrar[T: (Ruta, Viaje, Actualizacion)](
+        self, operacion: str, elementos: Sequence[T]
+    ) -> int:
+        """Añade una operación al registro.
+
+        Args:
+            operacion: Nombre de la operación.
+            elementos: Elementos que se habrían enviado a la base.
+
+        Returns:
+            Número de elementos de la operación.
+        """
+        self.operaciones.append(
             {
-                "operation": "upsert_rutas",
-                "count": len(rutas),
-                "sample": rutas[0].model_dump() if rutas else None,
+                "operation": operacion,
+                "count": len(elementos),
+                "sample": elementos[0].model_dump() if elementos else None,
             }
         )
-        return len(rutas)
+        return len(elementos)
 
-    def upsert_circulaciones(self, viajes: list[Viaje], batch_size: int = 1000) -> int:
-        """Simula upsert de circulaciones."""
-        if not viajes:
-            return 0
-        self.operations.append(
-            {
-                "operation": "upsert_circulaciones",
-                "count": len(viajes),
-                "sample": viajes[0].model_dump() if viajes else None,
-            }
-        )
-        return len(viajes)
-
-    def update_delays(self, actualizaciones: list[Actualizacion], batch_size: int = 1000) -> int:
-        """Simula update de delays."""
-        if not actualizaciones:
-            return 0
-        self.operations.append(
-            {
-                "operation": "update_delays",
-                "count": len(actualizaciones),
-                "sample": actualizaciones[0].model_dump() if actualizaciones else None,
-            }
-        )
-        return len(actualizaciones)
-
-    def obtener_por_filtros(self, **kwargs: Any) -> list[dict[str, Any]]:
-        """Simula obtención de datos."""
-        return []
-
-    def print_summary(self) -> None:
-        """Imprime resumen de operaciones simuladas."""
-        print("\n=== DRY RUN SUMMARY ===")
-        for op in self.operations:
-            print(f"  {op['operation']}: {op['count']} registros")
-            if op.get("sample"):
-                print(f"    Sample: {op['sample']}")
-        print("=======================\n")
+    def resumen(self) -> str:
+        """Texto con las operaciones registradas."""
+        lineas = ["=== DRY RUN ==="]
+        for operacion in self.operaciones:
+            lineas.append(f"  {operacion['operation']}: {operacion['count']} registros")
+            if operacion.get("sample"):
+                lineas.append(f"    Ejemplo: {operacion['sample']}")
+        lineas.append("================")
+        return "\n".join(lineas)

@@ -5,9 +5,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from src.storage.supabase_client import DryRunStorage, SupabaseStorage
+from src.storage.supabase_client import Almacenamiento, DryRunStorage, SupabaseStorage
 
 __all__ = [
+    "Almacenamiento",
     "DryRunStorage",
     "SupabaseStorage",
     "save_snapshot",

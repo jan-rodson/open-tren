@@ -3,9 +3,19 @@
 import json
 import re
 from collections import defaultdict
-from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+
+def _segundo_elemento(item: tuple[Any, Any]) -> Any:
+    """Segundo elemento de una tupla (para ordenar por contador)."""
+    return item[1]
+
+
+def _longitud_del_segundo(item: tuple[Any, Any]) -> int:
+    """Longitud del segundo elemento de una tupla (para ordenar por tamaño)."""
+    return len(item[1])
+
 
 # Directorio de datos
 ARTIFACTS_DIR = Path("/home/javier/repos/open-tren/data/artifacts/tiempo_real")
@@ -152,7 +162,7 @@ def main() -> None:
     print(f"  Trip_ids sin fecha de servicio: {trips_without_fecha}")
 
     print("\n  Fechas de servicio más comunes (top 10):")
-    for fecha, count in sorted(fecha_servicios.items(), key=lambda x: x[1], reverse=True)[:10]:
+    for fecha, count in sorted(fecha_servicios.items(), key=_segundo_elemento, reverse=True)[:10]:
         print(f"    {fecha}: {count} trips")
 
     # Análisis del tren 08335
@@ -169,7 +179,7 @@ def main() -> None:
         for update in tren_08335_delays:
             trips_por_id[update["trip_id"]].append(update)
 
-        print(f"\n  Trip_ids encontrados:")
+        print("\n  Trip_ids encontrados:")
         for trip_id, updates in sorted(trips_por_id.items()):
             print(f"    {trip_id}: {len(updates)} actualizaciones")
             print(f"      Fecha servicio: {updates[0]['fecha_servicio']}")
@@ -179,7 +189,7 @@ def main() -> None:
             print(f"      Delays: {[u['delay'] for u in updates[:5]]}...")
 
         # Mostrar delays por fecha de captura
-        print(f"\n  Evolución de delays (últimas 10 actualizaciones):")
+        print("\n  Evolución de delays (últimas 10 actualizaciones):")
         for update in tren_08335_delays[-10:]:
             fecha = update["fecha_captura"]
             delay = update["delay"]
@@ -206,7 +216,7 @@ def main() -> None:
     # Mostrar algunos ejemplos
     if multi_dia:
         print("\n  Ejemplos (top 10):")
-        for trip_id, fechas in sorted(multi_dia.items(), key=lambda x: len(x[1]), reverse=True)[
+        for trip_id, fechas in sorted(multi_dia.items(), key=_longitud_del_segundo, reverse=True)[
             :10
         ]:
             parsed = parse_trip_id(trip_id)

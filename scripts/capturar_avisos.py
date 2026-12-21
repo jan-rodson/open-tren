@@ -3,9 +3,8 @@
 import asyncio
 import logging
 
-from src.config import DEFAULT_USER_AGENT, RAW_DATA_DIR
-from src.fetchers import AvisosFetcher, FetcherError
-from src.storage import save_snapshot
+from src.config import load_env
+from src.pipeline.avisos import capturar_avisos
 
 logging.basicConfig(
     level=logging.INFO,
@@ -17,14 +16,9 @@ logger = logging.getLogger(__name__)
 
 async def main() -> None:
     """Función principal."""
-    try:
-        async with AvisosFetcher(user_agent=DEFAULT_USER_AGENT) as fetcher:
-            result = await fetcher.fetch()
-            file_path = save_snapshot(result.data, result.timestamp, "avisos", RAW_DATA_DIR)
-            logger.info("Avisos guardados: %s", file_path)
-    except FetcherError as e:
-        logger.error("Error al capturar avisos: %s", e)
-        raise
+    load_env()
+    snapshot = await capturar_avisos()
+    logger.info("Avisos guardados: %s", snapshot)
 
 
 if __name__ == "__main__":
