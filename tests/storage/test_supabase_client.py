@@ -1,6 +1,6 @@
 """Tests de SupabaseStorage y DryRunStorage con un cliente falso (sin red)."""
 
-from datetime import date, time
+from datetime import UTC, date, datetime, time
 from typing import Any
 
 import pytest
@@ -252,6 +252,21 @@ def test_update_delays_vacio_no_llama():
 
     assert storage.update_delays([]) == 0
     assert cliente.llamadas == []
+
+
+def test_reiniciar_ausentes_envia_todo_en_una_llamada(monkeypatch: pytest.MonkeyPatch):
+    """Given: más viajes que TAMANO_LOTE. When: se reinicia. Then: una sola llamada con todos."""
+    monkeypatch.setattr(modulo, "TAMANO_LOTE", 1)
+    storage, cliente = _storage(respuesta=4)
+
+    total = storage.reiniciar_ausentes({"b", "a"}, datetime(2026, 2, 20, 12, 0, tzinfo=UTC))
+
+    assert total == 4
+    (llamada,) = cliente.llamadas
+    assert _paso(llamada, "rpc")[1] == (
+        "reiniciar_delays_ausentes",
+        {"p_presentes": ["a", "b"], "p_ahora": "2026-02-20T12:00:00+00:00"},
+    )
 
 
 # endregion

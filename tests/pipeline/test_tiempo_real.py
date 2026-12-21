@@ -1,7 +1,9 @@
 """Tests de la captura de tiempo real (pipeline)."""
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -11,7 +13,7 @@ from src.config import GTFS_RT_URL
 from src.pipeline import tiempo_real as modulo
 from src.storage import DryRunStorage
 
-FEED = {
+FEED: dict[str, Any] = {
     "header": {"gtfsRealtimeVersion": "2.0", "timestamp": "0"},
     "entity": [
         {"id": "1", "tripUpdate": {"trip": {"tripId": "0019012026-02-20"}, "delay": 300}},
@@ -33,7 +35,55 @@ def test_procesar_tiempo_real_guarda_snapshot_y_actualiza(tmp_path: Path):
     assert resultado.snapshot == tmp_path / "tiempo_real" / "2026-02-20" / "12-00-00.json"
     assert resultado.snapshot is not None
     assert resultado.snapshot.exists()
-    assert [op["operation"] for op in storage.operaciones] == ["update_delays"]
+    assert [op["operation"] for op in storage.operaciones] == [
+        "update_delays",
+        "reiniciar_ausentes",
+    ]
+
+
+class _StorageEspia(DryRunStorage):
+    """Guarda los viajes presentes que recibe `reiniciar_ausentes`."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reinicios: list[tuple[set[str], datetime]] = []
+
+    def reiniciar_ausentes(self, presentes: Collection[str], ahora: datetime) -> int:
+        self.reinicios.append((set(presentes), ahora))
+        return 3
+
+
+def test_procesar_tiempo_real_reinicia_con_todos_los_presentes(tmp_path: Path):
+    """Given: un viaje con delay nulo. When: se procesa. Then: también cuenta como presente."""
+    storage = _StorageEspia()
+    sin_retraso = {"tripUpdate": {"trip": {"tripId": "0020012026-02-20"}, "delay": None}}
+    feed = {"entity": [*FEED["entity"], sin_retraso]}
+
+    resultado = modulo.procesar_tiempo_real(feed, AHORA, storage, base_path=tmp_path)
+
+    assert resultado.reiniciados == 3
+    assert storage.reinicios == [
+        ({"0019012026-02-20", "0019012026-02-18", "0020012026-02-20"}, AHORA)
+    ]
+
+
+@pytest.mark.parametrize("feed", [{}, {"entity": []}, {"entity": [{"id": "1"}]}])
+def test_procesar_tiempo_real_feed_vacio_no_reinicia(feed: dict[str, Any], tmp_path: Path):
+    """Given: un feed sin viajes (fallo de Renfe). When: se procesa. Then: no se reinicia nada."""
+    storage = _StorageEspia()
+
+    modulo.procesar_tiempo_real(feed, AHORA, storage, base_path=tmp_path)
+
+    assert storage.reinicios == []
+
+
+def test_procesar_tiempo_real_snapshot_antiguo_no_reinicia(tmp_path: Path):
+    """Given: reiniciar_ausentes False. When: se reprocesa un snapshot. Then: no se reinicia."""
+    storage = _StorageEspia()
+
+    modulo.procesar_tiempo_real(FEED, AHORA, storage, reiniciar_ausentes=False, base_path=tmp_path)
+
+    assert storage.reinicios == []
 
 
 def test_procesar_tiempo_real_sin_storage_no_escribe(tmp_path: Path):

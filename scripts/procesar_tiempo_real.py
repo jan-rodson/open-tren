@@ -49,7 +49,11 @@ async def main() -> None:
 
     storage: Almacenamiento = DryRunStorage() if args.dry_run else SupabaseStorage()
     resultado = procesar_tiempo_real(
-        datos, timestamp, storage, guardar_snapshot=args.snapshot is None
+        datos,
+        timestamp,
+        storage,
+        guardar_snapshot=args.snapshot is None,
+        reiniciar_ausentes=args.snapshot is None,
     )
 
     logger.info(

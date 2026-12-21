@@ -5,7 +5,8 @@ Escribe y lee las tablas `rutas` y `circulaciones` definidas en `supabase/migrat
 
 import logging
 import os
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
+from datetime import datetime
 from typing import Any, Protocol, cast
 
 from src.models import Actualizacion, Ruta, Viaje
@@ -24,6 +25,8 @@ class Almacenamiento(Protocol):
     def upsert_circulaciones(self, viajes: Sequence[Viaje]) -> int: ...
 
     def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int: ...
+
+    def reiniciar_ausentes(self, presentes: Collection[str], ahora: datetime) -> int: ...
 
 
 def _lotes[T](elementos: Sequence[T], tamano: int | None = None) -> Iterator[Sequence[T]]:
@@ -132,6 +135,24 @@ class SupabaseStorage:
             total += cast(int | None, resultado.data) or 0
         return total
 
+    def reiniciar_ausentes(self, presentes: Collection[str], ahora: datetime) -> int:
+        """Pone a cero el retraso de los viajes en curso que ya no están en el feed.
+
+        Llama a la función `reiniciar_delays_ausentes` de la base, que solo toca viajes que
+        aún no han alcanzado su llegada programada; los demás conservan su último retraso.
+
+        Args:
+            presentes: `trip_id` de todos los viajes del feed.
+            ahora: Instante de la captura, con zona horaria.
+
+        Returns:
+            Número de retrasos puestos a cero.
+        """
+        # Una sola llamada: por lotes, cada uno vería como ausentes los viajes de los demás.
+        parametros = {"p_presentes": sorted(presentes), "p_ahora": ahora.isoformat()}
+        resultado = self.client.rpc("reiniciar_delays_ausentes", parametros).execute()
+        return cast(int | None, resultado.data) or 0
+
     def obtener_por_filtros(
         self,
         fecha_desde: str,
@@ -197,6 +218,13 @@ class DryRunStorage:
     def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int:
         """Registra una actualización de retrasos y devuelve cuántos habría tocado."""
         return self._registrar("update_delays", actualizaciones)
+
+    def reiniciar_ausentes(self, presentes: Collection[str], ahora: datetime) -> int:
+        """Registra el reinicio de ausentes; sin base no se sabe cuántos habría tocado."""
+        self.operaciones.append(
+            {"operation": "reiniciar_ausentes", "count": len(presentes), "sample": None}
+        )
+        return 0
 
     def _registrar[T: (Ruta, Viaje, Actualizacion)](
         self, operacion: str, elementos: Sequence[T]

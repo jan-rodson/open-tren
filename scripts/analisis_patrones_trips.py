@@ -18,7 +18,7 @@ def _longitud_del_segundo(item: tuple[Any, Any]) -> int:
 
 
 # Directorio de datos
-ARTIFACTS_DIR = Path("/home/javier/repos/open-tren/data/artifacts/tiempo_real")
+ARTIFACTS_DIR = Path(__file__).parent.parent / "data" / "artifacts" / "tiempo_real"
 
 # Estructuras para análisis
 trip_patterns = defaultdict(list)  # trip_id -> [(fecha_captura, delay, timestamp)]

@@ -126,6 +126,25 @@ class GtfsRtLoader:
         )
 
 
+def trip_ids_presentes(data: dict[str, Any]) -> set[str]:
+    """`trip_id` de todos los viajes que aparecen en el feed.
+
+    Incluye los que no traen un retraso interpretable: aunque no den lugar a una
+    `Actualizacion`, siguen en el feed y no deben tratarse como ausentes.
+
+    Args:
+        data: Feed GTFS-RT ya parseado a diccionario.
+    """
+    presentes: set[str] = set()
+    entidades = cast(list[dict[str, Any]], data.get("entity") or [])
+    for entidad in entidades:
+        trip_update = cast(dict[str, Any], entidad.get("tripUpdate") or {})
+        trip = cast(dict[str, Any], trip_update.get("trip") or {})
+        if trip_id := trip.get("tripId"):
+            presentes.add(str(trip_id))
+    return presentes
+
+
 def es_vigente(actualizacion: Actualizacion, ahora: datetime) -> bool:
     """Comprueba si una actualización corresponde a un servicio que puede seguir en curso.
 

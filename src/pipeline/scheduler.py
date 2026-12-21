@@ -246,7 +246,21 @@ def construir_tareas(
         rutas, viajes = await actualizar_gtfs(storage, dias_futuros=configuracion.gtfs_dias_futuros)
         logger.info("GTFS cargado: %d rutas, %d viajes", rutas, viajes)
 
-    tareas: list[Tarea] = [
+    # El GTFS va primero: a igual hora se ejecuta en este orden, y sobre una base vacía el
+    # tiempo real no tendría viajes que actualizar.
+    tareas: list[Tarea] = []
+    if storage is not None:
+        tareas.append(
+            TareaDiaria(
+                nombre="gtfs",
+                funcion=gtfs,
+                hora=configuracion.hora_gtfs,
+                proxima=ahora
+                if al_arrancar
+                else proxima_hora_diaria(ahora, configuracion.hora_gtfs),
+            )
+        )
+    tareas += [
         TareaPeriodica(
             nombre="tiempo_real",
             funcion=tiempo_real,
@@ -260,17 +274,6 @@ def construir_tareas(
             proxima=ahora if al_arrancar else ahora + configuracion.intervalo_avisos,
         ),
     ]
-    if storage is not None:
-        tareas.append(
-            TareaDiaria(
-                nombre="gtfs",
-                funcion=gtfs,
-                hora=configuracion.hora_gtfs,
-                proxima=ahora
-                if al_arrancar
-                else proxima_hora_diaria(ahora, configuracion.hora_gtfs),
-            )
-        )
     return tareas
 
 

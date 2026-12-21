@@ -330,13 +330,16 @@ async def test_las_tareas_ejecutan_contra_la_api(
             return_value=httpx.Response(200, content=zip_path.read_bytes())
         )
 
-        for tarea in tareas:
+        # Mismo criterio que el programador: a igual hora, manda el orden de la lista.
+        for tarea in sorted(tareas, key=lambda t: t.proxima):
             await tarea.funcion()
 
+    # Los viajes se cargan antes que los retrasos: si no, la primera captura no toca nada.
     assert [op["operation"] for op in storage.operaciones] == [
-        "update_delays",
         "upsert_rutas",
         "upsert_circulaciones",
+        "update_delays",
+        "reiniciar_ausentes",
     ]
 
 

@@ -8,7 +8,7 @@ from typing import Any
 
 from src.config import DEFAULT_USER_AGENT, RAW_DATA_DIR
 from src.fetchers import GtfsRtFetcher
-from src.processors.gtfs_rt import GtfsRtLoader, filtrar_vigentes
+from src.processors.gtfs_rt import GtfsRtLoader, filtrar_vigentes, trip_ids_presentes
 from src.storage import Almacenamiento, save_snapshot
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,8 @@ class ResultadoTiempoReal:
     vigentes: int
     #: Retrasos modificados en la base.
     actualizados: int
+    #: Retrasos puestos a cero porque el viaje ha salido del feed antes de llegar.
+    reiniciados: int = 0
 
 
 async def descargar_tiempo_real() -> tuple[dict[str, Any], datetime]:
@@ -52,6 +54,7 @@ def procesar_tiempo_real(
     storage: Almacenamiento | None,
     *,
     guardar_snapshot: bool = True,
+    reiniciar_ausentes: bool = True,
     base_path: Path = RAW_DATA_DIR,
 ) -> ResultadoTiempoReal:
     """Guarda el feed, descarta los servicios finalizados y actualiza los retrasos.
@@ -61,6 +64,9 @@ def procesar_tiempo_real(
         timestamp: Instante de la captura, con zona horaria.
         storage: Almacenamiento donde escribir; con `None` no se toca la base.
         guardar_snapshot: Si se guarda una copia del feed en `base_path`.
+        reiniciar_ausentes: Si se pone a cero el retraso de los viajes en curso que ya no
+            están en el feed. Debe ser False al reprocesar un snapshot antiguo, que
+            borraría retrasos posteriores a él.
         base_path: Directorio base de los snapshots.
 
     Returns:
@@ -78,11 +84,19 @@ def procesar_tiempo_real(
     if storage is None:
         logger.info("Modo dry-run: no se escribe en la base")
 
+    # Un feed sin ningún viaje es un fallo de Renfe, no una red entera puntual.
+    presentes = trip_ids_presentes(datos)
+    reiniciados = 0
+    if storage is not None and reiniciar_ausentes and presentes:
+        reiniciados = storage.reiniciar_ausentes(presentes, timestamp)
+
     logger.info(
-        "Tiempo real: %d actualizaciones, %d obsoletas descartadas, %d retrasos modificados",
+        "Tiempo real: %d actualizaciones, %d obsoletas descartadas, %d retrasos modificados, "
+        "%d reiniciados por ausencia",
         len(vigentes),
         len(obsoletas),
         actualizados,
+        reiniciados,
     )
     return ResultadoTiempoReal(
         timestamp=timestamp,
@@ -90,6 +104,7 @@ def procesar_tiempo_real(
         total=len(actualizaciones),
         vigentes=len(vigentes),
         actualizados=actualizados,
+        reiniciados=reiniciados,
     )
 
 

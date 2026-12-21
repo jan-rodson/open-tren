@@ -112,3 +112,28 @@ async def test_base_fetcher_custom_user_agent():
         assert route.call_count == 1
         request = route.calls[0].request
         assert "MyCustomAgent/1.0" in request.headers["user-agent"]
+
+
+@pytest.mark.asyncio
+async def test_base_fetcher_reintenta_errores_de_conexion(
+    test_user_agent: str,
+):
+    """Given: la conexión falla una vez. When: se descarga. Then: reintenta y termina bien."""
+    url = "https://test.com/api"
+
+    class TestFetcher(BaseFetcher[bytes]):
+        @override
+        async def fetch(self) -> FetcherResult[bytes]:
+            response = await self._http_get(url)
+            return FetcherResult(data=response.content, timestamp=datetime.now(UTC), url=url)
+
+    with respx.mock:
+        route = respx.get(url).mock(
+            side_effect=[httpx.ConnectError("sin red"), httpx.Response(200, text="ok")]
+        )
+
+        async with TestFetcher(user_agent=test_user_agent) as fetcher:
+            resultado = await fetcher.fetch()
+
+    assert resultado.data == b"ok"
+    assert route.call_count == 2
