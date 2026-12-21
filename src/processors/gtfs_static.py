@@ -1,206 +1,249 @@
+"""Carga de datos del GTFS estático con gtfs-kit."""
+
 import logging
 import re
+import zipfile
+from collections.abc import Iterable
 from datetime import date, time
 from pathlib import Path
+from typing import Any
 
-import polars as pl
-from pydantic import ValidationError
+import gtfs_kit as gk
 
-from src.models import Parada, Ruta, Viaje
+from src.models.circulacion import Ruta, Viaje
+from src.processors.trip_id import extraer_codigo_y_fecha
 
 logger = logging.getLogger(__name__)
 
-PATTERN_TRIP_ID = re.compile(r"^(.+)(\d{4})-(\d{2})-(\d{2})$")
 PATTERN_HORA = re.compile(r"^(\d{1,2}):(\d{2}):(\d{2})$")
+
+ARCHIVOS_OBLIGATORIOS = ("trips.txt", "stop_times.txt", "routes.txt", "stops.txt")
+
+
+def _archivos_del_feed(gtfs_path: Path) -> set[str]:
+    """Nombres de archivo (sin directorio) que contiene el feed.
+
+    Args:
+        gtfs_path: Directorio con los `.txt` del feed o archivo ZIP del feed.
+
+    Returns:
+        Conjunto con los nombres de archivo disponibles.
+    """
+    if gtfs_path.is_dir():
+        return {p.name for p in gtfs_path.iterdir() if p.is_file()}
+    if gtfs_path.is_file() and zipfile.is_zipfile(gtfs_path):
+        with zipfile.ZipFile(gtfs_path) as zip_ref:
+            return {Path(nombre).name for nombre in zip_ref.namelist()}
+    return set()
+
+
+def _texto(valor: Any) -> str:
+    """Convierte un valor de DataFrame en texto, tratando los vacíos como cadena vacía."""
+    if valor is None or valor != valor:  # `valor != valor` detecta NaN
+        return ""
+    return str(valor)
+
+
+def _columna_con_suplente(extremos: Any, principal: str, suplente: str) -> dict[str, str]:
+    """Hora de cada viaje tomando `principal` y, donde falta o está vacía, `suplente`.
+
+    En GTFS la hora de salida de la primera parada (o la de llegada de la última) puede
+    venir vacía, y entonces vale la otra.
+
+    Args:
+        extremos: DataFrame indexado por `trip_id` (primera o última parada de cada viaje).
+        principal: Nombre de la columna preferida.
+        suplente: Nombre de la columna de reserva.
+
+    Returns:
+        Diccionario `trip_id -> hora`.
+    """
+    principales: dict[str, Any] = (
+        extremos[principal].to_dict() if principal in extremos.columns else {}
+    )
+    suplentes: dict[str, Any] = extremos[suplente].to_dict() if suplente in extremos.columns else {}
+    return {
+        trip_id: _texto(principales.get(trip_id)) or _texto(suplentes.get(trip_id))
+        for trip_id in principales.keys() | suplentes.keys()
+    }
 
 
 class GtfsStaticLoader:
-    """Carga datos del GTFS estático."""
+    """Carga viajes y rutas de un feed GTFS estático (directorio o ZIP)."""
 
-    def __init__(self, gtfs_dir: Path):
-        self.gtfs_dir = gtfs_dir
-        self.trips_path = gtfs_dir / "trips.txt"
-        self.routes_path = gtfs_dir / "routes.txt"
-        self.stop_times_path = gtfs_dir / "stop_times.txt"
-        self.stops_path = gtfs_dir / "stops.txt"
+    #: gtfs-kit no publica tipos: la frontera con la librería se trata como `Any`.
+    feed: Any
 
-        self._validar_archivos()
+    def __init__(self, gtfs_path: Path) -> None:
+        """Lee el feed e indexa las paradas de cada viaje.
 
-    def _validar_archivos(self) -> None:
-        """Valida que existan los archivos GTFS necesarios."""
-        archivos_requeridos = {
-            "trips.txt": self.trips_path,
-            "routes.txt": self.routes_path,
-            "stop_times.txt": self.stop_times_path,
-            "stops.txt": self.stops_path,
-        }
+        Args:
+            gtfs_path: Directorio con los `.txt` del feed o archivo ZIP del feed.
 
-        faltantes = [nombre for nombre, path in archivos_requeridos.items() if not path.exists()]
+        Raises:
+            FileNotFoundError: Si faltan archivos GTFS obligatorios.
+            ValueError: Si el feed no tiene horarios de paradas.
+        """
+        disponibles = _archivos_del_feed(gtfs_path)
+        faltantes = [nombre for nombre in ARCHIVOS_OBLIGATORIOS if nombre not in disponibles]
         if faltantes:
             raise FileNotFoundError(f"Archivos GTFS faltantes: {', '.join(faltantes)}")
 
-    def cargar_viajes(self) -> list[Viaje]:
-        """Carga todos los viajes del GTFS.
-
-        Returns:
-            Lista de Viaje con todos los viajes.
-        """
-        trips = pl.read_csv(self.trips_path)
-        stop_times = pl.read_csv(self.stop_times_path)
-
-        horarios_por_trip = stop_times.group_by("trip_id").agg(  # type: ignore[reportUnknownMemberType]
-            [
-                pl.col("arrival_time").first().alias("hora_salida"),
-                pl.col("departure_time").last().alias("hora_llegada"),
-            ]
+        self.feed = gk.read_feed(str(gtfs_path), dist_units="km")
+        logger.info(
+            "GTFS cargado: %d trips, %d routes", len(self.feed.trips), len(self.feed.routes)
         )
 
-        viajes_df = trips.join(horarios_por_trip, on="trip_id", how="left")
+        stop_times = self.feed.stop_times
+        if stop_times is None or len(stop_times) == 0:
+            raise ValueError("El feed GTFS no tiene stop_times")
 
-        resultados: list[Viaje] = []
-        for idx, row in enumerate(viajes_df.iter_rows(named=True), start=1):
-            hora_salida = row.get("hora_salida")
-            hora_llegada = row.get("hora_llegada")
+        # `stop_sequence` llega como texto: se ordena como número para que 10 vaya después de 2.
+        ordenadas = stop_times.assign(_seq=stop_times["stop_sequence"].map(int)).sort_values(
+            ["trip_id", "_seq"]
+        )
+        primera = ordenadas.groupby("trip_id", sort=False).first()
+        ultima = ordenadas.groupby("trip_id", sort=False).last()
 
-            if hora_salida is None or hora_llegada is None:
-                logger.warning(f"Fila {idx}: viaje sin horarios (sin stop_times), ignorado")
-                continue
+        self._salidas = _columna_con_suplente(primera, "departure_time", "arrival_time")
+        self._llegadas = _columna_con_suplente(ultima, "arrival_time", "departure_time")
+        self._origen_ids: dict[str, str] = primera["stop_id"].to_dict()
+        self._destino_ids: dict[str, str] = ultima["stop_id"].to_dict()
 
-            codigo_tren, fecha_trip = self._extraer_codigo_y_fecha(row["trip_id"])
+        stops = self.feed.stops
+        self._nombres_parada: dict[str, str] = (
+            {} if stops is None else stops.set_index("stop_id")["stop_name"].to_dict()
+        )
 
-            hora_salida = self._parsear_hora_gtfs(hora_salida)
-            hora_llegada = self._parsear_hora_gtfs(hora_llegada)
+    def cargar_viajes(self) -> list[Viaje]:
+        """Carga todos los viajes del feed.
 
-            try:
-                resultados.append(
-                    Viaje(
-                        trip_id=row["trip_id"],
-                        codigo_tren=codigo_tren,
-                        fecha=fecha_trip,
-                        route_id=row["route_id"],
-                        hora_salida=hora_salida,
-                        hora_llegada=hora_llegada,
-                        delay_segundos=0,
-                    )
+        Returns:
+            Lista de Viaje con los datos estáticos de cada viaje y retraso 0.
+
+        Raises:
+            ValueError: Si algún viaje tiene un `trip_id` u horario inválido, o no tiene paradas.
+        """
+        viajes: list[Viaje] = []
+
+        for _, fila in self.feed.trips.iterrows():
+            trip_id = _texto(fila["trip_id"])
+            codigo_tren, fecha = extraer_codigo_y_fecha(trip_id)
+            hora_salida, hora_llegada = self._get_horarios(trip_id)
+
+            viajes.append(
+                Viaje(
+                    trip_id=trip_id,
+                    codigo_tren=codigo_tren,
+                    fecha=fecha,
+                    route_id=_texto(fila["route_id"]),
+                    hora_salida=hora_salida,
+                    hora_llegada=hora_llegada,
+                    delay_segundos=0,
                 )
-            except ValidationError as e:
-                logger.error(f"Fila {idx}: {e}")
+            )
 
-        logger.info(f"Cargados {len(resultados)} viajes desde {self.trips_path.name}")
-        return resultados
-
-    def cargar_paradas(self) -> list[Parada]:
-        """Carga todas las paradas."""
-        stops = pl.read_csv(self.stops_path)
-        resultados: list[Parada] = []
-
-        campos_obligatorios = ["stop_id", "stop_name", "stop_lat", "stop_lon"]
-
-        for idx, row in enumerate(stops.iter_rows(named=True), start=1):
-            campos_faltantes = [c for c in campos_obligatorios if c not in row]
-
-            if campos_faltantes:
-                logger.error(f"Fila {idx} de {self.stops_path.name} incompleta: {campos_faltantes}")
-                continue
-
-            try:
-                resultados.append(
-                    Parada(
-                        stop_id=row["stop_id"],
-                        stop_nombre=row["stop_name"],
-                        stop_lat=row["stop_lat"],
-                        stop_lon=row["stop_lon"],
-                    )
-                )
-            except ValidationError as e:
-                logger.error(f"Fila {idx} de {self.stops_path.name} con datos inválidos: {e}")
-                continue
-
-        logger.info(f"Cargadas {len(resultados)} paradas desde {self.stops_path.name}")
-        return resultados
+        logger.info("Cargados %d viajes desde GTFS", len(viajes))
+        return viajes
 
     def cargar_rutas(self) -> list[Ruta]:
-        """Carga rutas con su secuencia de paradas.
+        """Carga las rutas con el origen y destino de un viaje representativo.
 
         Returns:
-            Lista de Ruta, una por route_id con sus paradas ordenadas.
+            Lista de Ruta, una por route_id con viajes.
         """
-        stop_times = pl.read_csv(self.stop_times_path)
-        trips = pl.read_csv(self.trips_path)
-        routes = pl.read_csv(self.routes_path)
-
-        stop_times_con_ruta = stop_times.join(
-            trips[["trip_id", "route_id"]], on="trip_id", how="left"
-        )
-        stop_times_completo = stop_times_con_ruta.join(
-            routes[["route_id", "route_short_name"]], on="route_id", how="left"
-        )
-
-        rutas_agrupadas = stop_times_completo.group_by("route_id", "route_short_name").agg(  # type: ignore[reportUnknownMemberType]
-            [pl.col("stop_id").unique(maintain_order=True).alias("paradas")]  # type: ignore[reportUnknownMemberType]
-        )
-
         resultados: list[Ruta] = []
-        for row in rutas_agrupadas.iter_rows(named=True):
-            try:
-                resultados.append(
-                    Ruta(
-                        route_id=row["route_id"],
-                        tipo_servicio=row["route_short_name"],
-                        paradas=row["paradas"],
-                    )
-                )
-            except ValidationError as e:
-                logger.error(f"Error creando ruta {row['route_id']}: {e}")
 
-        logger.info(f"Cargadas {len(resultados)} rutas")
+        representantes: dict[str, str] = (
+            self.feed.trips.groupby("route_id")["trip_id"].first().to_dict()
+        )
+
+        for _, fila in self.feed.routes.iterrows():
+            route_id = _texto(fila["route_id"])
+            trip_id = representantes.get(route_id)
+            if trip_id is None:
+                logger.warning("Route %s sin trips", route_id)
+                continue
+
+            origen, destino = self._get_origen_destino(trip_id)
+            resultados.append(
+                Ruta(
+                    route_id=route_id,
+                    tipo_servicio=_texto(fila.get("route_short_name")),
+                    origen_nombre=origen,
+                    destino_nombre=destino,
+                )
+            )
+
+        logger.info("Cargadas %d rutas", len(resultados))
         return resultados
 
     def _extraer_codigo_y_fecha(self, trip_id: str) -> tuple[str, date]:
-        """Extrae código del tren y fecha del trip_id.
-
-        Formato esperado: [codigo]YYYY-MM-DD
-        Ejemplos:
-            - 0019012026-02-19 -> codigo="00190", fecha=2026-02-19
-            - 56012026-02-19 -> codigo="560", fecha=2026-02-19
+        """Extrae el código del tren y la fecha de servicio del `trip_id`.
 
         Raises:
-            ValueError: Si el trip_id no tiene el formato esperado.
+            ValueError: Si el `trip_id` no tiene el formato esperado.
         """
-        match = PATTERN_TRIP_ID.match(trip_id)
-        if not match:
-            raise ValueError(f"trip_id '{trip_id}' no tiene formato esperado [codigo]YYYY-MM-DD")
+        return extraer_codigo_y_fecha(trip_id)
 
-        codigo = match.group(1)
-        anio = int(match.group(2))
-        mes = int(match.group(3))
-        dia = int(match.group(4))
+    def _get_horarios(self, trip_id: str) -> tuple[time, time]:
+        """Hora de salida y llegada de un viaje.
 
+        Args:
+            trip_id: ID del trip.
+
+        Returns:
+            Tupla `(salida, llegada)`.
+
+        Raises:
+            ValueError: Si el viaje no tiene paradas o alguna hora tiene formato inválido.
+        """
         try:
-            fecha = date(anio, mes, dia)
-        except ValueError:
-            raise ValueError(
-                f"trip_id '{trip_id}' con fecha inválida: {anio}-{mes:02d}-{dia:02d}"
-            ) from None
+            salida = self._salidas[trip_id]
+            llegada = self._llegadas[trip_id]
+        except KeyError:
+            raise ValueError(f"Trip {trip_id} sin stop_times") from None
 
-        return codigo, fecha
+        return self._parsear_hora_gtfs(salida), self._parsear_hora_gtfs(llegada)
 
-    def _parsear_hora_gtfs(self, hora: str) -> time:
-        """Parsea hora GTFS formato H:MM:SS o HH:MM:SS.
+    def _get_origen_destino(self, trip_id: str) -> tuple[str, str]:
+        """Nombres de las paradas de origen y destino de un viaje.
 
-        Formatos aceptados:
-            - "8:30:00" -> 08:30:00
-            - "13:26:00" -> 13:26:00
+        Args:
+            trip_id: ID del trip.
+
+        Returns:
+            Tupla `(origen, destino)`; vacíos si el viaje no tiene paradas.
+
+        Raises:
+            ValueError: Si el `trip_id` no es válido.
+        """
+        try:
+            origen_id = self._origen_ids[trip_id]
+            destino_id = self._destino_ids[trip_id]
+        except KeyError:
+            return ("", "")
+
+        return self._nombres_parada.get(origen_id, ""), self._nombres_parada.get(destino_id, "")
+
+    @staticmethod
+    def _parsear_hora_gtfs(hora: str) -> time:
+        """Parsea una hora GTFS con formato `H:MM:SS` o `HH:MM:SS`.
+
+        El GTFS usa horas mayores de 24 para los servicios que pasan de medianoche; se
+        reducen módulo 24 porque la fecha del viaje ya lleva el día de servicio.
 
         Raises:
             ValueError: Si el formato es inválido.
         """
         match = PATTERN_HORA.match(hora)
         if not match:
-            raise ValueError(f"Formato de hora inválido: '{hora}' (esperado H:MM:SS // HH:MM:SS)")
+            raise ValueError(f"Formato de hora inválido: '{hora}' (esperado H:MM:SS o HH:MM:SS)")
 
-        h = int(match.group(1))
-        m = int(match.group(2))
-        s = int(match.group(3))
+        h = int(match.group(1)) % 24
+        return time(h, int(match.group(2)), int(match.group(3)))
 
-        return time(h, m, s)
+
+def viajes_en_rango(viajes: Iterable[Viaje], desde: date, hasta: date) -> list[Viaje]:
+    """Viajes cuya fecha de servicio está en el intervalo `[desde, hasta]`."""
+    return [v for v in viajes if desde <= v.fecha <= hasta]

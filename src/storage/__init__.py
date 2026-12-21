@@ -5,6 +5,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from src.storage.supabase_client import Almacenamiento, DryRunStorage, SupabaseStorage
+
+__all__ = [
+    "Almacenamiento",
+    "DryRunStorage",
+    "SupabaseStorage",
+    "save_snapshot",
+]
+
 
 def save_snapshot(
     data: dict[str, Any] | list[Any],  # Any necesario para datos JSON arbitrarios

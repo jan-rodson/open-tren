@@ -1,93 +1,143 @@
 # Open Tren 🚄
 
-Dashboard de puntualidad ferroviaria en España.
+Dashboard de puntualidad ferroviaria en España. Captura datos de Renfe
+(GTFS-RT, avisos y GTFS estático), los guarda en PostgreSQL y los muestra en un
+dashboard interactivo.
 
-Captura y archiva automáticamente datos de puntualidad e incidencias de trenes Renfe en tiempo real, creando el primer repositorio público de datos históricos sobre puntualidad ferroviaria en España.
+Todo el proyecto —dashboard, ingesta y Supabase— se despliega con un solo
+`docker compose up`.
 
-## Estado del Proyecto
+## Qué incluye
 
-| Fase                                    | Estado              |
-| --------------------------------------- | ------------------- |
-| Fase 0: Exploración                     | ✅ Completada       |
-| Fase 1: Pipeline de Ingesta y procesado | ⏳ En proceso       |
-| Fase 2: Dashboard para visualización    | ⏳ En planificación |
+- **`frontend/`**: dashboard React + Vite + Tailwind servido por nginx.
+- **`src/` + `scripts/`**: ingesta en Python que descarga Renfe cada pocos
+  minutos, filtra servicios finalizados y escribe en la base.
+- **`supabase/` + `deploy/`**: esquema versionado y configuración de Supabase
+  auto-alojado (PostgreSQL, Kong, Auth, REST, Realtime, Storage, Studio...).
+- **`compose.yaml`**: front, ingesta programada, migraciones automáticas y
+  Supabase, todo en un stack.
 
-## ¿Qué hace?
+## Arranque rápido
 
-- **Descarga** de horarios semanales de trenes
-- **Captura constante** de datos de trenes con retrasos en tiempo real
-- **Archivo de avisos** e incidencias de Renfe
-- **Almacenamiento versionado** de snapshots en formato JSON
-
-## Stack Tecnológico
-
-- **Python 3.12+** con type hints estrictos
-- **httpx** - Cliente HTTP asíncrono
-- **pydantic** - Validación de datos
-- **pytest** - Testing
-- **ruff** - Linter y formatter
-- **basedpyright** - Type checking
-- **uv** - Gestor de dependencias
-
-## Instalación
+Requisitos: Docker (con Compose v2) o Podman con el CLI de Docker, y Python 3.12+
+para generar el `.env`.
 
 ```bash
-# Clonar repositorio
-git clone https://github.com/jan-rodson/open-tren.git
-cd open-tren
+# 1. Generar .env con contraseñas, JWT_SECRET y claves anónima/servicio
+#    (no pisa un .env existente; usa --force para regenerarlo)
+uv run python scripts/gen_env.py
 
-# Instalar dependencias
-uv sync
+# 2. Levantar todo: base de datos, migraciones, Supabase, ingesta y front
+docker compose up -d
+
+# 3. Abrir el dashboard
+#    http://localhost:8080
 ```
 
-## Uso
+La primera vez `migrate` aplica el esquema y termina; `ingest` arranca y hace
+una captura inicial (si `EJECUTAR_AL_ARRANCAR=true`, por defecto) antes de
+seguir con su calendario: tiempo real cada 15 min, avisos cada 60 min y GTFS
+estático a las 03:20 (hora de Madrid).
 
-### Captura manual de datos
+- **Front:** <http://localhost:8080> (configurable con `FRONTEND_PORT`).
+- **API de Supabase (Kong):** <http://localhost:8000> (configurable con
+  `KONG_HTTP_PORT`).
+- **Studio:** <http://localhost:8000> con usuario/contraseña
+  (`DASHBOARD_USERNAME` / `DASHBOARD_PASSWORD` de `.env`).
+
+Para parar sin perder datos: `docker compose down`. Para borrar también los
+volúmenes (¡se pierden los datos!): `docker compose down -v`.
+
+## Desarrollo local
 
 ```bash
-# Capturar datos de tiempo real
-uv run python scripts/captura_tiempo_real.py
-
-# Capturar avisos e incidencias
-uv run python scripts/captura_avisos.py
-
-# Actualizar GTFS estático
-uv run python scripts/actualizar_gtfs.py
+make install        # uv sync + npm ci
+make test           # pytest
+make lint           # ruff + basedpyright
+make test-frontend  # vitest
+make lint-frontend  # tsc + eslint
+make check          # todo lo anterior
 ```
 
-### Tests y calidad de código
+Para el front en desarrollo (`cd frontend && npm run dev`,
+<http://localhost:5173>) crea `frontend/.env.local` con la URL y la
+`ANON_KEY` del `.env` generado:
 
 ```bash
-# Ejecutar tests
-uv run pytest tests/ -v
-
-# Ejecutar linter
-uv run ruff check .
+VITE_SUPABASE_URL=http://localhost:8000
+VITE_SUPABASE_PUBLISHABLE_KEY=<valor de ANON_KEY en .env>
 ```
 
-## Estructura de Datos
-
-Los datos capturados se almacenan en:
+## Cómo funciona
 
 ```
-data/
-├── raw/
-│   ├── tiempo_real/    # Snapshots GTFS-RT (JSON)
-│   └── avisos/         # Avisos Renfe (JSON)
-└── gtfs/
-    └── renfe_av_ld_md/ # GTFS estático descomprimido
+Renfe (GTFS-RT, avisos, GTFS) ──▶ fetchers ──▶ processors ──▶ Supabase/PostgreSQL
+                                                              (Kong + PostgREST)
+                                                                     │
+Dashboard React (nginx) ◀── REST con ANON_KEY (solo lectura) ◀───────┘
 ```
+
+- **Ingesta programada** (`src/pipeline/scheduler.py`, contenedor `ingest`):
+  - **Tiempo real:** descarga GTFS-RT, descarta actualizaciones de servicios ya
+    finalizados (el feed de Renfe los publica tarde y crearían retrasos falsos)
+    y actualiza `circulaciones.delay_segundos` con la función SQL
+    `actualizar_delays` (solo toca viajes existentes y cambios reales). Si un tren
+    falta del feed en dos capturas seguidas antes de llegar, su retraso vuelve a 0.
+    Las cancelaciones se guardan aparte y no cuentan como trenes puntuales.
+  - **Avisos:** descarga las incidencias de Renfe y guarda snapshots.
+  - **GTFS estático:** descarga el ZIP, carga rutas y circulaciones de los
+    próximos `GTFS_DIAS_FUTUROS` días (7 por defecto).
+- **Base de datos:** dos tablas, `rutas` y `circulaciones`, con RLS activo.
+  `anon` solo puede leer; la escritura queda reservada a `service_role`, que
+  únicamente usa la ingesta.
+- **Frontend:** lee de la API REST con la clave pública. En el contenedor la
+  configuración se inyecta al arrancar en `/env.js`
+  (`window.__ENV__`), así que la misma imagen sirve para cualquier dominio.
+- **PDF:** el informe se genera en el navegador con los datos ya cargados, sin
+  servicios externos ni resumen con IA.
+
+## Variables de entorno
+
+`.env.example` documenta todas las variables del despliegue. Las más relevantes:
+
+| Variable | Descripción |
+| --- | --- |
+| `FRONTEND_PORT` | Puerto publicado del dashboard (8080). |
+| `KONG_HTTP_PORT` | Puerto público de la API de Supabase (8000). |
+| `SUPABASE_PUBLIC_URL` | URL pública de la API (cámbiala con dominio/HTTPS). |
+| `SITE_URL` | URL pública del dashboard. |
+| `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | Generadas por `scripts/gen_env.py`. |
+| `EJECUTAR_AL_ARRANCAR` | Si la ingesta hace una captura completa al arrancar (`true`). |
+| `INTERVALO_TIEMPO_REAL_MINUTOS` | Frecuencia de captura GTFS-RT (15). |
+| `INTERVALO_AVISOS_MINUTOS` | Frecuencia de captura de avisos (60). |
+| `GTFS_HORA`, `GTFS_DIAS_FUTUROS` | Hora local de Madrid de la carga GTFS (03:20) y días a cargar (7). |
+
+Para publicar en un servidor con dominio, cambia los puertos, las URLs
+(`SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`) y pon delante un proxy
+con TLS.
+
+## Base de datos y migraciones
+
+El esquema vive en `supabase/migrations/`. El servicio `migrate` aplica las
+migraciones pendientes al arrancar y registra las aplicadas en
+`supabase_migrations.schema_migrations`. Para añadir un cambio de esquema, crea
+una migración nueva; no edites la base a mano.
 
 ## Documentación
 
-- **[Fase 0: Exploración](./docs/fase-0-exploracion.md)** - Validación de endpoints y estructura de datos
-- **[Fase 1-1: Pipeline de Ingesta](./docs/fase-1-1-pipeline-ingestion.md)** - Implementación del sistema de captura
+- [Objetivo de la consolidación](./docs/goal-consolidacion.md)
+- [Arquitectura](./docs/steering/arquitectura.md)
+- [Decisiones técnicas](./docs/steering/decisiones.md)
+- [Convenciones de estilo](./docs/steering/convenciones-estilo.md)
+- [Testing](./docs/steering/testing.md)
+- [Fase 0: Exploración](./docs/fase-0-exploracion.md)
+- [Fase 1: Pipeline de Ingesta](./docs/fase-1-1-pipeline-ingestion.md)
 
 ## Licencia
 
-- **Código:** [MIT License](./LICENSE)
-- **Datos:** CC-BY-4.0 (datos de Renfe Operadora)
+- Código: [MIT](./LICENSE)
+- Datos: CC-BY-4.0 (Renfe)
 
 ---
 
-**Nota:** Este es un proyecto independiente sin afiliación oficial con Renfe.
+*Proyecto independiente sin afiliación oficial con Renfe.*

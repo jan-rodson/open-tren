@@ -1,3 +1,3 @@
-# Ignore contents but keep directory
-*
-!.gitignore
+# Ignore contents but keep direct
+gtfs
+rt

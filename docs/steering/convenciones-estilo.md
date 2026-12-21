@@ -115,8 +115,8 @@ from datetime import UTC, datetime
 import httpx
 from tenacity import retry
 
-from ..config import GTFS_RT_URL
-from .base import BaseFetcher
+from src.config import GTFS_RT_URL
+from src.fetchers.base import BaseFetcher
 ```
 
 ## Patrones a Seguir
@@ -161,3 +161,18 @@ async def test_mi_fetcher():
 - Ignorar type hints
 - Mutar objetos `frozen=True`
 - Hardcodear URLs (usar `src/config.py`)
+
+
+## Frontend (TypeScript / React)
+
+- **Idioma**: textos de interfaz, comentarios y nombres de tests en español.
+- **Tipos**: evitar `any`; usar los tipos de `src/integrations/supabase/types.ts`
+  o interfaces locales. `npm run typecheck` (tsc) y `npm run lint` (eslint)
+  deben pasar sin errores.
+- **Configuración**: leer Supabase solo a través de
+  `src/integrations/supabase/client.ts` (soporta `window.__ENV__` en runtime y
+  `import.meta.env` en desarrollo). No hardcodear URLs ni claves.
+- **Dependencias**: usar `npm` y `package-lock.json` (no añadir otro lockfile).
+- **Funcionalidades retiradas**: no reintroducir chat con IA, importación CSV ni
+  resumen IA en el PDF sin actualizar antes este steering y las decisiones.
+- **Tests**: vitest en `src/**/*.test.ts(x)` (`npm test`).

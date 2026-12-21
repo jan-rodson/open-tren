@@ -104,7 +104,7 @@ class BaseFetcher(ABC, Generic[T]):
         retryer = retry(
             stop=stop_after_attempt(self.max_retries),
             wait=wait_exponential(multiplier=1, max=10),
-            retry=retry_if_exception_type((httpx.TimeoutException, httpx.HTTPStatusError)),
+            retry=retry_if_exception_type((httpx.TransportError, httpx.HTTPStatusError)),
             reraise=True,
         )
 

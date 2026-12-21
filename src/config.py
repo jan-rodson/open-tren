@@ -1,6 +1,9 @@
 """Configuración y constantes del proyecto."""
 
+from os import PathLike
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 # Directorios base
 BASE_DIR: Path = Path(__file__).parent.parent
@@ -37,3 +40,19 @@ TIPOS_SERVICIO: tuple[str, ...] = (
     "Intercity",
     "Trenhotel",
 )
+
+
+def load_env(env_file: str | PathLike[str] | None = None) -> None:
+    """Carga las variables de entorno desde la raíz del proyecto.
+
+    Lee primero `.env` y luego `.env.local` (este último no se commitea). Las variables que
+    ya existen en el entorno tienen prioridad, así que un contenedor puede pasar su
+    configuración directamente sin que los ficheros la pisen.
+
+    Args:
+        env_file: Fichero adicional a cargar en último lugar (opcional).
+    """
+    load_dotenv(BASE_DIR / ".env", override=False)
+    load_dotenv(BASE_DIR / ".env.local", override=False)
+    if env_file is not None:
+        load_dotenv(env_file, override=False)

@@ -1,0 +1,11 @@
+# Proyecto Supabase de Open Tren.
+#
+# El esquema vive en supabase/migrations y lo aplica `python -m src.storage.migrations`
+# (el contenedor `migrate` lo hace al arrancar el compose). La carpeta sigue el formato
+# del CLI de Supabase, así que también se puede usar `supabase db push` contra un proyecto
+# propio si se prefiere.
+
+project_id = "open-tren"
+
+[db]
+major_version = 17

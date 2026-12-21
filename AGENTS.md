@@ -4,71 +4,121 @@
 
 ## Contexto Rápido
 
-Open Tren captura y archiva datos de puntualidad ferroviaria de Renfe (GTFS-RT, avisos, GTFS estático)
+Open Tren captura datos de puntualidad ferroviaria de Renfe (GTFS-RT, avisos y
+GTFS estático), los guarda en PostgreSQL y los muestra en un dashboard React.
+Todo el proyecto vive en este repo y se despliega con un solo
+`docker compose up`: frontend, ingesta programada y Supabase auto-alojado.
 
 ## Comandos
 
 ```bash
-# Instalar dependencias
+# Dependencias
 uv sync
+cd frontend && npm ci
 
 # Tests
-uv run pytest tests/ -v              # Todos los tests
-uv run pytest tests/ --cov=src       # Con cobertura
+uv run pytest tests/ -v                 # Tests Python
+cd frontend && npm test                 # Tests frontend (vitest)
 
-# Calidad de código
-uv run ruff check .                  # Linting
-uv run ruff check . --fix            # Auto-fix
-uv run ruff format .                 # Formatear
-uv run basedpyright                  # Type checking
+# Calidad
+uv run ruff check .                     # Linting Python
+uv run ruff check . --fix               # Auto-fix
+uv run ruff format .                    # Formatear
+uv run basedpyright                     # Tipado estricto (src/)
+cd frontend && npm run typecheck        # tsc
+cd frontend && npm run lint             # eslint
+cd frontend && npm run build            # build de producción
 
-# Ejecución manual
-uv run python scripts/captura_tiempo_real.py
-uv run python scripts/captura_avisos.py
-uv run python scripts/actualizar_gtfs.py
+# Atajos
+make check                              # Todo lo anterior
+make up                                 # Levantar el stack completo
+make gen-env                            # Crear .env con claves generadas
+
+# Ejecución manual de la ingesta (requiere .env)
+uv run python scripts/gen_env.py
+uv run python scripts/procesar_tiempo_real.py
+uv run python scripts/capturar_avisos.py
+uv run python scripts/procesar_gtfs_static.py
+uv run python scripts/ingestar.py        # Programador (contenedor ingest)
+uv run python -m src.storage.migrations  # Aplicar migraciones
 ```
 
 ## Estructura Rápida
 
 ```
 open-tren/
+├── compose.yaml          # Stack completo: front, ingesta y Supabase
+├── Dockerfile            # Imagen Python (ingesta y migraciones)
+├── .env.example          # Plantilla de variables del compose
+├── frontend/             # Dashboard React/Vite (subtree del repo Lovable)
+│   ├── Dockerfile        # Build Node + nginx
+│   ├── nginx.conf        # SPA con fallback y /env.js sin caché
+│   └── docker-entrypoint.d/40-envjs.sh  # Inyecta window.__ENV__
+├── supabase/
+│   ├── config.toml
+│   └── migrations/       # Esquema versionado
+├── deploy/supabase/      # Configuración de Supabase auto-alojado
 ├── scripts/              # Entry points ejecutables
-│   ├── captura_tiempo_real.py
-│   ├── captura_avisos.py
-│   └── actualizar_gtfs.py
+│   ├── gen_env.py
+│   ├── ingestar.py
+│   ├── procesar_tiempo_real.py
+│   ├── capturar_avisos.py
+│   ├── procesar_gtfs_static.py
+│   └── analisis_patrones_trips.py
 ├── src/
-│   ├── fetchers/        # Clientes HTTP para APIs de Renfe
-│   ├── storage/         # Persistencia de snapshots
-│   ├── processors/      # Procesamiento y transformación
-│   └── config.py        # URLs y constantes
-├── tests/               # Tests unitarios con pytest
+│   ├── config.py         # URLs, rutas y carga de .env
+│   ├── env.py            # Generación de .env con claves aleatorias
+│   ├── fetchers/         # Clientes HTTP async de Renfe
+│   ├── models/           # Modelos Pydantic
+│   ├── processors/       # Parseo y filtrado (GTFS-RT, GTFS, trip_id)
+│   ├── pipeline/         # Capturas y programador periódico
+│   └── storage/          # Snapshots, migraciones y cliente Supabase
+├── tests/                # pytest (fetchers, processors, pipeline, storage...)
 ├── docs/
-│   ├── steering/        # Normas y guías técnicas
-│   ├── fase-0-exploracion.md
-│   └── fase-1-1-pipeline-ingestion.md
-└── data/                # Datos capturados (gitignored)
-    ├── raw/             # Snapshots crudos
-    ├── processed/       # Datos procesados
-    └── gtfs/            # GTFS estático
+│   ├── steering/         # Normas y guías técnicas
+│   └── investigacion/    # Informes (p. ej. filtrado GTFS-RT)
+└── data/                 # Datos locales (gitignored)
 ```
+
+## Reglas Clave
+
+- **Todo en español**: código, docstrings, comentarios, commits y docs.
+- **Steering obligatorio** en todo código nuevo (ver abajo).
+- **Tipado estricto** en `src/` (basedpyright). `tests/` y `scripts/` son más laxos.
+- **Nunca commitear secretos**: `.env` está ignorado; `.env.example` solo lleva
+  marcadores `cambiar` que `scripts/gen_env.py` rellena.
+- **Esquema solo con migraciones** en `supabase/migrations/`. No editar la base
+  a mano para cambios que deban persistir.
+- **Seguridad de la base**: RLS activo; lectura pública con `anon` para `rutas`
+  y `circulaciones`; sin políticas de escritura. Solo `service_role` escribe y
+  ejecuta `actualizar_delays` y `reiniciar_delays_ausentes`.
+- **Ingesta**: descarta actualizaciones GTFS-RT de servicios ya finalizados
+  (`filtrar_vigentes`); ver `docs/investigacion/informe-gtfs-rt-renfe.md`.
+- **Frontend**: sin chat con IA, sin importación CSV y sin resumen IA en el PDF.
+  La configuración se lee de `window.__ENV__` (devuelto por `/env.js` en el
+  contenedor) o de Vite en desarrollo.
 
 ## Steering Files
 
-Estas son las normas y guías técnicas que definen cómo trabajar en Open Tren. **Deben seguirse obligatoriamente** en todo nuevo código.
+Estas son las normas y guías técnicas que definen cómo trabajar en Open Tren.
+**Deben seguirse obligatoriamente** en todo nuevo código.
 
 - [`docs/steering/convenciones-estilo.md`](docs/steering/convenciones-estilo.md) - Convenciones de código
 - [`docs/steering/arquitectura.md`](docs/steering/arquitectura.md) - Arquitectura y patrones
 - [`docs/steering/decisiones.md`](docs/steering/decisiones.md) - Decisiones técnicas (ADRs)
 - [`docs/steering/testing.md`](docs/steering/testing.md) - Guía de testing
 
-**Importante:** Estos archivos son **documentación viva**. Si necesitas cambiar una convención, actualiza primero el steering file correspondiente.
+**Importante:** Estos archivos son **documentación viva**. Si necesitas cambiar
+una convención, actualiza primero el steering file correspondiente.
 
 ## Recursos
 
+- **Objetivo de la consolidación:** [`docs/goal-consolidacion.md`](docs/goal-consolidacion.md)
 - **Fase 0 (Exploración):** [`docs/fase-0-exploracion.md`](docs/fase-0-exploracion.md)
 - **Fase 1-1 (Ingesta de datos):** [`docs/fase-1-1-pipeline-ingestion.md`](docs/fase-1-1-pipeline-ingestion.md)
 
-**Nota:** Estos documentos reflejan trabajo completado y decisiones históricas. Para las reglas actuales del proyecto, consultar `docs/steering/`.
+**Nota:** Los documentos de fase reflejan trabajo completado y decisiones
+históricas. Para las reglas actuales, consultar `docs/steering/`.
 
 ## Licencia
 
