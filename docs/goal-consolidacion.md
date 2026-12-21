@@ -38,7 +38,7 @@ El proyecto estaba repartido en tres sitios:
 - [x] Front: `tsc`, `eslint` y `vitest` pasan.
 - [x] No quedan claves en el repo ni políticas de escritura abiertas.
 - [x] `AGENTS.md`, steering docs y `README.md` describen el estado real.
-- [ ] PR abierto a `main` con todo lo anterior.
+- [x] PR abierto a `main` con todo lo anterior.
 
 Fuera de alcance: backfill de datos históricos, despliegue en un servidor
 concreto, publicación de imágenes en un registro.
@@ -52,7 +52,7 @@ concreto, publicación de imágenes en un registro.
 5. [x] Compose: front, ingesta programada y Supabase auto-alojado.
 6. [x] Tests, lint y type-check en verde.
 7. [x] CI y docs.
-8. [ ] PR y cierre.
+8. [x] PR y cierre.
 
 ## Registro
 
@@ -67,5 +67,5 @@ concreto, publicación de imágenes en un registro.
   :8080 carga 1330 trenes, RLS bloquea escrituras con `anon` y el PDF se genera
   desde el navegador sin errores de consola. Python: 158 tests, ruff y
   basedpyright (0 errores). Front: tsc, eslint (0 errores), vitest y build OK.
-- Pendiente: confirmación del dueño para push/PR y para archivar `opentren` y
-  el worktree Streamlit.
+- Rama `feat/consolidacion` pusheada y PR abierto a `main`. Decisión del dueño:
+  `opentren` y el worktree Streamlit quedan como legacy; todo va en este repo.
