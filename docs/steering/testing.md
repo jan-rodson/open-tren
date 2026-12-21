@@ -110,5 +110,16 @@ y reintentan según `tenacity`. Tests de 404/timeout usan `respx` con
 - Validar inputs límite, vacíos y malformados.
 - Errores de red (404, timeout, JSON inválido) y reintentos.
 - No hacer peticiones reales en tests: todo el I/O (httpx, Supabase, PostgreSQL)
-  va mockeado.
+  va mockeado. La excepción es `tests/storage/test_esquema_sql.py`, que prueba las
+  migraciones (funciones, RLS y privilegios) contra un PostgreSQL desechable.
+  Se omite sin `TEST_DATABASE_URL`; la CI siempre lo ejecuta. En local:
+
+  ```bash
+  docker run -d --rm --name ot-test-pg -e POSTGRES_PASSWORD=test \
+      -p 127.0.0.1:55432:5432 postgres:17-alpine
+  TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/postgres \
+      uv run pytest tests/storage/test_esquema_sql.py
+  ```
+- Fechas del frontend: vitest corre en `Europe/Madrid`; en UTC los errores de
+  conversión de zona no se ven.
 - Usar `tmp_path` para ficheros y nunca escribir en `data/`.

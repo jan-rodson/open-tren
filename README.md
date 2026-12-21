@@ -81,7 +81,8 @@ Dashboard React (nginx) ◀── REST con ANON_KEY (solo lectura) ◀───�
   - **Tiempo real:** descarga GTFS-RT, descarta actualizaciones de servicios ya
     finalizados (el feed de Renfe los publica tarde y crearían retrasos falsos)
     y actualiza `circulaciones.delay_segundos` con la función SQL
-    `actualizar_delays` (solo toca viajes existentes y cambios reales).
+    `actualizar_delays` (solo toca viajes existentes y cambios reales). Si un tren
+    desaparece del feed antes de su llegada programada, su retraso vuelve a 0.
   - **Avisos:** descarga las incidencias de Renfe y guarda snapshots.
   - **GTFS estático:** descarga el ZIP, carga rutas y circulaciones de los
     próximos `GTFS_DIAS_FUTUROS` días (7 por defecto).

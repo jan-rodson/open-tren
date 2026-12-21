@@ -181,3 +181,34 @@ aplican tal cual dejan retrasos falsos.
 - Menos escrituras innecesarias y sin retrasos de servicios pasados.
 
 **Fecha**: 21 de diciembre de 2026
+
+---
+
+## ADR-009: Viajes ausentes del feed y métricas solo de trenes que han salido
+
+**Contexto**: El GTFS-RT de Renfe solo publica trenes con retraso o incidencia.
+Un tren que recupera la puntualidad desaparece del feed y conservaba para siempre
+su último retraso; pero los que terminan también desaparecen. Además, la base
+contiene los viajes de los próximos siete días con retraso 0, y el dashboard los
+contaba como trenes puntuales.
+
+**Decisión**:
+
+- Tras cada captura en vivo, `reiniciar_delays_ausentes(text[], timestamptz)` pone
+  a 0 los viajes ausentes que **aún no han alcanzado su llegada programada**. Los
+  ausentes después de esa hora conservan el último retraso conocido.
+- No se reinicia nada si el feed llega sin viajes (se trata como un fallo de Renfe)
+  ni al reprocesar un snapshot antiguo.
+- El dashboard y el PDF solo cuentan trenes cuya salida programada ya ha pasado, en
+  hora de Madrid. Sin fecha final elegida, la consulta acaba hoy. La tabla muestra
+  los que no han salido como «Programado».
+- `anon` y `authenticated` solo tienen el privilegio `SELECT`: RLS no protege
+  `TRUNCATE`.
+
+**Consecuencias**:
+
+- Un tren que se recupera después de su llegada programada conserva un retraso que
+  puede ser algo mayor que el real: el feed no permite distinguirlo.
+- Si un viaje falta en una captura y vuelve en la siguiente, recupera su retraso.
+
+**Fecha**: 21 de diciembre de 2026

@@ -74,6 +74,8 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
   - `Almacenamiento` (interfaz), `SupabaseStorage` (cliente real) y
     `DryRunStorage` (tests y simulación; registra operaciones sin escribir).
   - `update_delays()` llama a la RPC `actualizar_delays` en lotes.
+  - `reiniciar_ausentes()` llama a la RPC `reiniciar_delays_ausentes` con todos los
+    viajes del feed (ver ADR-009).
   - `upsert_rutas()` / `upsert_circulaciones()` hacen upsert por lotes.
   - `obtener_por_filtros()` lee circulaciones con filtros de fecha, tipo de
     servicio, origen y destino.
@@ -101,7 +103,8 @@ Reglas:
 
 - **RLS activo** en ambas tablas. Única política: `SELECT` para `anon` y
   `authenticated`. No hay políticas de escritura.
-- La escritura y la RPC `actualizar_delays(jsonb)` quedan reservadas a
+- La escritura y la RPC `actualizar_delays(jsonb)` y
+  `reiniciar_delays_ausentes(text[], timestamptz)` quedan reservadas a
   `service_role` (usado solo por la ingesta).
 - `actualizar_delays` solo actualiza filas existentes y solo cuando el retraso
   cambia (`is distinct from`).

@@ -61,7 +61,7 @@ concreto, publicación de imágenes en un registro.
 - 2026-12-21 — Front limpio y esquema base (`3f04d23`); pipeline reutilizable,
   programador y cliente Supabase (`ead1748`); compose con Supabase auto-alojado
   y tests (`202cbb7`). Después: docs, CI, Makefile y fixes de entorno.
-- Verificado con Podman rootless: `docker compose up -d` levanta los 15
+- Verificado con Podman rootless: `docker compose up -d` levanta los 13
   servicios; `migrate` aplica la migración y termina; `ingest` carga 666 rutas,
   1330 viajes y actualiza retrasos (58 modificados en una pasada); front en
   :8080 carga 1330 trenes, RLS bloquea escrituras con `anon` y el PDF se genera
@@ -69,3 +69,6 @@ concreto, publicación de imágenes en un registro.
   basedpyright (0 errores). Front: tsc, eslint (0 errores), vitest y build OK.
 - Rama `feat/consolidacion` pusheada y PR abierto a `main`. Decisión del dueño:
   `opentren` y el worktree Streamlit quedan como legacy; todo va en este repo.
+- Correcciones de la revisión independiente del PR: retrasos de viajes ausentes,
+  filtros de fecha, viajes futuros en las métricas, orden de arranque, trayectos
+  nocturnos, privilegios de `anon`, paginación y dependencias. Ver ADR-009.

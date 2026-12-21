@@ -83,7 +83,10 @@ Renfe (GTFS-RT, avisos, GTFS) ──▶ fetchers ──▶ processors ──▶ 
 Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀──────────┘
 ```
 
-- `circular` descarta actualizaciones GTFS-RT de servicios finalizados.
+- `filtrar_vigentes` descarta actualizaciones GTFS-RT de servicios finalizados.
+- Un tren que sale del feed antes de su llegada programada vuelve a retraso 0; si
+  sale después, conserva el último retraso conocido.
+- Las métricas y el PDF solo cuentan trenes que ya han salido.
 - `service_role` es la única clave con escritura; `anon` solo lee.
 - El frontend recibe su configuración en `/env.js` al arrancar.
 

@@ -56,7 +56,7 @@ open-tren/
 │   └── docker-entrypoint.d/40-envjs.sh  # Inyecta window.__ENV__
 ├── supabase/
 │   ├── config.toml
-│   └── migrations/       # Esquema versionado (una migración base)
+│   └── migrations/       # Esquema versionado
 ├── deploy/supabase/      # Configuración de Supabase auto-alojado
 ├── scripts/              # Entry points ejecutables
 │   ├── gen_env.py
@@ -91,7 +91,7 @@ open-tren/
   a mano para cambios que deban persistir.
 - **Seguridad de la base**: RLS activo; lectura pública con `anon` para `rutas`
   y `circulaciones`; sin políticas de escritura. Solo `service_role` escribe y
-  ejecuta `actualizar_delays`.
+  ejecuta `actualizar_delays` y `reiniciar_delays_ausentes`.
 - **Ingesta**: descarta actualizaciones GTFS-RT de servicios ya finalizados
   (`filtrar_vigentes`); ver `docs/investigacion/informe-gtfs-rt-renfe.md`.
 - **Frontend**: sin chat con IA, sin importación CSV y sin resumen IA en el PDF.
