@@ -197,6 +197,7 @@ contaba como trenes puntuales.
 - Tras cada captura en vivo, `reiniciar_delays_ausentes(text[], timestamptz)` pone
   a 0 los viajes ausentes que **aún no han alcanzado su llegada programada**. Los
   ausentes después de esa hora conservan el último retraso conocido.
+  (Desde ADR-010 hacen falta dos ausencias seguidas.)
 - No se reinicia nada si el feed llega sin viajes (se trata como un fallo de Renfe)
   ni al reprocesar un snapshot antiguo.
 - El dashboard y el PDF solo cuentan trenes cuya salida programada ya ha pasado, en
@@ -212,3 +213,33 @@ contaba como trenes puntuales.
 - Si un viaje falta en una captura y vuelve en la siguiente, recupera su retraso.
 
 **Fecha**: 21 de diciembre de 2026
+
+---
+
+## ADR-010: Cancelaciones como estado propio y dos ausencias para reiniciar
+
+**Contexto**: Los trenes cancelados llegan en el GTFS-RT como `CANCELED` sin
+retraso, se guardaban con retraso 0 y contaban como puntuales (21 en una sola
+captura del 21 de diciembre). Además, un feed incompleto bastaba para borrar los
+retrasos de todos los trenes que faltaran en él.
+
+**Decisión**:
+
+- `circulaciones.cancelado` guarda la cancelación. Si el feed trae a la vez el
+  retraso y la cancelación de un viaje, gana la cancelación. Que un cancelado
+  desaparezca del feed no lo reactiva; que reaparezca como `SCHEDULED`, sí.
+- Los cancelados no entran en las métricas de puntualidad, los gráficos ni el top 10
+  del PDF. Se muestran aparte: indicador «Cancelados», etiqueta en la tabla y una
+  frase en el PDF.
+- El retraso de un viaje ausente se pone a 0 en la **segunda captura seguida** en la
+  que falta. La primera, que debe ocurrir antes de su llegada programada, solo se
+  anota en `circulaciones.ausente_desde`.
+- El dashboard recarga los datos cada 5 minutos con la página abierta.
+
+**Consecuencias**:
+
+- Un tren recuperado tarda una captura más (15 minutos) en verse puntual.
+- Dos feeds incompletos seguidos aún podrían borrar un retraso real; vuelve en cuanto
+  el tren reaparece en el feed.
+
+**Fecha**: 22 de diciembre de 2026

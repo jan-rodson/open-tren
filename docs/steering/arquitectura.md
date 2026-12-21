@@ -75,7 +75,7 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
     `DryRunStorage` (tests y simulación; registra operaciones sin escribir).
   - `update_delays()` llama a la RPC `actualizar_delays` en lotes.
   - `reiniciar_ausentes()` llama a la RPC `reiniciar_delays_ausentes` con todos los
-    viajes del feed (ver ADR-009).
+    viajes del feed (ver ADR-009 y ADR-010).
   - `upsert_rutas()` / `upsert_circulaciones()` hacen upsert por lotes.
   - `obtener_por_filtros()` lee circulaciones con filtros de fecha, tipo de
     servicio, origen y destino.
@@ -97,7 +97,7 @@ Dos tablas en `public`:
 
 - `rutas(route_id PK, tipo_servicio, origen_nombre, destino_nombre)`
 - `circulaciones(trip_id PK, codigo_tren, fecha, route_id FK, hora_salida,
-  hora_llegada, delay_segundos, updated_at)`
+  hora_llegada, delay_segundos, cancelado, ausente_desde, updated_at)`
 
 Reglas:
 

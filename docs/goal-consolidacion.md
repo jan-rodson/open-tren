@@ -72,3 +72,5 @@ concreto, publicación de imágenes en un registro.
 - Correcciones de la revisión independiente del PR: retrasos de viajes ausentes,
   filtros de fecha, viajes futuros en las métricas, orden de arranque, trayectos
   nocturnos, privilegios de `anon`, paginación y dependencias. Ver ADR-009.
+- Correcciones de la segunda revisión: cancelaciones, feeds incompletos, recarga con
+  la página abierta y restos de edge functions. Ver ADR-010.

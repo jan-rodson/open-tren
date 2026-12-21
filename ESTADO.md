@@ -84,9 +84,9 @@ Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀────�
 ```
 
 - `filtrar_vigentes` descarta actualizaciones GTFS-RT de servicios finalizados.
-- Un tren que sale del feed antes de su llegada programada vuelve a retraso 0; si
-  sale después, conserva el último retraso conocido.
-- Las métricas y el PDF solo cuentan trenes que ya han salido.
+- Un tren que falta del feed en dos capturas seguidas, la primera antes de su llegada
+  programada, vuelve a retraso 0; si falta después, conserva el último conocido.
+- Las métricas y el PDF solo cuentan trenes que ya han salido y no están cancelados.
 - `service_role` es la única clave con escritura; `anon` solo lee.
 - El frontend recibe su configuración en `/env.js` al arrancar.
 
