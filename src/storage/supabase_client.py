@@ -117,17 +117,27 @@ class SupabaseStorage:
         return total
 
     def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int:
-        """Actualiza el retraso de los viajes existentes.
+        """Actualiza el retraso y la cancelación de los viajes existentes.
 
         Llama a la función `actualizar_delays` de la base, que solo toca viajes que ya
         existen (un trip desconocido no crea una fila vacía) y no reescribe filas cuyo
-        retraso no cambia. Si un viaje aparece varias veces, gana la última actualización.
+        estado no cambia. Si un viaje aparece varias veces, gana la última actualización,
+        salvo que alguna lo cancele: Renfe publica a la vez el retraso previo y la
+        cancelación, sin un orden garantizado.
 
         Returns:
-            Número de retrasos modificados.
+            Número de viajes modificados.
         """
+        cancelados = {a.trip_id for a in actualizaciones if a.cancelado}
         ultimo_retraso: dict[str, int] = {a.trip_id: a.delay_segundos for a in actualizaciones}
-        elementos = [{"trip_id": t, "delay_segundos": d} for t, d in ultimo_retraso.items()]
+        elementos = [
+            {
+                "trip_id": trip_id,
+                "delay_segundos": 0 if trip_id in cancelados else delay,
+                "cancelado": trip_id in cancelados,
+            }
+            for trip_id, delay in ultimo_retraso.items()
+        ]
 
         total = 0
         for lote in _lotes(elementos):
@@ -136,10 +146,11 @@ class SupabaseStorage:
         return total
 
     def reiniciar_ausentes(self, presentes: Collection[str], ahora: datetime) -> int:
-        """Pone a cero el retraso de los viajes en curso que ya no están en el feed.
+        """Pone a cero el retraso de los viajes que faltan del feed dos capturas seguidas.
 
-        Llama a la función `reiniciar_delays_ausentes` de la base, que solo toca viajes que
-        aún no han alcanzado su llegada programada; los demás conservan su último retraso.
+        Llama a la función `reiniciar_delays_ausentes` de la base. La primera ausencia tiene
+        que ocurrir antes de la llegada programada y solo se anota; quien falta por primera
+        vez después conserva su último retraso.
 
         Args:
             presentes: `trip_id` de todos los viajes del feed.

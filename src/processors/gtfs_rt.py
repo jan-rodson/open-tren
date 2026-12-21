@@ -113,11 +113,14 @@ class GtfsRtLoader:
         if not trip_id:
             raise ValueError("trip no contiene 'tripId'")
 
+        schedule_relationship = trip.get("scheduleRelationship", "SCHEDULED")
+
         delay = trip_update.get("delay", 0)
         if delay is None:
-            return None
-
-        schedule_relationship = trip.get("scheduleRelationship", "SCHEDULED")
+            # Una cancelación no necesita retraso para ser válida.
+            if schedule_relationship != "CANCELED":
+                return None
+            delay = 0
 
         return Actualizacion(
             trip_id=trip_id,

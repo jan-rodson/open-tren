@@ -231,7 +231,26 @@ def test_update_delays_deduplica_y_usa_la_funcion():
     (llamada,) = cliente.llamadas
     funcion, params = _paso(llamada, "rpc")[1]
     assert funcion == "actualizar_delays"
-    assert params == {"p_actualizaciones": [{"trip_id": "0019012026-02-20", "delay_segundos": 99}]}
+    assert params == {
+        "p_actualizaciones": [
+            {"trip_id": "0019012026-02-20", "delay_segundos": 99, "cancelado": False}
+        ]
+    }
+
+
+@pytest.mark.parametrize("cancelacion_primero", [True, False])
+def test_update_delays_la_cancelacion_gana(cancelacion_primero: bool):
+    """Given: retraso y cancelación del mismo viaje. When: se actualiza. Then: queda cancelado."""
+    storage, cliente = _storage(respuesta=1)
+    actualizaciones = [
+        Actualizacion(trip_id="t", delay_segundos=0, schedule_relationship="CANCELED"),
+        Actualizacion(trip_id="t", delay_segundos=600, schedule_relationship="SCHEDULED"),
+    ]
+
+    storage.update_delays(actualizaciones if cancelacion_primero else actualizaciones[::-1])
+
+    _funcion, params = _paso(cliente.llamadas[0], "rpc")[1]
+    assert params["p_actualizaciones"] == [{"trip_id": "t", "delay_segundos": 0, "cancelado": True}]
 
 
 def test_update_delays_respuesta_none_cuenta_cero():

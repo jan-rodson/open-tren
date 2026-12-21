@@ -26,9 +26,9 @@ class ResultadoTiempoReal:
     total: int
     #: Actualizaciones de servicios que pueden seguir en curso.
     vigentes: int
-    #: Retrasos modificados en la base.
+    #: Viajes modificados en la base (retraso o cancelación).
     actualizados: int
-    #: Retrasos puestos a cero porque el viaje ha salido del feed antes de llegar.
+    #: Retrasos puestos a cero tras faltar el viaje del feed dos capturas seguidas.
     reiniciados: int = 0
 
 
@@ -64,8 +64,8 @@ def procesar_tiempo_real(
         timestamp: Instante de la captura, con zona horaria.
         storage: Almacenamiento donde escribir; con `None` no se toca la base.
         guardar_snapshot: Si se guarda una copia del feed en `base_path`.
-        reiniciar_ausentes: Si se pone a cero el retraso de los viajes en curso que ya no
-            están en el feed. Debe ser False al reprocesar un snapshot antiguo, que
+        reiniciar_ausentes: Si se tienen en cuenta los viajes que faltan del feed (ver
+            `reiniciar_ausentes` del almacenamiento). Debe ser False al reprocesar un snapshot antiguo, que
             borraría retrasos posteriores a él.
         base_path: Directorio base de los snapshots.
 
@@ -91,8 +91,8 @@ def procesar_tiempo_real(
         reiniciados = storage.reiniciar_ausentes(presentes, timestamp)
 
     logger.info(
-        "Tiempo real: %d actualizaciones, %d obsoletas descartadas, %d retrasos modificados, "
-        "%d reiniciados por ausencia",
+        "Tiempo real: %d actualizaciones, %d obsoletas descartadas, %d viajes modificados, "
+        "%d retrasos reiniciados por ausencia",
         len(vigentes),
         len(obsoletas),
         actualizados,

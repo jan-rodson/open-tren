@@ -61,3 +61,8 @@ class Actualizacion(BaseModel):
     trip_id: str
     delay_segundos: int
     schedule_relationship: str
+
+    @property
+    def cancelado(self) -> bool:
+        """Si el feed marca el viaje como cancelado."""
+        return self.schedule_relationship == "CANCELED"

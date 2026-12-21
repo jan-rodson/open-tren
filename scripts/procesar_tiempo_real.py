@@ -57,7 +57,7 @@ async def main() -> None:
     )
 
     logger.info(
-        "Completado: %d actualizaciones vigentes, %d retrasos modificados",
+        "Completado: %d actualizaciones vigentes, %d viajes modificados",
         resultado.vigentes,
         resultado.actualizados,
     )

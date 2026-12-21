@@ -205,3 +205,24 @@ def test_trip_id_vacio(tmp_path: Path):
     result = parser.cargar_actualizaciones()
 
     assert len(result) == 0
+
+
+def test_parsear_feed_cancelacion_con_delay_nulo():
+    """Given: delay nulo. When: se parsea. Then: solo se conserva si el viaje está cancelado."""
+    feed = {
+        "entity": [
+            {
+                "tripUpdate": {
+                    "trip": {"tripId": "a", "scheduleRelationship": "CANCELED"},
+                    "delay": None,
+                }
+            },
+            {"tripUpdate": {"trip": {"tripId": "b"}, "delay": None}},
+        ]
+    }
+
+    (actualizacion,) = GtfsRtLoader.parsear_feed(feed)
+
+    assert actualizacion.trip_id == "a"
+    assert actualizacion.cancelado
+    assert actualizacion.delay_segundos == 0
