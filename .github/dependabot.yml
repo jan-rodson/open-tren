@@ -1,0 +1,46 @@
+# Actualizaciones semanales, agrupadas para revisar pocos PR. La CI las prueba con el stack entero.
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        patterns: ["*"]
+        # Las versiones mayores suelen exigir cambios: cada una en su PR.
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/, /frontend, /deploy/copias]
+    schedule:
+      interval: weekly
+    groups:
+      imagenes:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Otra versión mayor de PostgreSQL no abre los datos de la anterior: hay que copiar y restaurar.
+      - dependency-name: supabase/postgres
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      acciones:
+        patterns: ["*"]

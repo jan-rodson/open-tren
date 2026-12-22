@@ -2,13 +2,9 @@
 
 ## Corto plazo
 
-- [ ] **Configurar dominio y TLS** para producción: cambiar puertos y URLs en
-      `.env` (`SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`) y poner un
-      proxy inverso delante.
-- [ ] **Backup de la base**: incluir un procedimiento para `pg_dump` de los
-      volúmenes (o del contenedor `db`) y probar una restauración.
-- [ ] **Alertas de la ingesta**: avisar si una captura falla repetidamente o si
-      la base deja de recibir actualizaciones.
+- [ ] **Publicar en un servidor** siguiendo [`docs/despliegue.md`](docs/despliegue.md): dominio,
+      copias externas y avisos.
+- [ ] **Servidor MCP** público y de solo lectura, para consultar los datos desde agentes.
 
 ## Mejoras de datos
 

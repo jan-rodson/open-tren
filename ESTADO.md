@@ -23,7 +23,7 @@ Un único repositorio (`open-tren`) con todo el proyecto:
 open-tren/
 ├── compose.yaml          # Stack completo (app + Supabase auto-alojado)
 ├── Dockerfile            # Imagen Python (ingesta y migraciones)
-├── .env.example          # Plantilla; scripts/gen_env.py crea .env
+├── .env.example          # Plantilla; make gen-env crea .env
 ├── frontend/             # React + Vite + Tailwind, nginx en producción
 ├── supabase/
 │   ├── config.toml
@@ -47,7 +47,7 @@ open-tren/
 ## Arranque
 
 ```bash
-uv run python scripts/gen_env.py   # crea .env con claves aleatorias
+make gen-env                       # crea .env con claves aleatorias
 docker compose up -d               # base, migraciones, ingesta y front
 # Dashboard: http://localhost:8080
 ```
@@ -112,8 +112,7 @@ Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀────�
 ### Infraestructura
 
 - Docker Compose / Podman: front (nginx), ingesta, migraciones
-- Supabase auto-alojado: PostgreSQL, Kong, PostgREST, Auth, Realtime,
-  Storage, imgproxy, meta, Studio y Supavisor
+- PostgreSQL (imagen de Supabase), PostgREST, copias diarias y Caddy en el servidor
 
 ---
 

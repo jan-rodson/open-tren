@@ -5,6 +5,9 @@ on:
     branches: [main, "feat/**"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   python:
     name: Python (tests, lint, tipos)
@@ -25,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
           enable-cache: true
@@ -75,17 +78,36 @@ jobs:
         run: npm run build
 
   compose:
-    name: Compose (configuración válida)
+    name: Compose (stack levantado, permisos y copias)
     runs-on: ubuntu-latest
+    # Sin datos de Renfe: los tests ponen los suyos.
+    env:
+      EJECUTAR_AL_ARRANCAR: "false"
+      CAPTURAS_REPO: ""
     steps:
       - uses: actions/checkout@v4
 
-      - uses: astral-sh/setup-uv@v3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
+          enable-cache: true
 
       - name: Generar .env
-        run: uv run python scripts/gen_env.py
+        run: python3 -m src.env
 
-      - name: Validar compose.yaml
-        run: docker compose config -q
+      - name: Validar la configuración de Caddy
+        run: >-
+          docker compose --profile produccion run --rm --no-deps caddy
+          caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Levantar el stack
+        run: docker compose up -d --build
+
+      - name: Tests del stack
+        env:
+          TEST_STACK_ENV: .env
+        run: uv run --frozen pytest tests/despliegue -q
+
+      - name: Logs
+        if: failure()
+        run: docker compose logs --tail 100

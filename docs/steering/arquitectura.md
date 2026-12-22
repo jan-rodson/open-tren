@@ -6,20 +6,20 @@ Documentación de la arquitectura del sistema.
 
 ```
 ┌──────────────┐   ┌───────────┐   ┌────────────┐   ┌──────────┐   ┌──────────────┐
-│ APIs Renfe   │──▶│ Fetchers  │──▶│ Processors │──▶│ Pipeline │──▶│  Supabase    │
-│ GTFS-RT,     │   │ (async)   │   │ y modelos  │   │ + storage│   │  PostgreSQL  │
-│ avisos, GTFS │   └───────────┘   └────────────┘   └──────────┘   │  (compose)   │
+│ APIs Renfe   │──▶│ Fetchers  │──▶│ Processors │──▶│ Pipeline │──▶│  PostgreSQL  │
+│ GTFS-RT,     │   │ (async)   │   │ y modelos  │   │ + storage│   │              │
+│ avisos, GTFS │   └───────────┘   └────────────┘   └──────────┘   │              │
 └──────────────┘                                                    └──────┬───────┘
-                                                                           │ REST + RLS
+                                                                           │ PostgREST + RLS
                                                                            ▼
-                                                                  ┌──────────────┐
-                                                                  │  Frontend    │
-                                                                  │ React + nginx│
-                                                                  └──────────────┘
+                                        ┌───────────┐   HTTPS     ┌──────────────┐
+                                        │ Navegador │◀── Caddy ───│ nginx: React │
+                                        │           │             │ y API pública│
+                                        └───────────┘             └──────────────┘
 ```
 
 La ingesta corre en el contenedor `ingest`, programada por
-`src/pipeline/scheduler.py`. El frontend solo lee de la API REST de Supabase
+`src/pipeline/scheduler.py`. El frontend solo lee de la API REST (PostgREST)
 con la clave `anon`; nunca escribe.
 
 ## Componentes
@@ -31,7 +31,7 @@ con la clave `anon`; nunca escribe.
 - `src/env.py`: genera `.env` a partir de `.env.example`, rellenando los
   marcadores `cambiar` con contraseñas aleatorias y JWT HS256 firmados con
   `JWT_SECRET` para `ANON_KEY` y `SERVICE_ROLE_KEY`.
-- `scripts/gen_env.py` es el entry point CLI.
+- Se ejecuta con `make gen-env` (`python3 -m src.env`), sin instalar dependencias.
 
 ### 2. Fetchers (`src/fetchers/`)
 
@@ -76,7 +76,8 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
   Configuración por entorno: `INTERVALO_TIEMPO_REAL_SEGUNDOS`,
   `INTERVALO_POSICIONES_SEGUNDOS`, `INTERVALO_SNAPSHOT_MINUTOS`,
   `INTERVALO_AVISOS_MINUTOS`, `GTFS_HORA`, `GTFS_DIAS_FUTUROS`,
-  `EJECUTAR_AL_ARRANCAR` y `CAPTURAS_REPO`.
+  `EJECUTAR_AL_ARRANCAR` y `CAPTURAS_REPO`. Tras cada captura de retrasos correcta llama a
+  `PING_INGESTA_URL`, para que un servicio externo avise si deja de hacerlo.
 
 ### 5. Storage (`src/storage/`)
 
@@ -177,20 +178,32 @@ Reglas:
   escribiendo parte del nombre; el de número admite cualquiera de los que tiene el tren.
 - Sin chat IA, sin importación CSV y sin resumen IA en el PDF; el PDF se genera
   localmente con los datos ya cargados.
-- nginx hace fallback a `index.html` para las rutas SPA y marca `env.js` como
-  `no-store`.
+- La API está en la misma dirección que la web (`window.location.origin`). Las funciones se piden
+  por GET (`{ get: true }`) para que nginx pueda guardar la respuesta en caché.
+- nginx hace fallback a `index.html` para las rutas SPA, marca `env.js` como
+  `no-store` y pone las cabeceras de seguridad. Un recurso externo nuevo (teselas, fuentes) hay que
+  permitirlo en la `Content-Security-Policy` de `frontend/nginx.conf`.
 
-### 9. Despliegue (`compose.yaml`, `deploy/supabase/`)
+### 9. Despliegue (`compose.yaml`, `deploy/`)
 
-Servicios:
+| Servicio | Qué hace | Puerto publicado |
+| --- | --- | --- |
+| `caddy` | HTTPS con certificado automático. Solo con el perfil `produccion` | 80 y 443 |
+| `front` | nginx con la web y la API pública (80) y la API interna (8000) | 8080 y 8000, en `127.0.0.1` |
+| `ingest` | Programador de capturas | — |
+| `migrate` | Aplica las migraciones una vez y termina | — |
+| `rest` | PostgREST | — |
+| `db` | PostgreSQL de Supabase, que trae los roles `anon` y `service_role` | — |
+| `copias` | `pg_dump` diario a `./copias` y, opcionalmente, a un destino externo | — |
 
-- Aplicación: `migrate` (una vez y termina), `ingest` (programador),
-  `front` (nginx con el build).
-- Supabase auto-alojado: `db`, `kong`, `rest`, `auth`, `realtime`, `storage`,
-  `imgproxy`, `meta`, `studio`, `supavisor`. Configuración en
-  `deploy/supabase/volumes/` (sin edge functions).
-- Volúmenes con nombre para la base y la ingesta; `docker compose down`
-  conserva datos y `down -v` los borra.
+Los dos puertos de `front` separan a quien visita de quien escribe (ADR-018):
+
+- **80, público:** solo GET y HEAD, siempre como `anon` (nginx quita `Authorization`), con límite
+  por visitante (10 peticiones/s; 1/s en `buscar_trenes`) y caché de 10 s (60 s la búsqueda).
+- **8000, interno:** la API completa. La usan la ingesta y las herramientas del propio equipo.
+
+Los datos están en volúmenes con nombre: `docker compose down` los conserva y `down -v` los borra.
+La puesta en marcha en un servidor está en [`despliegue.md`](../despliegue.md).
 
 ## Endpoints de Datos
 

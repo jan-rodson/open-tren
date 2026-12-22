@@ -19,7 +19,8 @@ tests/
 ├── models/                     # Modelos Pydantic
 ├── processors/                 # trip_id, GTFS-RT, posiciones, GTFS y trazados
 ├── pipeline/                   # tiempo_real, avisos/GTFS y scheduler
-└── storage/                    # cliente Supabase, migraciones y snapshots
+├── storage/                    # cliente Supabase, migraciones y snapshots
+└── despliegue/                 # stack levantado: puertos, permisos, límites y copias
 frontend/src/**/*.test.ts(x)    # Tests de vitest
 ```
 
@@ -110,9 +111,9 @@ y reintentan según `tenacity`. Tests de 404/timeout usan `respx` con
 - Validar inputs límite, vacíos y malformados.
 - Errores de red (404, timeout, JSON inválido) y reintentos.
 - No hacer peticiones reales en tests: todo el I/O (httpx, Supabase, PostgreSQL)
-  va mockeado. La excepción es `tests/storage/test_esquema_sql.py`, que prueba las
-  migraciones (funciones, RLS y privilegios) contra un PostgreSQL desechable.
-  Se omite sin `TEST_DATABASE_URL`; la CI siempre lo ejecuta. En local:
+  va mockeado. Hay dos excepciones, que se omiten sin su variable de entorno y la CI siempre
+  ejecuta. `tests/storage/test_esquema_sql.py` prueba las migraciones (funciones, RLS y
+  privilegios) contra un PostgreSQL desechable:
 
   ```bash
   docker run -d --rm --name ot-test-pg -e POSTGRES_PASSWORD=test \
@@ -120,6 +121,23 @@ y reintentan según `tenacity`. Tests de 404/timeout usan `respx` con
   TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/postgres \
       uv run pytest tests/storage/test_esquema_sql.py
   ```
+
+  `tests/despliegue/` prueba el stack de `compose.yaml` ya levantado. Escribe y restaura la base:
+  usa siempre un proyecto aparte, con su propio `.env` y otros puertos. Con datos se niega a
+  ejecutarse.
+
+  ```bash
+  python3 -m src.env --salida /tmp/prueba.env
+  sed -i 's/^FRONTEND_PORT=.*/FRONTEND_PORT=18080/; s/^API_PORT=.*/API_PORT=18000/' /tmp/prueba.env
+  export COMPOSE_PROJECT_NAME=ot-prueba COMPOSE_ENV_FILES=/tmp/prueba.env \
+      EJECUTAR_AL_ARRANCAR=false CAPTURAS_REPO=
+  docker compose up -d --build
+  TEST_STACK_ENV=/tmp/prueba.env uv run pytest tests/despliegue
+  docker compose down -v
+  ```
+
+  La carpeta `./copias` es la misma que usa el stack real: el test falla si ya hay copia de hoy y
+  borra las que hace.
 - Fechas del frontend: vitest corre en `Europe/Madrid`; en UTC los errores de
   conversión de zona no se ven.
 - Usar `tmp_path` para ficheros y nunca escribir en `data/`.
