@@ -14,8 +14,10 @@ Todo el proyecto —dashboard, ingesta y base de datos— se despliega con un so
   minuto, asigna cada tren a su día de servicio y escribe en la base.
 - **`supabase/` + `deploy/`**: esquema versionado y configuración de la base
   (el PostgreSQL de Supabase), de las copias y de HTTPS.
+- **Servidor MCP** (`src/servidor_mcp/`): consulta de los datos desde asistentes como Claude
+  ([cómo conectarlo](./docs/mcp.md)).
 - **`compose.yaml`**: front, ingesta programada, migraciones automáticas, base de datos con su
-  API REST y copias diarias, todo en un stack.
+  API REST, servidor MCP y copias diarias, todo en un stack.
 
 ## Arranque rápido
 
@@ -40,6 +42,8 @@ seguir con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cad
 60 min y GTFS estático a las 03:20 (hora de Madrid).
 
 - **Front:** <http://localhost:8080> (configurable con `FRONTEND_PORT`).
+- **Agentes (MCP):** <http://localhost:8080/mcp>. Con Claude Code:
+  `claude mcp add --transport http open-tren http://localhost:8080/mcp`.
 - **API completa**, para desarrollo y cargas manuales: <http://localhost:8000> (configurable
   con `API_PORT`). Solo se ve desde el propio equipo.
 - **Consola SQL:** `make psql`.
@@ -167,6 +171,7 @@ una migración nueva; no edites la base a mano.
 
 - [Objetivo de la consolidación](./docs/goal-consolidacion.md)
 - [Publicar en un servidor](./docs/despliegue.md)
+- [Consultar desde un agente (MCP)](./docs/mcp.md)
 - [Arquitectura](./docs/steering/arquitectura.md)
 - [Decisiones técnicas](./docs/steering/decisiones.md)
 - [Convenciones de estilo](./docs/steering/convenciones-estilo.md)

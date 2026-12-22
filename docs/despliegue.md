@@ -5,7 +5,7 @@ mismo `compose.yaml` que en local; lo que cambia son dos líneas del `.env`.
 
 ## 1. Servidor
 
-Basta un VPS con Debian o Ubuntu LTS, 2 GB de memoria y 20 GB de disco. El stack usa unos 300 MB
+Basta un VPS con Debian o Ubuntu LTS, 2 GB de memoria y 20 GB de disco. El stack usa unos 400 MB
 de memoria y la base crece unos 2 MB por día de servicio.
 
 - Entra por SSH **con clave** y desactiva las contraseñas: `PasswordAuthentication no` en

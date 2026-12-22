@@ -86,6 +86,15 @@ services:
       rest:
         condition: service_healthy
 
+  mcp:
+    # Servidor MCP para agentes, en /mcp. Sin claves: lee la misma API pública que la web.
+    <<: *comun
+    build: .
+    image: open-tren/ingest:local
+    command: ["python", "-m", "src.servidor_mcp.servidor"]
+    environment:
+      API_URL: http://front/rest/v1
+
   caddy:
     # HTTPS con certificado automático. Solo en el servidor: COMPOSE_PROFILES=produccion en .env.
     <<: *comun

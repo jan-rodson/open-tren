@@ -44,6 +44,7 @@ uv run python scripts/procesar_gtfs_static.py
 uv run python scripts/ingestar.py        # Programador (contenedor ingest)
 uv run python scripts/importar_capturas.py data/rt --gtfs <zips>  # Cargar un histórico
 uv run python -m src.storage.migrations  # Aplicar migraciones
+uv run python -m src.servidor_mcp.servidor  # Servidor MCP en el puerto 8000 (API_URL)
 
 # Regenerar los trazados del mapa (descarga 1,5 GB de OpenStreetMap)
 uv run --with osmium python scripts/generar_trazados.py --gtfs <zip o carpeta>
@@ -53,7 +54,7 @@ uv run --with osmium python scripts/generar_trazados.py --gtfs <zip o carpeta>
 
 ```
 open-tren/
-├── compose.yaml          # Stack completo: front, ingesta, base, copias y HTTPS
+├── compose.yaml          # Stack completo: front, ingesta, base, MCP, copias y HTTPS
 ├── Dockerfile            # Imagen Python (ingesta y migraciones)
 ├── .env.example          # Plantilla de variables del compose
 ├── frontend/             # Dashboard React/Vite (subtree del repo Lovable)
@@ -65,7 +66,7 @@ open-tren/
 │   └── migrations/       # Esquema versionado
 ├── deploy/
 │   ├── Caddyfile         # HTTPS en el servidor (perfil `produccion`)
-│   ├── copias/           # Copia diaria de la base, local y externa
+│   ├── copias/           # Copia diaria de la base, local y externa, y restauración
 │   └── supabase/         # Contraseña del rol de PostgREST
 ├── scripts/              # Entry points ejecutables
 │   ├── gen_env.py
@@ -84,10 +85,12 @@ open-tren/
 │   ├── models/           # Modelos Pydantic
 │   ├── processors/       # Parseo (GTFS-RT, posiciones, GTFS, trip_id) y trazados
 │   ├── pipeline/         # Capturas, programador periódico y recuperación de huecos
+│   ├── servidor_mcp/     # Consulta de los datos desde agentes, en /mcp
 │   └── storage/          # Snapshots, migraciones y cliente Supabase
-├── tests/                # pytest (fetchers, processors, pipeline, storage, despliegue...)
+├── tests/                # pytest (fetchers, processors, pipeline, storage, servidor_mcp, despliegue...)
 ├── docs/
 │   ├── despliegue.md     # Guía para publicarlo en un servidor
+│   ├── mcp.md            # Cómo conectar un agente
 │   ├── steering/         # Normas y guías técnicas
 │   └── investigacion/    # Informes (p. ej. filtrado GTFS-RT)
 └── data/                 # Datos locales (gitignored)
@@ -111,6 +114,8 @@ open-tren/
   través de Caddy) y solo deja leer. No publicar otros puertos fuera de `127.0.0.1` ni añadir
   escrituras a la API pública; ver ADR-018. Las consultas nuevas del frontend a funciones van con
   `{ get: true }`.
+- **Servidor MCP**: no lleva claves y solo lee la API pública, reenviando la IP del visitante para que
+  nginx le aplique sus límites. Lo que no se sabe es `null`, nunca 0; ver ADR-019.
 - **Trenes sin datos**: Renfe no informa de un tercio de los viajes del GTFS. Un retraso 0 solo
   significa puntual si `circulaciones.con_datos` es verdadero; ver ADR-016.
 - **Un tren, varios números**: el mismo tren se vende con varios. Para contarlo una vez hay que

@@ -2,5 +2,6 @@
 FROM alpine:3.23
 RUN apk add --no-cache postgresql17-client rclone
 COPY copiar.sh /usr/local/bin/copiar
-RUN chmod +x /usr/local/bin/copiar
+COPY restaurar.sh /usr/local/bin/restaurar
+RUN chmod +x /usr/local/bin/copiar /usr/local/bin/restaurar
 CMD ["sh", "-c", "while :; do copiar || echo 'La copia ha fallado: se reintenta en una hora' >&2; sleep 3600; done"]

@@ -14,12 +14,19 @@ from pathlib import Path
 import httpx
 import pytest
 from dotenv import dotenv_values
+from mcp import Client
 
 RAIZ = Path(__file__).parent.parent.parent
 ENV = os.environ.get("TEST_STACK_ENV", "")
 
 pytestmark = pytest.mark.skipif(not ENV, reason="Falta TEST_STACK_ENV")
 
+RUTA = {
+    "route_id": "prueba",
+    "tipo_servicio": "AVE",
+    "origen_nombre": "Origen",
+    "destino_nombre": "Destino",
+}
 CIRCULACION = {
     "codigo_tren": "000011",
     "fecha": "2026-02-20",
@@ -55,7 +62,7 @@ def interna() -> Iterator[httpx.Client]:
     ) as c:
         if c.get("/circulaciones", params={"limit": 1}).raise_for_status().json():
             pytest.exit("El stack de TEST_STACK_ENV tiene datos: estos tests los borrarían")
-        c.post("/rutas", json={"route_id": "prueba"}).raise_for_status()
+        c.post("/rutas", json=RUTA).raise_for_status()
         c.post("/circulaciones", json=CIRCULACION).raise_for_status()
         yield c
 
@@ -117,6 +124,22 @@ def test_desde_fuera_solo_se_lee_aunque_se_tenga_la_clave(
     assert publica.get("/rest/v1/rutas?route_id=eq.prueba").json()[0]["route_id"] == "prueba"
 
 
+@pytest.mark.asyncio
+async def test_un_agente_consulta_por_la_puerta_publica(
+    publica: httpx.Client, interna: httpx.Client
+):
+    """Given: un tren sin datos. When: un agente pide cifras en /mcp. Then: llegan de la base."""
+    async with Client(f"{publica.base_url}/mcp") as agente:
+        resultado = await agente.call_tool(
+            "estadisticas_puntualidad", {"desde": "2026-02-20", "hasta": "2026-02-20"}
+        )
+
+    assert resultado.structured_content is not None, resultado.content
+    assert resultado.structured_content["sin_datos"] == 1
+    # Sin sesiones no hay nada que escuchar: un GET no puede dejar conexiones abiertas.
+    assert publica.get("/mcp").status_code == 405
+
+
 def test_la_busqueda_limita_las_peticiones_seguidas(publica: httpx.Client):
     """Given: un visitante. When: busca 30 veces seguidas. Then: unas pasan y otras no."""
     dias = {"p_desde": "2026-02-20", "p_hasta": "2026-02-20"}
@@ -133,6 +156,9 @@ def test_una_copia_se_puede_restaurar(interna: httpx.Client, copia_de_hoy: Path)
     """Given: una copia. When: se pierden los datos y se restaura. Then: vuelven y se escribe."""
     _ejecutar("docker", "compose", "exec", "-T", "copias", "copiar")
     interna.delete("/circulaciones", params={"codigo_tren": "eq.000011"}).raise_for_status()
+    # Como si una migración posterior a la copia hubiese añadido una tabla.
+    posterior = "create table public.posterior (); create view public.vista as table public.rutas"
+    _ejecutar("docker", "compose", "exec", "-T", "db", "psql", "-U", "postgres", "-c", posterior)
     assert interna.get("/circulaciones").json() == []
 
     _ejecutar("make", "restaurar", f"COPIA=copias/{copia_de_hoy.name}")
