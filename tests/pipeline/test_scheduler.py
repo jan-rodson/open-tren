@@ -307,6 +307,17 @@ def test_construir_tareas_sin_storage_omite_el_gtfs():
     assert nombres == ["tiempo_real", "posiciones", "avisos"]
 
 
+def test_construir_tareas_recupera_huecos_solo_con_repositorio():
+    """Given: un repositorio de capturas. When: se crean las tareas. Then: hay recuperación."""
+    config = modulo.Configuracion.desde_entorno({"CAPTURAS_REPO": "o/r"})
+
+    con_repo = _nombres(modulo.construir_tareas(config, DryRunStorage(), T0))
+    sin_repo = _nombres(modulo.construir_tareas(modulo.Configuracion(), DryRunStorage(), T0))
+
+    assert "recuperacion" in con_repo
+    assert "recuperacion" not in sin_repo
+
+
 def test_construir_tareas_ejecutar_al_arrancar_programa_todo_para_ahora():
     """Given: EJECUTAR_AL_ARRANCAR. When: se construyen. Then: todas empiezan ya."""
     config = modulo.Configuracion(ejecutar_al_arrancar=True)
@@ -321,6 +332,7 @@ async def test_las_tareas_ejecutan_contra_la_api(
     """Given: todas las tareas y la API simulada. When: se ejecutan. Then: escriben sin errores."""
     monkeypatch.setattr("src.pipeline.tiempo_real.RAW_DATA_DIR", tmp_path)
     monkeypatch.setattr("src.pipeline.avisos.RAW_DATA_DIR", tmp_path)
+    monkeypatch.setattr("src.pipeline.gtfs_estatico.GTFS_DIR", tmp_path)
 
     zip_path = tmp_path / "feed.zip"
     with zipfile.ZipFile(zip_path, "w") as zip_ref:

@@ -6,6 +6,8 @@ Es el proceso de fondo del contenedor `ingest`:
   siempre en la base; la copia en JSON del feed, cada `INTERVALO_SNAPSHOT_MINUTOS` (15).
 - Posiciones: cada `INTERVALO_POSICIONES_SEGUNDOS` (30 por defecto).
 - Avisos: cada `INTERVALO_AVISOS_MINUTOS` (60 por defecto).
+- Recuperación: cada hora aplica las capturas que GitHub Actions haya hecho mientras la ingesta
+  estaba parada, si se indica el repositorio en `CAPTURAS_REPO`.
 - GTFS estático: una vez al día a la hora `GTFS_HORA` (03:20 por defecto, hora de Madrid).
 
 Con `EJECUTAR_AL_ARRANCAR=true` todas las capturas se lanzan también nada más empezar.
@@ -27,6 +29,7 @@ from src.config import ZONA_HORARIA, load_env
 from src.pipeline.avisos import capturar_avisos
 from src.pipeline.gtfs_estatico import actualizar_gtfs
 from src.pipeline.posiciones import capturar_posiciones
+from src.pipeline.recuperacion import recuperar_huecos
 from src.pipeline.tiempo_real import capturar_tiempo_real
 from src.storage import Almacenamiento, SupabaseStorage
 
@@ -37,6 +40,8 @@ VALORES_VERDADEROS = ("1", "true", "sí", "si", "yes", "on")
 
 #: Renfe publica las posiciones cada 15 segundos: pedirlas más a menudo no aporta nada.
 MINIMO_SEGUNDOS = 15
+
+INTERVALO_RECUPERACION = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,8 @@ class Configuracion:
     hora_gtfs: time = time(3, 20)
     gtfs_dias_futuros: int = 7
     ejecutar_al_arrancar: bool = False
+    #: Repositorio de GitHub con la rama de capturas; vacío para no recuperar huecos.
+    capturas_repo: str = ""
 
     @classmethod
     def desde_entorno(cls, entorno: Mapping[str, str] | None = None) -> "Configuracion":
@@ -75,6 +82,7 @@ class Configuracion:
             gtfs_dias_futuros=_entero(origen, "GTFS_DIAS_FUTUROS", 7),
             ejecutar_al_arrancar=origen.get("EJECUTAR_AL_ARRANCAR", "").strip().lower()
             in VALORES_VERDADEROS,
+            capturas_repo=origen.get("CAPTURAS_REPO", "").strip(),
         )
 
 
@@ -264,6 +272,10 @@ def construir_tareas(
     async def avisos() -> None:
         await capturar_avisos()
 
+    async def recuperacion() -> None:
+        assert storage is not None
+        await recuperar_huecos(configuracion.capturas_repo, storage, datetime.now(UTC))
+
     async def gtfs() -> None:
         if storage is None:
             raise RuntimeError("La carga de GTFS necesita un almacenamiento")
@@ -304,6 +316,15 @@ def construir_tareas(
             proxima=ahora if al_arrancar else ahora + configuracion.intervalo_avisos,
         ),
     ]
+    if storage is not None and configuracion.capturas_repo:
+        tareas.append(
+            TareaPeriodica(
+                nombre="recuperacion",
+                funcion=recuperacion,
+                intervalo=INTERVALO_RECUPERACION,
+                proxima=ahora if al_arrancar else ahora + INTERVALO_RECUPERACION,
+            )
+        )
     return tareas
 
 

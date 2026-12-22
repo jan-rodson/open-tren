@@ -387,6 +387,73 @@ def test_actualizacion_sin_parada_conserva_la_ultima(conn: Conexion):
     assert fila == ("A", 90)
 
 
+def _paradas_t(conn: Conexion) -> None:
+    """Horario del tren `t` por A (12:00), B (13:00) y C (14:00), hora de Madrid."""
+    conn.execute(
+        "insert into paradas values ('A', 'A', 40, -3), ('B', 'B', 41, -3), ('C', 'C', 42, -3)"
+    )
+    conn.execute(
+        "insert into horarios select 't', '2026-12-21', n, chr(64 + n), h, h"
+        " from generate_series(1, 3) as n,"
+        " lateral (select '2026-12-21 10:00Z'::timestamptz + n * interval '1 hour' as h) as x"
+    )
+
+
+@pytest.mark.parametrize(
+    ("minutos", "delay", "esperada"), [(-30, 0, "B"), (0, 0, "B"), (10, 0, "C"), (10, 900, "B")]
+)
+def test_deduce_la_proxima_parada_si_el_feed_no_la_dice(
+    conn: Conexion, minutos: int, delay: int, esperada: str
+):
+    """Given: un retraso sin parada. When: se guarda. Then: la primera a la que no ha llegado."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    _paradas_t(conn)
+
+    _actualizar(
+        conn,
+        {"codigo_tren": "t", "delay_segundos": delay},
+        ahora=AHORA + timedelta(minutes=minutos),
+    )
+
+    fila = conn.execute("select parada_id from observaciones").fetchone()
+    assert fila == (esperada,)
+
+
+def test_una_captura_antigua_solo_completa_el_historico(conn: Conexion):
+    """Given: un tren ya actualizado. When: llega una captura anterior. Then: no se pisa."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    ultima: dict[str, object] = {"codigo_tren": "t", "delay_segundos": 600, "proxima_parada": "B"}
+    _actualizar(conn, ultima)
+    antes = AHORA - timedelta(minutes=30)
+
+    antigua: dict[str, object] = {"codigo_tren": "t", "delay_segundos": 120, "proxima_parada": "A"}
+    assert _actualizar(conn, antigua, ahora=antes) == 0
+    assert _actualizar(conn, {"codigo_tren": "t", "cancelado": True}, ahora=antes) == 0
+    _reiniciar(conn, ["otro"], antes)
+    _reiniciar(conn, ["otro"], antes + INTERVALO)
+    _actualizar(conn, ultima, ahora=AHORA + INTERVALO)
+
+    fila = conn.execute(
+        "select delay_segundos, proxima_parada, cancelado from circulaciones"
+    ).fetchone()
+    assert fila == (600, "B", False)
+    filas = conn.execute(
+        "select parada_id, delay_segundos from observaciones order by capturado_en"
+    ).fetchall()
+    assert filas == [("A", 120), ("B", 600)]
+
+
+def test_una_captura_antigua_no_reinicia_dias_posteriores(conn: Conexion):
+    """Given: un retraso de hoy. When: se importa una captura de hace meses. Then: sigue."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00", 600)
+    antigua = AHORA - timedelta(days=90)
+
+    _reiniciar(conn, ["otro"], antigua)
+    _reiniciar(conn, ["otro"], antigua + INTERVALO)
+
+    assert _delay(conn, "t") == 600
+
+
 # endregion
 
 # region Carga del GTFS

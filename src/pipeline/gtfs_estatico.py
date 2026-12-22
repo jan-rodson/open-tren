@@ -132,12 +132,12 @@ def _cargar(
 
 
 async def actualizar_gtfs(
-    storage: Almacenamiento, *, dias_futuros: int = 7, output_dir: Path = GTFS_DIR
+    storage: Almacenamiento, *, dias_futuros: int = 7, output_dir: Path | None = None
 ) -> tuple[int, int]:
     """Descarga el GTFS y hace una carga incremental (tarea diaria del programador).
 
     Raises:
         FetcherError: Si hay error al obtener los datos.
     """
-    gtfs_dir = await descargar_gtfs(output_dir=output_dir)
+    gtfs_dir = await descargar_gtfs(output_dir=output_dir or GTFS_DIR)
     return cargar_gtfs_incremental(gtfs_dir, storage, dias_futuros=dias_futuros)
