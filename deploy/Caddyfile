@@ -1,0 +1,5 @@
+# HTTPS del servidor. Caddy pide y renueva el certificado de DOMINIO él solo.
+{$DOMINIO} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy front:80
+}

@@ -59,6 +59,9 @@ data/gtfs/*
 data/osm/
 !data/gtfs/.gitkeep
 
+# Copias de la base
+/copias/
+
 # Temporary files
 canvas-tool.py
 Project.canvas

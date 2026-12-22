@@ -392,4 +392,48 @@ async def test_tiempo_real_guarda_el_snapshot_cada_cierto_tiempo(
     assert guardados == [True, False]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("respuesta", [httpx.Response(200), httpx.ConnectError("sin red")])
+async def test_tiempo_real_avisa_de_que_funciona(
+    monkeypatch: pytest.MonkeyPatch, respuesta: httpx.Response | Exception
+):
+    """Given: una dirección de aviso. When: la captura va bien. Then: avisa, y si no puede sigue."""
+
+    async def capturar(_storage: object, *, guardar_snapshot: bool) -> ResultadoTiempoReal:
+        return ResultadoTiempoReal(T0, None, 0, 0)
+
+    monkeypatch.setattr(modulo, "capturar_tiempo_real", capturar)
+    config = modulo.Configuracion.desde_entorno({"PING_INGESTA_URL": "https://avisos.test/abc"})
+    tarea = next(
+        t for t in modulo.construir_tareas(config, DryRunStorage(), T0) if t.nombre == "tiempo_real"
+    )
+
+    with respx.mock:
+        ruta = respx.get("https://avisos.test/abc").mock(side_effect=[respuesta])
+        await tarea.funcion()
+
+    assert ruta.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_tiempo_real_no_avisa_si_la_captura_falla(monkeypatch: pytest.MonkeyPatch):
+    """Given: una dirección de aviso. When: la captura falla. Then: no se llama."""
+
+    async def capturar(_storage: object, *, guardar_snapshot: bool) -> ResultadoTiempoReal:
+        raise RuntimeError("Renfe no responde")
+
+    monkeypatch.setattr(modulo, "capturar_tiempo_real", capturar)
+    config = modulo.Configuracion(ping_url="https://avisos.test/abc")
+    tarea = next(
+        t for t in modulo.construir_tareas(config, DryRunStorage(), T0) if t.nombre == "tiempo_real"
+    )
+
+    with respx.mock(assert_all_called=False):
+        ruta = respx.get("https://avisos.test/abc")
+        with pytest.raises(RuntimeError):
+            await tarea.funcion()
+
+    assert not ruta.called
+
+
 # endregion

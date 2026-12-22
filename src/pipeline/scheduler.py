@@ -26,6 +26,8 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
+import httpx
+
 from src.config import ZONA_HORARIA, load_env
 from src.pipeline.avisos import capturar_avisos
 from src.pipeline.gtfs_estatico import actualizar_gtfs
@@ -59,6 +61,8 @@ class Configuracion:
     ejecutar_al_arrancar: bool = False
     #: Repositorio de GitHub con la rama de capturas; vacío para no recuperar huecos.
     capturas_repo: str = ""
+    #: Dirección a la que se llama tras cada captura de retrasos; vacía para no avisar.
+    ping_url: str = ""
 
     @classmethod
     def desde_entorno(cls, entorno: Mapping[str, str] | None = None) -> "Configuracion":
@@ -85,6 +89,7 @@ class Configuracion:
             ejecutar_al_arrancar=origen.get("EJECUTAR_AL_ARRANCAR", "").strip().lower()
             in VALORES_VERDADEROS,
             capturas_repo=origen.get("CAPTURAS_REPO", "").strip(),
+            ping_url=origen.get("PING_INGESTA_URL", "").strip(),
         )
 
 
@@ -243,6 +248,19 @@ class Programador:
         return True
 
 
+async def avisar_en_marcha(url: str) -> None:
+    """Dice al servicio de vigilancia que la ingesta funciona; si deja de hacerlo, este avisa.
+
+    Un fallo al avisar solo se registra: no puede parar una captura que ha ido bien.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=10) as cliente:
+            _ = (await cliente.get(url)).raise_for_status()
+    except httpx.HTTPError as error:
+        # El mensaje del error llevaría la dirección, que funciona como una contraseña.
+        logger.warning("No se pudo avisar a PING_INGESTA_URL: %s", type(error).__name__)
+
+
 def construir_tareas(
     configuracion: Configuracion, storage: Almacenamiento | None, ahora: datetime
 ) -> list[Tarea]:
@@ -267,6 +285,8 @@ def construir_tareas(
         resultado = await capturar_tiempo_real(storage, guardar_snapshot=guardar)
         if resultado.snapshot is not None:
             ultimo_snapshot = instante
+        if configuracion.ping_url:
+            await avisar_en_marcha(configuracion.ping_url)
 
     async def posiciones() -> None:
         await capturar_posiciones(storage)
@@ -355,6 +375,8 @@ async def ejecutar_programa() -> None:
         format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
+    # httpx apunta cada dirección a la que llama, y la de PING_INGESTA_URL es secreta.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     configuracion = Configuracion.desde_entorno()
     storage: Almacenamiento | None = SupabaseStorage()
