@@ -171,8 +171,7 @@ aplican tal cual dejan retrasos falsos.
   no reescribe retrasos sin cambios (`is distinct from`), con `EXECUTE`
   revocado a `public`, `anon` y `authenticated`.
 - `filtrar_vigentes()` en `src/processors/gtfs_rt.py` descarta las
-  actualizaciones de servicios finalizados; justificación en
-  `docs/investigacion/informe-gtfs-rt-renfe.md`.
+  actualizaciones de servicios finalizados. **(Sustituido por ADR-011.)**
 
 **Consecuencias**:
 
@@ -197,7 +196,7 @@ contaba como trenes puntuales.
 - Tras cada captura en vivo, `reiniciar_delays_ausentes(text[], timestamptz)` pone
   a 0 los viajes ausentes que **aún no han alcanzado su llegada programada**. Los
   ausentes después de esa hora conservan el último retraso conocido.
-  (Desde ADR-010 hacen falta dos ausencias seguidas.)
+  (Desde ADR-010 hacen falta dos ausencias; desde ADR-012, separadas 10 minutos.)
 - No se reinicia nada si el feed llega sin viajes (se trata como un fallo de Renfe)
   ni al reprocesar un snapshot antiguo.
 - El dashboard y el PDF solo cuentan trenes cuya salida programada ya ha pasado, en
@@ -226,7 +225,8 @@ retrasos de todos los trenes que faltaran en él.
 **Decisión**:
 
 - `circulaciones.cancelado` guarda la cancelación. Si el feed trae a la vez el
-  retraso y la cancelación de un viaje, gana la cancelación. Que un cancelado
+  retraso y la cancelación de un viaje, gana la cancelación **(cambiado en
+  ADR-011)**. Que un cancelado
   desaparezca del feed no lo reactiva; que reaparezca como `SCHEDULED`, sí.
 - Los cancelados no entran en las métricas de puntualidad, los gráficos ni el top 10
   del PDF. Se muestran aparte: indicador «Cancelados», etiqueta en la tabla y una
@@ -241,5 +241,111 @@ retrasos de todos los trenes que faltaran en él.
 - Un tren recuperado tarda una captura más (15 minutos) en verse puntual.
 - Dos feeds incompletos seguidos aún podrían borrar un retraso real; vuelve en cuanto
   el tren reaparece en el feed.
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-011: El día de servicio sale del calendario y no del `trip_id`
+
+**Contexto**: Se creía que la fecha del `trip_id` era la del viaje. Es la de inicio de
+su calendario en `calendar.txt`: el mismo identificador sirve para todos los días en
+que circula el tren, y cambia cada vez que Renfe publica un GTFS. Como consecuencia se
+cargaban 270 circulaciones al día en lugar de unas 1.500, y `filtrar_vigentes()`
+descartaba por «finalizados» trenes que estaban circulando.
+
+**Decisión**:
+
+- Los viajes de cada día se calculan con `calendar.txt` y `calendar_dates.txt`.
+- La clave de `circulaciones` es `(codigo_tren, fecha)`. `trip_id` queda como dato.
+- El GTFS-RT no dice de qué día es un tren. Lo decide la base: un retraso es del
+  servicio que está entre una hora antes de su salida y tres horas después de su llegada
+  (con su retraso); una cancelación, del servicio más cercano de ayer u hoy.
+- Si un tren llega a la vez como cancelado y con retraso en una parada, circula y solo
+  se suprime parte del recorrido: no se marca como cancelado. Tampoco si la cancelación
+  llega cuando ya ha pasado de su origen. (Visto el 22 de diciembre: el Alicante–Santander
+  04143 iba por Aranjuez con el final del recorrido suprimido.)
+
+**Consecuencias**:
+
+- Los datos anteriores al 22 de diciembre de 2026 están incompletos y no se pueden
+  reconstruir del todo.
+- Las variantes de un tren (`044051`, `044052`) siguen contando como viajes distintos.
+- Los trenes especiales (`SPECIAL_…`), que no están en el GTFS, se ignoran.
+- Las paradas suprimidas no se guardan: en el mapa aparecen como pendientes.
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-012: Histórico de retrasos por parada
+
+**Contexto**: Solo se guardaba el último retraso, así que no se podía ver cómo cambia
+durante el viaje. El feed informa únicamente de la próxima parada de cada tren.
+
+**Decisión**:
+
+- `horarios` guarda las paradas de cada circulación y `observaciones`, una fila cada vez
+  que cambia el retraso o la próxima parada. La última observación de una parada es el
+  retraso con el que se llegó a ella.
+- El GTFS-RT se captura cada minuto en lugar de cada 15, para no saltarse paradas. Los
+  snapshots en disco siguen siendo cada 15 minutos.
+- Con capturas tan seguidas, dos ausencias ya no prueban nada: la segunda tiene que
+  llegar al menos 10 minutos después de la primera para poner el retraso a 0.
+- `INTERVALO_TIEMPO_REAL_SEGUNDOS` sustituye a `INTERVALO_TIEMPO_REAL_MINUTOS`, que se
+  ignora si sigue en un `.env` antiguo.
+
+**Consecuencias**:
+
+- Puede faltar el dato de una parada si dos están a menos de un minuto o el feed se salta
+  alguna. Se muestra «sin dato», no un valor estimado.
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-013: Mapa con posiciones en vivo
+
+**Contexto**: Renfe publica en VehiclePositions la posición de los trenes en circulación.
+
+**Decisión**:
+
+- Se captura cada 30 segundos y solo se guarda la última posición de cada vehículo: el
+  histórico útil ya está en `observaciones`.
+- El feed repite cada vehículo por cada variante de su viaje; se queda la que está en el
+  GTFS, indica la próxima parada y tiene el recorrido más largo.
+- La cabecera del feed va una hora atrasada: se usa la hora de captura. El mapa no
+  muestra posiciones de más de 10 minutos.
+- Leaflet con las teselas públicas de OpenStreetMap: sin claves ni registro.
+
+**Consecuencias**:
+
+- Las teselas públicas son para un uso moderado. Si el sitio tiene mucho tráfico hay que
+  cambiar de proveedor (la URL está en `MapaTrenes.tsx`).
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-014: Trazados entre paradas calculados con OpenStreetMap
+
+**Contexto**: El GTFS de Renfe no incluye `shapes.txt`. La herramienta habitual, pfaedle,
+genera un trazado por viaje, pero los `trip_id` cambian con cada publicación y habría que
+rehacerlo todo continuamente.
+
+**Decisión**:
+
+- `scripts/generar_trazados.py` calcula el camino más corto por las vías entre cada par de
+  **paradas consecutivas**, que son estables. Los servicios AV prefieren la vía de alta
+  velocidad y los demás, la convencional.
+- El resultado (`frontend/public/trazados.json`, unos 1.450 tramos y 250 KB) se versiona y
+  se sirve como un archivo estático.
+- Si falta un tramo, el mapa dibuja la línea recta.
+
+**Consecuencias**:
+
+- Hay que volver a ejecutar el script cuando haya paradas o líneas nuevas.
+- Faltan 27 pares, de líneas cortadas por obras o del extranjero.
+- El dato derivado queda bajo ODbL y exige atribuir a OpenStreetMap.
 
 **Fecha**: 22 de diciembre de 2026

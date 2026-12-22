@@ -1,5 +1,11 @@
 # INFORME DE INVESTIGACIÓN: INCONSISTENCIAS GTFS-RT RENFE
 
+> **Corrección (22 de diciembre de 2026):** la conclusión principal de este informe es
+> errónea. La fecha del `trip_id` no es la del servicio, sino la de inicio de su calendario
+> en el GTFS, así que la mayoría de los casos «sospechosos» eran trenes que circulaban con
+> normalidad ese día. Ver ADR-011 en [`decisiones.md`](../steering/decisiones.md). Se
+> conserva como registro histórico.
+
 ## Resumen Ejecutivo
 
 Este informe analiza las inconsistencias entre los datos GTFS-RT (Real-Time) y los horarios programados GTFS de Renfe, específicamente el problema de trenes que aparecen en datos RT de un día posterior a su fecha de servicio programado según el trip_id.

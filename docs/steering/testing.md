@@ -17,7 +17,7 @@ tests/
 ├── test_env.py                 # Generación de .env y JWT
 ├── fetchers/                   # Fetchers (respx)
 ├── models/                     # Modelos Pydantic
-├── processors/                 # trip_id, GTFS-RT (parseo y vigentes), GTFS
+├── processors/                 # trip_id, GTFS-RT, posiciones, GTFS y trazados
 ├── pipeline/                   # tiempo_real, avisos/GTFS y scheduler
 └── storage/                    # cliente Supabase, migraciones y snapshots
 frontend/src/**/*.test.ts(x)    # Tests de vitest
