@@ -45,6 +45,7 @@ services:
       INTERVALO_AVISOS_MINUTOS: ${INTERVALO_AVISOS_MINUTOS:-60}
       GTFS_HORA: ${GTFS_HORA:-03:20}
       GTFS_DIAS_FUTUROS: ${GTFS_DIAS_FUTUROS:-7}
+      CAPTURAS_REPO: ${CAPTURAS_REPO-jan-rodson/open-tren}
     volumes:
       - ingest-data:/app/data
     depends_on:
