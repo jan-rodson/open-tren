@@ -10,6 +10,7 @@ const diasFinales = vi.hoisted(() => [] as string[]);
 vi.mock("@/integrations/supabase/client", () => {
   const consulta = {
     select: () => consulta,
+    gte: () => consulta,
     lte: (_columna: string, valor: string) => {
       diasFinales.push(valor);
       return consulta;

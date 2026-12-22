@@ -53,13 +53,11 @@ export function useCirculaciones(filters: Filters) {
         let query = supabase
           .from("circulaciones")
           .select("*, rutas!inner(*)")
+          .gte("fecha", desde)
           .lte("fecha", hasta);
 
         if (routeIds !== null) {
           query = query.in("route_id", routeIds);
-        }
-        if (desde !== null) {
-          query = query.gte("fecha", desde);
         }
 
         // Sin un orden estable, las páginas podrían repetir u omitir filas.

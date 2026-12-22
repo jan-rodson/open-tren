@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { DIAS_POR_DEFECTO } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 import { Filters, Ruta } from "@/types/train";
 
@@ -47,7 +48,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
   };
 
   const formatDateRange = () => {
-    if (!dateRange?.from) return "Periodo";
+    if (!dateRange?.from) return `Últimos ${DIAS_POR_DEFECTO} días`;
     if (!dateRange.to) return format(dateRange.from, "dd MMM yyyy", { locale: es });
     return `${format(dateRange.from, "dd MMM", { locale: es })} – ${format(dateRange.to, "dd MMM yyyy", { locale: es })}`;
   };

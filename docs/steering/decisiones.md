@@ -200,7 +200,8 @@ contaba como trenes puntuales.
 - No se reinicia nada si el feed llega sin viajes (se trata como un fallo de Renfe)
   ni al reprocesar un snapshot antiguo.
 - El dashboard y el PDF solo cuentan trenes cuya salida programada ya ha pasado, en
-  hora de Madrid. Sin fecha final elegida, la consulta acaba hoy. La tabla muestra
+  hora de Madrid. Sin fecha final elegida, la consulta acaba hoy y,
+  sin fecha inicial, abarca los últimos 30 días (`DIAS_POR_DEFECTO`). La tabla muestra
   los que no han salido como «Programado».
 - `anon` y `authenticated` solo tienen el privilegio `SELECT`: RLS no protege
   `TRUNCATE`.

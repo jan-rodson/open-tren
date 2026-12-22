@@ -1,3 +1,4 @@
+import { DIAS_POR_DEFECTO } from "@/lib/fechas";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { CirculacionComputed, Filters } from "@/types/train";
@@ -193,20 +194,15 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
   if (filters.tipoServicio) filterParts.push(`Servicio: ${filters.tipoServicio}`);
   if (filters.fechaDesde) filterParts.push(`Desde: ${formatDate(filters.fechaDesde)}`);
   if (filters.fechaHasta) filterParts.push(`Hasta: ${formatDate(filters.fechaHasta)}`);
+  if (!filters.fechaDesde) filterParts.push(`Últimos ${DIAS_POR_DEFECTO} días`);
 
-  if (filterParts.length > 0) {
-    pdf.setFontSize(8);
-    setColor(pdf, GRAY);
-    pdf.setCharSpace(0.8);
-    pdf.text("FILTROS APLICADOS", cx, h * 0.53, { align: "center" });
-    pdf.setCharSpace(0);
-    pdf.setFontSize(9);
-    pdf.text(filterParts.join("  ·  "), cx, h * 0.53 + 7, { align: "center" });
-  } else {
-    pdf.setFontSize(8);
-    setColor(pdf, GRAY);
-    pdf.text("Sin filtros aplicados - Todos los trenes que ya han salido", cx, h * 0.53, { align: "center" });
-  }
+  pdf.setFontSize(8);
+  setColor(pdf, GRAY);
+  pdf.setCharSpace(0.8);
+  pdf.text("FILTROS APLICADOS", cx, h * 0.53, { align: "center" });
+  pdf.setCharSpace(0);
+  pdf.setFontSize(9);
+  pdf.text(filterParts.join("  ·  "), cx, h * 0.53 + 7, { align: "center" });
 
   // Bottom accent line
   drawLine(pdf, 25, h - 30, w - 50);

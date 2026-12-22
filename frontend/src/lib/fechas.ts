@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format, parseISO, subDays } from "date-fns";
 import { Filters } from "@/types/train";
 
 /**
@@ -16,21 +16,25 @@ export function instanteMadrid(instante: Date): string {
   return instante.toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).replace(" ", "T");
 }
 
+/** Días que se consultan si no se elige fecha inicial: todo el histórico tardaría demasiado. */
+export const DIAS_POR_DEFECTO = 30;
+
 /**
  * Rango de fechas que se consulta, ambos extremos incluidos.
  *
  * La base contiene también los viajes programados de los próximos días: si no se elige fecha
- * final, el rango acaba hoy (o en la fecha inicial, si es futura).
+ * final, el rango acaba hoy (o en la fecha inicial, si es futura). Sin fecha inicial abarca los
+ * últimos `DIAS_POR_DEFECTO` días.
  */
 export function rangoConsulta(
   { fechaDesde, fechaHasta }: Pick<Filters, "fechaDesde" | "fechaHasta">,
   ahora: Date = new Date(),
-): { desde: string | null; hasta: string } {
+): { desde: string; hasta: string } {
   const desde = fechaDesde ? fechaLocalISO(fechaDesde) : null;
-  if (fechaHasta) return { desde, hasta: fechaLocalISO(fechaHasta) };
-
   const hoy = instanteMadrid(ahora).slice(0, 10);
-  return { desde, hasta: desde !== null && desde > hoy ? desde : hoy };
+  const final = desde !== null && desde > hoy ? desde : hoy;
+  const hasta = fechaHasta ? fechaLocalISO(fechaHasta) : final;
+  return { desde: desde ?? fechaLocalISO(subDays(parseISO(hasta), DIAS_POR_DEFECTO - 1)), hasta };
 }
 
 /** Hora de Madrid, `HH:MM`, de un instante ISO. */

@@ -22,9 +22,9 @@ describe("instanteMadrid", () => {
 });
 
 describe("rangoConsulta", () => {
-  it("sin fechas acaba hoy, para no traer los viajes futuros", () => {
+  it("sin fechas abarca los últimos 30 días y acaba hoy, sin los viajes futuros", () => {
     expect(rangoConsulta({ fechaDesde: undefined, fechaHasta: undefined }, AHORA)).toEqual({
-      desde: null,
+      desde: "2026-11-22",
       hasta: "2026-12-21",
     });
   });
