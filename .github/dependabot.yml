@@ -15,9 +15,14 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # Se exigen entre sí: por separado no se pueden instalar.
+      react:
+        patterns: [react, react-dom, "@types/react", "@types/react-dom", react-leaflet]
+      eslint:
+        patterns: [eslint, "@eslint/*", "eslint-plugin-*", typescript-eslint]
       frontend:
         patterns: ["*"]
-        # Las versiones mayores suelen exigir cambios: cada una en su PR.
+        # Las demás versiones mayores suelen exigir cambios: cada una en su PR.
         update-types: [minor, patch]
 
   - package-ecosystem: docker

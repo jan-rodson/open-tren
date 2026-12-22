@@ -104,7 +104,11 @@ const ESPERA_MS = 500;
 
 function CampoNumero({ valor, onCambio }: { valor: string | null; onCambio: (numero: string | null) => void }) {
   const [texto, setTexto] = useState(valor ?? "");
-  useEffect(() => setTexto(valor ?? ""), [valor]);
+  const [anterior, setAnterior] = useState(valor);
+  if (valor !== anterior) {
+    setAnterior(valor);
+    setTexto(valor ?? "");
+  }
   useEffect(() => {
     if (texto === (valor ?? "")) return;
     const espera = setTimeout(() => onCambio(texto || null), ESPERA_MS);
