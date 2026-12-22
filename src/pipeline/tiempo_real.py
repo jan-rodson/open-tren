@@ -53,7 +53,7 @@ def procesar_tiempo_real(
     *,
     guardar_snapshot: bool = True,
     reiniciar_ausentes: bool = True,
-    base_path: Path = RAW_DATA_DIR,
+    base_path: Path | None = None,
 ) -> ResultadoTiempoReal:
     """Guarda el feed y actualiza los retrasos.
 
@@ -68,14 +68,14 @@ def procesar_tiempo_real(
         reiniciar_ausentes: Si se tienen en cuenta los viajes que faltan del feed (ver
             `reiniciar_ausentes` del almacenamiento). Debe ser False al reprocesar un snapshot
             antiguo, que borraría retrasos posteriores a él.
-        base_path: Directorio base de los snapshots.
+        base_path: Directorio base de los snapshots. Por defecto, `RAW_DATA_DIR`.
 
     Returns:
         Resultado con los contadores de la captura.
     """
     snapshot: Path | None = None
     if guardar_snapshot:
-        snapshot = save_snapshot(datos, timestamp, "tiempo_real", base_path)
+        snapshot = save_snapshot(datos, timestamp, "tiempo_real", base_path or RAW_DATA_DIR)
         logger.info("Snapshot guardado en %s", snapshot)
 
     actualizaciones = GtfsRtLoader.parsear_feed(datos)
