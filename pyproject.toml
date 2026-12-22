@@ -28,6 +28,10 @@ target-version = "py312"
 select = ["E", "F", "I", "N", "W"]
 ignore = ["E501"]
 
+[tool.ruff.format]
+# Los ejemplos de la documentación se escriben a mano.
+exclude = ["*.md"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src"]
 
