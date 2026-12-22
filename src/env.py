@@ -2,12 +2,14 @@
 
 Las variables cuyo valor en `.env.example` es `cambiar` se sustituyen por un valor
 aleatorio. `ANON_KEY` y `SERVICE_ROLE_KEY` son JWT HS256 firmados con el `JWT_SECRET`
-generado, que es el formato que espera Supabase auto-alojado.
+generado, que es el formato que espera PostgREST.
 
 Uso::
 
-    python scripts/gen_env.py            # crea .env (no pisa uno existente)
-    python scripts/gen_env.py --force    # reemplaza .env existente
+    python3 -m src.env            # crea .env (no pisa uno existente)
+    python3 -m src.env --force    # reemplaza .env existente
+
+Solo usa la biblioteca estándar: en un servidor no hace falta instalar nada más.
 """
 
 import argparse
@@ -79,13 +81,6 @@ def generar_env(plantilla: Path = PLANTILLA, destino: Path = DESTINO, force: boo
         "JWT_SECRET": lambda: jwt_secret,
         "ANON_KEY": lambda: _jwt(jwt_secret, "anon"),
         "SERVICE_ROLE_KEY": lambda: _jwt(jwt_secret, "service_role"),
-        "SECRET_KEY_BASE": lambda: _aleatorio(64),
-        "VAULT_ENC_KEY": lambda: _aleatorio(16),
-        "PG_META_CRYPTO_KEY": lambda: _aleatorio(24),
-        "DASHBOARD_PASSWORD": lambda: _aleatorio(12),
-        "POOLER_TENANT_ID": lambda: _aleatorio(12),
-        "S3_PROTOCOL_ACCESS_KEY_ID": lambda: _aleatorio(16),
-        "S3_PROTOCOL_ACCESS_KEY_SECRET": lambda: _aleatorio(32),
     }
 
     lineas: list[str] = []

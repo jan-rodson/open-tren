@@ -132,6 +132,8 @@ la ingesta automática.
 
 ## ADR-007: Supabase auto-alojado en el mismo compose
 
+> **Cambiado en parte por ADR-018**: de Supabase solo quedan PostgreSQL y PostgREST.
+
 **Contexto**: El proyecto Supabase en la nube usado para desarrollo dejó de
 resolver y la consigna es desplegar todo con `docker compose up`.
 
@@ -466,5 +468,51 @@ destino del tren, que quien compra un billete entre dos paradas intermedias no c
 - Con un mes de datos (20.000 trenes, 5 MB) la búsqueda sin filtros tarda entre 1 y 3 s, según el
   equipo; con filtros, menos de 1 s. La función tiene un límite propio de 15 s, en lugar de los
   3 s de `anon`. Para periodos de muchos meses habría que volver a resumir.
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-018: Una sola puerta de entrada de solo lectura y sin los servicios de Supabase que no se usan
+
+**Contexto**: Para publicar el dashboard hacía falta HTTPS, copias y proteger la API. El stack tenía
+13 servicios, siete de ellos sin uso (Auth, Realtime, Storage, imgproxy, meta, Studio y Supavisor), y
+exponía Kong con el panel de administración y la API completa: quien tuviera la clave de servicio
+podía escribir desde internet, y nada limitaba las consultas caras.
+
+**Decisión**:
+
+- De Supabase quedan PostgreSQL y PostgREST. Se quita también Kong: el nginx que ya sirve la web
+  hace de puerta de entrada.
+- El puerto 80 de nginx es lo único que se publica en internet: la web y la API de solo lectura.
+  Rechaza lo que no sea GET o HEAD y quita `Authorization`, así que PostgREST atiende siempre como
+  `anon`. Una clave de servicio filtrada no sirve de nada desde fuera.
+- La ingesta y las herramientas locales usan otro puerto, publicado solo en `127.0.0.1`.
+- Límite de peticiones por visitante y caché corta en nginx. Las funciones se piden por GET para que
+  la caché sirva: la búsqueda de un mes baja de casi 1 s a 20 ms cuando alguien la acaba de hacer.
+- HTTPS con Caddy, en el mismo `compose.yaml` y activado por perfil: local y servidor solo se
+  distinguen en el `.env`.
+- Copia diaria con `pg_dump`, comprobada al hacerla, y opcionalmente fuera del equipo con rclone. La
+  CI hace una copia, borra los datos y la restaura en cada PR.
+- La ingesta y las copias llaman a una dirección externa mientras funcionan. Así también se detecta
+  que el servidor entero se ha caído.
+
+**Alternativas**:
+
+- Dejar Kong y proteger Studio: más memoria, más imágenes que actualizar y un panel de
+  administración en internet para nada.
+- Supabase en la nube o Amplify: varias veces más caro y la ingesta, que corre cada 30 s, seguiría
+  necesitando un servidor.
+- Publicar imágenes y desplegar solo al fusionar: sin servidor aún no se puede probar. Con uno, se
+  actualiza con `make desplegar`.
+
+**Consecuencias**:
+
+- El stack pasa de 13 a 6 servicios (7 en el servidor) y usa unos 300 MB de memoria.
+- Los datos se conservan al actualizar: el volumen y los roles de la base son los mismos.
+- Ya no hay Studio; se consulta con `make psql`.
+- Los datos que ve un visitante pueden ir 10 s por detrás, o un minuto en la búsqueda.
+- Tras la red de Docker por defecto, los visitantes IPv6 compartirían el límite. Por eso el dominio
+  solo se publica en IPv4.
 
 **Fecha**: 22 de diciembre de 2026

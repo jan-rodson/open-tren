@@ -53,14 +53,19 @@ describe("useBusqueda", () => {
     const { result } = renderHook(() => useBusqueda(filtros), { wrapper: envoltorio() });
 
     await waitFor(() => expect(result.current.data).toEqual(encontrado));
-    expect(rpc).toHaveBeenCalledExactlyOnceWith("buscar_trenes", {
-      p_desde: "2026-02-18",
-      p_hasta: "2026-02-25",
-      p_origen: MADRID.parada_id,
-      p_destino: SEVILLA.parada_id,
-      p_tipo: "AVE",
-      p_numero: "3162",
-    });
+    // Con otro método que no sea GET, nginx rechaza la petición.
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "buscar_trenes",
+      {
+        p_desde: "2026-02-18",
+        p_hasta: "2026-02-25",
+        p_origen: MADRID.parada_id,
+        p_destino: SEVILLA.parada_id,
+        p_tipo: "AVE",
+        p_numero: "3162",
+      },
+      { get: true },
+    );
   });
 });
 
@@ -77,5 +82,6 @@ describe("useDestinos", () => {
 
     await waitFor(() => expect(result.current.data).toEqual(new Set([SEVILLA.parada_id])));
     expect(rpc.mock.calls[0][1].p_origen).toBe(MADRID.parada_id);
+    expect(rpc.mock.calls[0][2]).toEqual({ get: true });
   });
 });

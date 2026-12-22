@@ -23,7 +23,8 @@ COPY src ./src
 COPY scripts ./scripts
 COPY supabase ./supabase
 
-RUN useradd --create-home --uid 10001 app
+# El volumen de la ingesta hereda el dueño de esta carpeta: sin ella sería de root.
+RUN useradd --create-home --uid 10001 app && install -d -o app /app/data
 USER app
 
 CMD ["python", "scripts/ingestar.py"]

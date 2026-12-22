@@ -8,7 +8,7 @@ Open Tren captura datos de puntualidad ferroviaria de Renfe (GTFS-RT, avisos y
 GTFS estático), los guarda en PostgreSQL y los muestra en un dashboard React con
 un mapa de trenes en vivo.
 Todo el proyecto vive en este repo y se despliega con un solo
-`docker compose up`: frontend, ingesta programada y Supabase auto-alojado.
+`docker compose up`: frontend, ingesta programada y base de datos (PostgreSQL y PostgREST).
 
 ## Comandos
 
@@ -34,9 +34,10 @@ cd frontend && npm run build            # build de producción
 make check                              # Todo lo anterior
 make up                                 # Levantar el stack completo
 make gen-env                            # Crear .env con claves generadas
+make psql                               # Consola SQL de la base
+make copia                              # Copia de la base en ./copias (make restaurar COPIA=...)
 
 # Ejecución manual de la ingesta (requiere .env)
-uv run python scripts/gen_env.py
 uv run python scripts/procesar_tiempo_real.py
 uv run python scripts/capturar_avisos.py
 uv run python scripts/procesar_gtfs_static.py
@@ -52,17 +53,20 @@ uv run --with osmium python scripts/generar_trazados.py --gtfs <zip o carpeta>
 
 ```
 open-tren/
-├── compose.yaml          # Stack completo: front, ingesta y Supabase
+├── compose.yaml          # Stack completo: front, ingesta, base, copias y HTTPS
 ├── Dockerfile            # Imagen Python (ingesta y migraciones)
 ├── .env.example          # Plantilla de variables del compose
 ├── frontend/             # Dashboard React/Vite (subtree del repo Lovable)
 │   ├── Dockerfile        # Build Node + nginx
-│   ├── nginx.conf        # SPA con fallback y /env.js sin caché
+│   ├── nginx.conf        # Web, API pública de solo lectura (80) y API interna (8000)
 │   └── docker-entrypoint.d/40-envjs.sh  # Inyecta window.__ENV__
 ├── supabase/
 │   ├── config.toml
 │   └── migrations/       # Esquema versionado
-├── deploy/supabase/      # Configuración de Supabase auto-alojado
+├── deploy/
+│   ├── Caddyfile         # HTTPS en el servidor (perfil `produccion`)
+│   ├── copias/           # Copia diaria de la base, local y externa
+│   └── supabase/         # Contraseña del rol de PostgREST
 ├── scripts/              # Entry points ejecutables
 │   ├── gen_env.py
 │   ├── ingestar.py
@@ -81,8 +85,9 @@ open-tren/
 │   ├── processors/       # Parseo (GTFS-RT, posiciones, GTFS, trip_id) y trazados
 │   ├── pipeline/         # Capturas, programador periódico y recuperación de huecos
 │   └── storage/          # Snapshots, migraciones y cliente Supabase
-├── tests/                # pytest (fetchers, processors, pipeline, storage...)
+├── tests/                # pytest (fetchers, processors, pipeline, storage, despliegue...)
 ├── docs/
+│   ├── despliegue.md     # Guía para publicarlo en un servidor
 │   ├── steering/         # Normas y guías técnicas
 │   └── investigacion/    # Informes (p. ej. filtrado GTFS-RT)
 └── data/                 # Datos locales (gitignored)
@@ -102,6 +107,10 @@ open-tren/
   funciones de la ingesta (`cargar_dia`, `actualizar_delays`,
   `reiniciar_delays_ausentes`, `actualizar_posiciones`, `agrupar_numeros` y
   `calcular_retrasos`).
+- **Lo público pasa por nginx**: el puerto 80 de `front` es lo único que se abre a internet (a
+  través de Caddy) y solo deja leer. No publicar otros puertos fuera de `127.0.0.1` ni añadir
+  escrituras a la API pública; ver ADR-018. Las consultas nuevas del frontend a funciones van con
+  `{ get: true }`.
 - **Trenes sin datos**: Renfe no informa de un tercio de los viajes del GTFS. Un retraso 0 solo
   significa puntual si `circulaciones.con_datos` es verdadero; ver ADR-016.
 - **Un tren, varios números**: el mismo tren se vende con varios. Para contarlo una vez hay que

@@ -42,7 +42,7 @@ def _leer(ruta: Path) -> dict[str, str]:
 def _plantilla_minima(ruta: Path) -> Path:
     ruta.write_text(
         "POSTGRES_PASSWORD=cambiar\nJWT_SECRET=cambiar\nANON_KEY=cambiar\n"
-        "SERVICE_ROLE_KEY=cambiar\nKONG_HTTP_PORT=8000\n# comentario\n",
+        "SERVICE_ROLE_KEY=cambiar\nFRONTEND_PORT=8080\n# comentario\n",
         encoding="utf-8",
     )
     return ruta
@@ -57,7 +57,7 @@ def test_generar_env_rellena_los_marcadores(tmp_path: Path):
 
     valores = _leer(destino)
     assert "cambiar" not in valores.values()
-    assert valores["KONG_HTTP_PORT"] == "8000"
+    assert valores["FRONTEND_PORT"] == "8080"
     assert len(valores["POSTGRES_PASSWORD"]) == 48
 
 

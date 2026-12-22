@@ -10,6 +10,9 @@ import { Filters, Parada, RetrasoTramo, Ruta, Viaje } from "@/types/train";
  */
 export const INTERVALO_RECARGA_MS = 5 * 60 * 1000;
 
+/** nginx solo deja pasar peticiones GET, que además puede guardar en caché. */
+const SOLO_LECTURA = { get: true };
+
 export function useRutas() {
   return useQuery({
     queryKey: ["rutas"],
@@ -38,11 +41,11 @@ export function useDestinos({ origen, fechaDesde, fechaHasta }: Filters) {
     queryKey: ["destinos", origen?.parada_id, desde, hasta],
     enabled: origen !== null,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("destinos_desde", {
-        p_origen: origen!.parada_id,
-        p_desde: desde,
-        p_hasta: hasta,
-      });
+      const { data, error } = await supabase.rpc(
+        "destinos_desde",
+        { p_origen: origen!.parada_id, p_desde: desde, p_hasta: hasta },
+        SOLO_LECTURA,
+      );
       if (error) throw error;
       return new Set(data);
     },
@@ -63,14 +66,18 @@ export function useBusqueda(filters: Filters) {
     refetchInterval: INTERVALO_RECARGA_MS,
     queryFn: async (): Promise<Busqueda> => {
       const { desde, hasta } = rangoConsulta(filters);
-      const { data, error } = await supabase.rpc("buscar_trenes", {
-        p_desde: desde,
-        p_hasta: hasta,
-        p_origen: filters.origen?.parada_id,
-        p_destino: filters.destino?.parada_id,
-        p_tipo: filters.tipoServicio ?? undefined,
-        p_numero: filters.numero ?? undefined,
-      });
+      const { data, error } = await supabase.rpc(
+        "buscar_trenes",
+        {
+          p_desde: desde,
+          p_hasta: hasta,
+          p_origen: filters.origen?.parada_id,
+          p_destino: filters.destino?.parada_id,
+          p_tipo: filters.tipoServicio ?? undefined,
+          p_numero: filters.numero ?? undefined,
+        },
+        SOLO_LECTURA,
+      );
       if (error) throw error;
       return data as unknown as Busqueda;
     },

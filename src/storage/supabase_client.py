@@ -101,12 +101,7 @@ class SupabaseStorage:
         Returns:
             Número de rutas procesadas.
         """
-        total = 0
-        for lote in _lotes(rutas):
-            datos = [r.model_dump() for r in lote]
-            resultado = self.client.table("rutas").upsert(datos, on_conflict="route_id").execute()
-            total += len(resultado.data or [])
-        return total
+        return self._upsert("rutas", rutas, "route_id")
 
     def upsert_paradas(self, paradas: Sequence[Parada]) -> int:
         """Inserta o actualiza estaciones por `parada_id`.
@@ -114,13 +109,16 @@ class SupabaseStorage:
         Returns:
             Número de paradas procesadas.
         """
+        return self._upsert("paradas", paradas, "parada_id")
+
+    def _upsert(self, tabla: str, filas: Sequence[BaseModel], clave: str) -> int:
+        """Inserta o actualiza `filas` por lotes y devuelve cuántas se han procesado."""
         total = 0
-        for lote in _lotes(paradas):
-            datos = [p.model_dump() for p in lote]
-            resultado = (
-                self.client.table("paradas").upsert(datos, on_conflict="parada_id").execute()
-            )
-            total += len(resultado.data or [])
+        for lote in _lotes(filas):
+            datos = [fila.model_dump() for fila in lote]
+            # supabase-py no da un tipo completo a `upsert` ni a su resultado.
+            consulta = cast(Any, self.client.table(tabla)).upsert(datos, on_conflict=clave)
+            total += len(consulta.execute().data or [])
         return total
 
     def cargar_circulaciones(self, viajes: Sequence[Viaje]) -> int:
