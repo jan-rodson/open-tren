@@ -1,5 +1,5 @@
 import { getDelaySeverity } from "@/lib/train-utils";
-import { Horario, Observacion, Parada, Posicion } from "@/types/train";
+import { Filters, Horario, Observacion, Parada, Posicion } from "@/types/train";
 
 /** Latitud y longitud en grados. */
 export type Punto = [number, number];
@@ -25,9 +25,11 @@ export interface ParadaSeguida {
   estado: "pasada" | "proxima" | "pendiente";
   /** Minutos de retraso, o `null` si no se sabe. */
   retraso: number | null;
+  /** Si el retraso se deduce del de las paradas de alrededor. */
+  estimado: boolean;
 }
 
-/** Tramo del recorrido, con el retraso con el que se hizo. */
+/** Tramo del recorrido, con el retraso al llegar o, si aún no se ha hecho, con el previsto. */
 export interface Tramo {
   puntos: Punto[];
   recorrido: boolean;
@@ -85,7 +87,8 @@ export function viaEntre(trazados: Trazados, origen: Parada, destino: Parada): P
  * Paradas de un tren con el retraso con el que pasó por cada una.
  *
  * El feed solo informa de la próxima parada, así que la última observación de cada una es el
- * retraso con el que se llegó. Las que se pasaron sin que diera tiempo a observarlas quedan sin él.
+ * retraso con el que se llegó. Las que se pasaron sin observar se estiman si están entre dos
+ * observadas; si no, quedan sin retraso.
  */
 export function seguirParadas(
   horarios: Horario[],
@@ -112,31 +115,69 @@ export function seguirParadas(
     proxima = horarios.findIndex((h) => !yaPaso(h.salida, ultimoRetraso));
   }
 
+  const observados = horarios.map(({ parada_id }, i) => {
+    const retraso = i <= proxima ? retrasos.get(parada_id) : undefined;
+    return retraso === undefined ? null : minutosRetraso(retraso);
+  });
   return horarios.map(({ orden, llegada, salida, paradas }, i) => {
-    const retraso = i <= proxima ? retrasos.get(paradas.parada_id) : undefined;
+    const estimacion = observados[i] === null ? interpolar(observados, i) : null;
     return {
       orden,
       parada: paradas,
       llegada,
       salida,
       estado: i < proxima ? "pasada" : i === proxima ? "proxima" : "pendiente",
-      retraso: retraso === undefined ? null : minutosRetraso(retraso),
+      retraso: observados[i] ?? estimacion,
+      estimado: estimacion !== null,
     };
   });
 }
 
+/** Valor intermedio entre los conocidos a ambos lados de `i`, o `null` si falta alguno. */
+function interpolar(valores: (number | null)[], i: number): number | null {
+  let antes = i;
+  while (antes >= 0 && valores[antes] === null) antes--;
+  let despues = i;
+  while (despues < valores.length && valores[despues] === null) despues++;
+  if (antes < 0 || despues === valores.length) return null;
+
+  const inicial = valores[antes]!;
+  return Math.round(inicial + ((valores[despues]! - inicial) * (i - antes)) / (despues - antes));
+}
+
 /** Recorrido de un tren, partido en los tramos entre sus paradas. */
 export function tramosRecorrido(paradas: ParadaSeguida[], trazados: Trazados): Tramo[] {
-  return paradas.slice(1).map((destino, i) => ({
-    puntos: viaEntre(trazados, paradas[i].parada, destino.parada),
-    recorrido: destino.estado === "pasada",
-    retraso: destino.estado === "pasada" ? destino.retraso : null,
-  }));
+  const previsto = paradas.find((p) => p.estado === "proxima")?.retraso ?? null;
+  return paradas.slice(1).map((destino, i) => {
+    const recorrido = destino.estado === "pasada";
+    return {
+      puntos: viaEntre(trazados, paradas[i].parada, destino.parada),
+      recorrido,
+      retraso: recorrido ? destino.retraso : previsto,
+    };
+  });
 }
 
 /** Severidad del retraso de un vehículo, o `null` si su tren no está en los horarios. */
 export function severidadPosicion({ circulaciones }: Posicion): Severidad | null {
   return circulaciones ? getDelaySeverity(minutosRetraso(circulaciones.delay_segundos)) : null;
+}
+
+/** Posiciones de los trenes que cumplen los filtros de origen, destino y tipo de servicio. */
+export function filtrarPosiciones(
+  posiciones: Posicion[],
+  { origen, destino, tipoServicio }: Pick<Filters, "origen" | "destino" | "tipoServicio">,
+): Posicion[] {
+  if (!origen && !destino && !tipoServicio) return posiciones;
+  return posiciones.filter(({ circulaciones }) => {
+    const ruta = circulaciones?.rutas;
+    return (
+      ruta &&
+      (!origen || ruta.origen_nombre === origen) &&
+      (!destino || ruta.destino_nombre === destino) &&
+      (!tipoServicio || ruta.tipo_servicio === tipoServicio)
+    );
+  });
 }
 
 /** Descarta las posiciones que ya no dicen dónde está el tren. */

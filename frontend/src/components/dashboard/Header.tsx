@@ -4,11 +4,6 @@ import { useTheme } from "next-themes";
 import { NavLink } from "@/components/NavLink";
 import { Button } from "@/components/ui/button";
 
-const PAGINAS = [
-  { ruta: "/", nombre: "Dashboard" },
-  { ruta: "/mapa", nombre: "Mapa" },
-];
-
 interface HeaderProps {
   onGeneratePdf?: () => void;
   pdfLoading?: boolean;
@@ -62,16 +57,13 @@ export function Header({ onGeneratePdf, pdfLoading, onResetFilters }: HeaderProp
             </Button>
           )}
           <nav className="hidden md:flex items-center gap-6">
-            {PAGINAS.map(({ ruta, nombre }) => (
-              <NavLink
-                key={ruta}
-                to={ruta}
-                className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
-                activeClassName="text-foreground"
-              >
-                {nombre}
-              </NavLink>
-            ))}
+            <NavLink
+              to="/"
+              className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors"
+              activeClassName="text-foreground"
+            >
+              Dashboard
+            </NavLink>
           </nav>
           <button
             className="md:hidden text-muted-foreground hover:text-foreground"
@@ -85,17 +77,14 @@ export function Header({ onGeneratePdf, pdfLoading, onResetFilters }: HeaderProp
 
       {mobileMenuOpen && (
         <nav className="md:hidden flex flex-col gap-2 pt-4 pb-1">
-          {PAGINAS.map(({ ruta, nombre }) => (
-            <NavLink
-              key={ruta}
-              to={ruta}
-              className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-1"
-              activeClassName="text-foreground"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              {nombre}
-            </NavLink>
-          ))}
+          <NavLink
+            to="/"
+            className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground hover:text-foreground transition-colors py-1"
+            activeClassName="text-foreground"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            Dashboard
+          </NavLink>
         </nav>
       )}
     </header>

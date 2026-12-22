@@ -49,6 +49,6 @@ describe("TrainsTable", () => {
   it("enlaza cada tren con su recorrido en el mapa", () => {
     render(<TrainsTable data={trenes(1)} isLoading={false} />, { wrapper: MemoryRouter });
 
-    expect(screen.getByRole("link", { name: "T0" })).toHaveAttribute("href", "/mapa?tren=T0&fecha=2026-12-21");
+    expect(screen.getByRole("link", { name: "T0" })).toHaveAttribute("href", "/?tren=T0&fecha=2026-12-21");
   });
 });

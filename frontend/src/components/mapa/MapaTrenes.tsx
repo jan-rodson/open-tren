@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { minutosRetraso, ParadaSeguida, severidadPosicion, Tramo } from "@/lib/mapa";
 import { getDelaySeverity } from "@/lib/train-utils";
@@ -51,6 +51,19 @@ function AjusteTamano() {
   return null;
 }
 
+/** El mapa está en mitad de la página: la rueda solo hace zoom después de pulsar en él. */
+function ZoomConRueda() {
+  const mapa = useMapEvents({
+    click: () => mapa.scrollWheelZoom.enable(),
+    mouseout: () => mapa.scrollWheelZoom.disable(),
+  });
+  return null;
+}
+
+/** Color de un tramo o de una parada; sin dato, el del texto, que destaca sobre el mapa gris. */
+const colorRetraso = (retraso: number | null) =>
+  retraso === null ? "hsl(var(--foreground))" : aspecto(getDelaySeverity(retraso)).color;
+
 const textoRetraso = (minutos: number) => (minutos > 0 ? `+${minutos} min` : "En hora");
 
 export function MapaTrenes({ posiciones, seleccion, paradas, tramos, onSeleccionar }: MapaTrenesProps) {
@@ -62,7 +75,7 @@ export function MapaTrenes({ posiciones, seleccion, paradas, tramos, onSeleccion
 
   return (
     // `isolate`: los z-index de Leaflet taparían los menús desplegables.
-    <MapContainer bounds={PENINSULA} className="mapa isolate h-full w-full">
+    <MapContainer bounds={PENINSULA} scrollWheelZoom={false} className="mapa isolate h-full w-full">
       <TileLayer
         className="mapa-teselas"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -70,29 +83,33 @@ export function MapaTrenes({ posiciones, seleccion, paradas, tramos, onSeleccion
         attribution='© <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>'
       />
       <AjusteTamano />
+      <ZoomConRueda />
       <Encuadre clave={clave} paradas={paradas} />
 
+      {/* Un borde del color del fondo separa el recorrido de las vías del mapa. */}
+      <Polyline
+        key={`${clave}-borde`}
+        positions={tramos.map(({ puntos }) => puntos)}
+        interactive={false}
+        pathOptions={{ color: "hsl(var(--background))", weight: 10 }}
+      />
       {tramos.map(({ puntos, recorrido, retraso }, i) => (
         <Polyline
           key={`${clave}-${i}`}
           positions={puntos}
           interactive={false}
-          pathOptions={{
-            color: aspecto(retraso === null ? null : getDelaySeverity(retraso)).color,
-            weight: recorrido ? 4 : 2.5,
-            dashArray: recorrido ? undefined : "2 6",
-          }}
+          pathOptions={{ color: colorRetraso(retraso), weight: 5, opacity: recorrido ? 1 : 0.45 }}
         />
       ))}
-      {paradas.map(({ orden, parada, estado, retraso }) => (
+      {paradas.map(({ orden, parada, estado, retraso, estimado }) => (
         <CircleMarker
           key={`${clave}-${orden}`}
           center={[parada.latitud, parada.longitud]}
-          radius={4}
+          radius={4.5}
           pathOptions={{
             color: "hsl(var(--foreground))",
             weight: 1.5,
-            fillColor: estado === "pasada" ? "hsl(var(--foreground))" : "hsl(var(--background))",
+            fillColor: estado === "pasada" ? colorRetraso(retraso) : "hsl(var(--background))",
             fillOpacity: 1,
           }}
         >
@@ -102,6 +119,7 @@ export function MapaTrenes({ posiciones, seleccion, paradas, tramos, onSeleccion
               <div>
                 {textoRetraso(retraso)}
                 {estado === "proxima" && " (previsto)"}
+                {estimado && " (estimado)"}
               </div>
             )}
           </Tooltip>

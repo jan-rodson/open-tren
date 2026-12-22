@@ -3,7 +3,8 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MapaTrenesProps } from "@/components/mapa/MapaTrenes";
 import { circulacion, horarios, posicion } from "@/test/datos";
-import Mapa from "./Mapa";
+import { Filters } from "@/types/train";
+import SeccionMapa from "./SeccionMapa";
 
 const dobles = vi.hoisted(() => ({
   posiciones: {} as Record<string, unknown>,
@@ -41,14 +42,22 @@ const POSICIONES = [
   posicion({ vehiculo_id: "V3", codigo_tren: "9999", fecha: null, circulaciones: null, capturado_en: "2026-12-21T09:49:30Z" }),
 ];
 
-const abrir = (url = "/mapa") =>
+const SIN_FILTROS: Filters = {
+  origen: null,
+  destino: null,
+  fechaDesde: undefined,
+  fechaHasta: undefined,
+  tipoServicio: null,
+};
+
+const abrir = (url = "/", filtros: Partial<Filters> = {}) =>
   render(
     <MemoryRouter initialEntries={[url]}>
-      <Mapa />
+      <SeccionMapa filters={{ ...SIN_FILTROS, ...filtros }} />
     </MemoryRouter>,
   );
 
-describe("Mapa", () => {
+describe("SeccionMapa", () => {
   beforeEach(() => {
     dobles.posiciones = { data: POSICIONES, dataUpdatedAt: AHORA, isLoading: false, isError: false };
     dobles.detalle = {
@@ -105,7 +114,7 @@ describe("Mapa", () => {
       dataUpdatedAt: AHORA,
       isError: false,
     };
-    abrir("/mapa?tren=00190&fecha=2026-12-21");
+    abrir("/?tren=00190&fecha=2026-12-21");
 
     expect(screen.getByText(/No hay paradas guardadas/)).toBeInTheDocument();
   });
@@ -116,11 +125,12 @@ describe("Mapa", () => {
       dataUpdatedAt: AHORA,
       isError: false,
     };
-    abrir("/mapa?tren=00190&fecha=2026-12-21");
+    abrir("/?tren=00190&fecha=2026-12-21");
 
     expect(screen.getByText("Cancelado")).toBeInTheDocument();
     expect(screen.queryByText("sin dato")).not.toBeInTheDocument();
     expect(screen.queryByText("próxima")).not.toBeInTheDocument();
+    expect(dobles.mapa.tramos.some((t) => t.recorrido)).toBe(false);
   });
 
   it("no pinta trenes con posiciones antiguas", () => {
@@ -129,6 +139,21 @@ describe("Mapa", () => {
 
     expect(screen.getByText(/no hay trenes con posición conocida/)).toBeInTheDocument();
     expect(dobles.mapa.posiciones).toEqual([]);
+  });
+
+  it("aplica los filtros sin esconder el tren elegido", () => {
+    abrir("/?tren=00190&fecha=2026-12-21", { tipoServicio: "ALVIA" });
+    expect(dobles.mapa.posiciones.map((p) => p.vehiculo_id)).toEqual(["V2", "V1"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Todos los trenes" }));
+    expect(screen.getByText("1 tren en circulación")).toBeInTheDocument();
+    expect(dobles.mapa.posiciones.map((p) => p.vehiculo_id)).toEqual(["V2"]);
+  });
+
+  it("distingue que ningún tren cumpla los filtros de que no haya trenes", () => {
+    abrir("/", { origen: "Badajoz" });
+
+    expect(screen.getByText(/coincide con los filtros/)).toBeInTheDocument();
   });
 
   it("avisa si fallan las posiciones", () => {

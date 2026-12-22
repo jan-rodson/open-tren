@@ -64,7 +64,7 @@ export function PanelTren({ tren, detalle, paradas, isError, onVolver }: PanelTr
               <p className="text-sm text-muted-foreground">Aún no hay retrasos registrados en este viaje.</p>
             ))}
           <ol>
-            {paradas.map(({ orden, parada, llegada, salida, estado, retraso }) => (
+            {paradas.map(({ orden, parada, llegada, salida, estado, retraso, estimado }) => (
               <li
                 key={orden}
                 className={cn(
@@ -82,7 +82,7 @@ export function PanelTren({ tren, detalle, paradas, isError, onVolver }: PanelTr
                   )}
                 </span>
                 {cancelado ? null : retraso !== null ? (
-                  <Retraso minutos={retraso} />
+                  <Retraso minutos={retraso} estimado={estimado} />
                 ) : (
                   estado === "pasada" && <span className="text-muted-foreground">sin dato</span>
                 )}

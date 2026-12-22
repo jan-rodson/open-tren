@@ -54,7 +54,7 @@ export function getDelaySeverity(delayMin: number): "ok" | "warn" | "severe" {
   return "severe";
 }
 
-/** Página del mapa con ese tren seleccionado. */
+/** Página principal con ese tren elegido en el mapa. */
 export function enlaceMapa({ codigo_tren, fecha }: ClaveTren): string {
-  return `/mapa?${new URLSearchParams({ tren: codigo_tren, fecha })}`;
+  return `/?${new URLSearchParams({ tren: codigo_tren, fecha })}`;
 }

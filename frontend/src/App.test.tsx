@@ -7,6 +7,8 @@ vi.mock("@/hooks/use-train-data", () => ({
   useCirculaciones: () => ({ data: [], isLoading: true, isError: false, dataUpdatedAt: 0 }),
 }));
 
+vi.mock("@/components/mapa/SeccionMapa", () => ({ default: () => null }));
+
 vi.stubGlobal(
   "ResizeObserver",
   class {

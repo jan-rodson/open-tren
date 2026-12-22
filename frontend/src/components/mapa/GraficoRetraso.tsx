@@ -66,6 +66,7 @@ export function GraficoRetraso({ paradas }: { paradas: ParadaSeguida[] }) {
                   <p className="font-semibold">
                     {parada.retraso > 0 ? `+${parada.retraso} min` : "En hora"}
                     {parada.estado === "proxima" && " (previsto)"}
+                    {parada.estimado && " (estimado)"}
                   </p>
                   <p className="text-muted-foreground">
                     {parada.parada.nombre} · {horaMadrid(parada.llegada)}

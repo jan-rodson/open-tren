@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { lazy, Suspense, useState, useMemo, useCallback } from "react";
 import { Header } from "@/components/dashboard/Header";
 import { FiltersBar } from "@/components/dashboard/FiltersBar";
 import { KpiCards } from "@/components/dashboard/KpiCards";
@@ -14,6 +14,9 @@ import { clasificar, computeFields } from "@/lib/train-utils";
 import { generatePdfReport } from "@/lib/pdf-report";
 import { Filters } from "@/types/train";
 import { toast } from "sonner";
+
+// Aparte del paquete principal: Leaflet pesa y el resto de la página no lo necesita.
+const SeccionMapa = lazy(() => import("@/components/mapa/SeccionMapa"));
 
 const defaultFilters: Filters = {
   origen: null,
@@ -70,6 +73,10 @@ const Index = () => {
         filters={filters}
         onFiltersChange={setFilters}
       />
+      <div className="h-px bg-border mx-6 md:mx-10" />
+      <Suspense fallback={<Skeleton className="mx-6 my-5 h-[640px] md:mx-10" />}>
+        <SeccionMapa filters={filters} />
+      </Suspense>
       <div className="h-px bg-border mx-6 md:mx-10" />
       {isError && (
         <p role="alert" className="px-6 md:px-10 py-3 text-sm text-destructive">

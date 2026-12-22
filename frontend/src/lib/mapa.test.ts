@@ -3,6 +3,7 @@ import { circulacion, horarios, posicion } from "@/test/datos";
 import { Observacion } from "@/types/train";
 import {
   decodificarPolilinea,
+  filtrarPosiciones,
   posicionesRecientes,
   seguirParadas,
   severidadPosicion,
@@ -68,6 +69,21 @@ describe("seguirParadas", () => {
     ]);
   });
 
+  it("estima las paradas que quedan entre dos observadas", () => {
+    const paradas = seguirParadas(
+      horarios(),
+      [observacion("08:55", "00004", 2), observacion("10:05", "00001", 11)],
+      new Date("2026-12-21T10:10:00Z"),
+    );
+
+    expect(paradas.map(({ retraso, estimado }) => [retraso, estimado])).toEqual([
+      [2, false],
+      [5, true],
+      [8, true],
+      [11, false],
+    ]);
+  });
+
   it("da por pasada una parada que no dio tiempo a observar", () => {
     expect(resumen([observacion("10:15", "00001", 0)], "10:20")).toEqual([
       ["pasada", null],
@@ -99,14 +115,14 @@ describe("seguirParadas", () => {
 });
 
 describe("tramosRecorrido", () => {
-  it("solo da retraso a los tramos ya recorridos", () => {
+  it("da a los tramos por recorrer el retraso previsto", () => {
     const observaciones = [observacion("09:25", "00003", 8), observacion("09:45", "00002", 12)];
     const paradas = seguirParadas(horarios(), observaciones, new Date("2026-12-21T09:50:00Z"));
 
     expect(tramosRecorrido(paradas, {}).map(({ recorrido, retraso }) => [recorrido, retraso])).toEqual([
       [true, 8],
-      [false, null],
-      [false, null],
+      [false, 12],
+      [false, 12],
     ]);
   });
 });
@@ -117,6 +133,23 @@ describe("posiciones", () => {
     const antigua = posicion({ capturado_en: "2026-12-21T09:45:00Z" });
 
     expect(posicionesRecientes([reciente, antigua], new Date("2026-12-21T10:01:00Z"))).toEqual([reciente]);
+  });
+
+  it("filtra por ruta y descarta las que no tienen", () => {
+    const sevilla = posicion();
+    const oviedo = posicion({
+      circulaciones: circulacion({
+        rutas: { route_id: "R2", tipo_servicio: "AVE", origen_nombre: "Madrid", destino_nombre: "Oviedo" },
+      }),
+    });
+    const especial = posicion({ circulaciones: null });
+    const todas = [sevilla, oviedo, especial];
+    const filtrar = (filtros: Partial<Parameters<typeof filtrarPosiciones>[1]>) =>
+      filtrarPosiciones(todas, { origen: null, destino: null, tipoServicio: null, ...filtros });
+
+    expect(filtrar({})).toEqual(todas);
+    expect(filtrar({ tipoServicio: "AVE" })).toEqual([sevilla, oviedo]);
+    expect(filtrar({ origen: "Madrid", destino: "Oviedo" })).toEqual([oviedo]);
   });
 
   it("no da por puntual un tren que no está en los horarios", () => {

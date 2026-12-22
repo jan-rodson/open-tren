@@ -22,6 +22,7 @@ vi.mock("@/hooks/use-train-data", () => ({
   useRutas: () => ({ data: [] }),
   useCirculaciones: () => dobles.consulta,
 }));
+vi.mock("@/components/mapa/SeccionMapa", () => ({ default: () => null }));
 vi.mock("@/lib/pdf-report", () => ({ generatePdfReport: dobles.generarPdf }));
 vi.mock("@/components/dashboard/charts/ScatterChart", () => ({ RouteScatterChart: grafico("rutas") }));
 vi.mock("@/components/dashboard/charts/BarChart", () => ({ ServiceBarChart: grafico("servicios") }));
