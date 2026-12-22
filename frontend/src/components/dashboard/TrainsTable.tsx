@@ -1,10 +1,11 @@
 import { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ChevronUp, ChevronDown, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { CirculacionComputed } from "@/types/train";
-import { getDelaySeverity } from "@/lib/train-utils";
+import { enlaceMapa, getDelaySeverity } from "@/lib/train-utils";
 import { cn } from "@/lib/utils";
 
 interface TrainsTableProps {
@@ -95,8 +96,20 @@ export function TrainsTable({ data, isLoading }: TrainsTableProps) {
                 ? "bg-delay-warn"
                 : "bg-delay-severe";
               return (
-                <TableRow key={c.trip_id} className={cn("border-border hover:bg-muted/50", idx % 2 === 1 && "bg-muted/30")}>
-                  <TableCell className="font-mono text-xs">{c.codigo_tren}</TableCell>
+                <TableRow key={`${c.codigo_tren}-${c.fecha}`} className={cn("border-border hover:bg-muted/50", idx % 2 === 1 && "bg-muted/30")}>
+                  <TableCell className="font-mono text-xs">
+                    {c.codigo_tren && c.fecha ? (
+                      <Link
+                        to={enlaceMapa({ codigo_tren: c.codigo_tren, fecha: c.fecha })}
+                        className="underline decoration-border underline-offset-4 hover:decoration-foreground"
+                        title="Ver el recorrido en el mapa"
+                      >
+                        {c.codigo_tren}
+                      </Link>
+                    ) : (
+                      c.codigo_tren
+                    )}
+                  </TableCell>
                   <TableCell className="text-xs">{c.rutas?.origen_nombre}</TableCell>
                   <TableCell className="text-xs">{c.rutas?.destino_nombre}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{c.rutas?.tipo_servicio}</TableCell>

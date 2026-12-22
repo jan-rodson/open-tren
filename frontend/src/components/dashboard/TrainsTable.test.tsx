@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { computeFields } from "@/lib/train-utils";
 import { circulacion } from "@/test/datos";
@@ -13,7 +14,7 @@ const trenes = (total: number) =>
 
 describe("TrainsTable", () => {
   it("vuelve a una página con datos cuando un filtro reduce los resultados", () => {
-    const { rerender } = render(<TrainsTable data={trenes(100)} isLoading={false} />);
+    const { rerender } = render(<TrainsTable data={trenes(100)} isLoading={false} />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByLabelText("Última página"));
     expect(screen.getByText(/5 \/ 5/)).toBeInTheDocument();
 
@@ -28,7 +29,7 @@ describe("TrainsTable", () => {
   it("marca como programado un tren que aún no ha salido", () => {
     const futuro = computeFields(circulacion({ fecha: "2026-12-24" }), AHORA);
 
-    render(<TrainsTable data={[futuro]} isLoading={false} />);
+    render(<TrainsTable data={[futuro]} isLoading={false} />, { wrapper: MemoryRouter });
 
     expect(screen.getByText("Programado")).toBeInTheDocument();
   });
@@ -39,9 +40,15 @@ describe("TrainsTable", () => {
       computeFields(circulacion({ trip_id: "b", cancelado: true, fecha: "2026-12-24" }), AHORA),
     ];
 
-    render(<TrainsTable data={cancelados} isLoading={false} />);
+    render(<TrainsTable data={cancelados} isLoading={false} />, { wrapper: MemoryRouter });
 
     expect(screen.getAllByText("Cancelado")).toHaveLength(2);
     expect(screen.queryByText("Programado")).not.toBeInTheDocument();
+  });
+
+  it("enlaza cada tren con su recorrido en el mapa", () => {
+    render(<TrainsTable data={trenes(1)} isLoading={false} />, { wrapper: MemoryRouter });
+
+    expect(screen.getByRole("link", { name: "T0" })).toHaveAttribute("href", "/mapa?tren=T0&fecha=2026-12-21");
   });
 });

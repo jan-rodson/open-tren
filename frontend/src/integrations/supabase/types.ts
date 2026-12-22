@@ -23,6 +23,7 @@ export type Database = {
           fecha: string
           hora_llegada: string
           hora_salida: string
+          proxima_parada: string | null
           route_id: string | null
           trip_id: string
           updated_at: string
@@ -35,6 +36,7 @@ export type Database = {
           fecha: string
           hora_llegada: string
           hora_salida: string
+          proxima_parada?: string | null
           route_id?: string | null
           trip_id: string
           updated_at?: string
@@ -47,6 +49,7 @@ export type Database = {
           fecha?: string
           hora_llegada?: string
           hora_salida?: string
+          proxima_parada?: string | null
           route_id?: string | null
           trip_id?: string
           updated_at?: string
@@ -58,6 +61,142 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "rutas"
             referencedColumns: ["route_id"]
+          },
+        ]
+      }
+      horarios: {
+        Row: {
+          codigo_tren: string
+          fecha: string
+          llegada: string
+          orden: number
+          parada_id: string
+          salida: string
+        }
+        Insert: {
+          codigo_tren: string
+          fecha: string
+          llegada: string
+          orden: number
+          parada_id: string
+          salida: string
+        }
+        Update: {
+          codigo_tren?: string
+          fecha?: string
+          llegada?: string
+          orden?: number
+          parada_id?: string
+          salida?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "horarios_codigo_tren_fecha_fkey"
+            columns: ["codigo_tren", "fecha"]
+            isOneToOne: false
+            referencedRelation: "circulaciones"
+            referencedColumns: ["codigo_tren", "fecha"]
+          },
+          {
+            foreignKeyName: "horarios_parada_id_fkey"
+            columns: ["parada_id"]
+            isOneToOne: false
+            referencedRelation: "paradas"
+            referencedColumns: ["parada_id"]
+          },
+        ]
+      }
+      observaciones: {
+        Row: {
+          capturado_en: string
+          codigo_tren: string
+          delay_segundos: number
+          fecha: string
+          parada_id: string | null
+        }
+        Insert: {
+          capturado_en: string
+          codigo_tren: string
+          delay_segundos: number
+          fecha: string
+          parada_id?: string | null
+        }
+        Update: {
+          capturado_en?: string
+          codigo_tren?: string
+          delay_segundos?: number
+          fecha?: string
+          parada_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "observaciones_codigo_tren_fecha_fkey"
+            columns: ["codigo_tren", "fecha"]
+            isOneToOne: false
+            referencedRelation: "circulaciones"
+            referencedColumns: ["codigo_tren", "fecha"]
+          },
+        ]
+      }
+      paradas: {
+        Row: {
+          latitud: number
+          longitud: number
+          nombre: string
+          parada_id: string
+        }
+        Insert: {
+          latitud: number
+          longitud: number
+          nombre: string
+          parada_id: string
+        }
+        Update: {
+          latitud?: number
+          longitud?: number
+          nombre?: string
+          parada_id?: string
+        }
+        Relationships: []
+      }
+      posiciones: {
+        Row: {
+          capturado_en: string
+          codigo_tren: string
+          estado: string | null
+          fecha: string | null
+          latitud: number
+          longitud: number
+          parada_id: string | null
+          vehiculo_id: string
+        }
+        Insert: {
+          capturado_en: string
+          codigo_tren: string
+          estado?: string | null
+          fecha?: string | null
+          latitud: number
+          longitud: number
+          parada_id?: string | null
+          vehiculo_id: string
+        }
+        Update: {
+          capturado_en?: string
+          codigo_tren?: string
+          estado?: string | null
+          fecha?: string | null
+          latitud?: number
+          longitud?: number
+          parada_id?: string | null
+          vehiculo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posiciones_codigo_tren_fecha_fkey"
+            columns: ["codigo_tren", "fecha"]
+            isOneToOne: false
+            referencedRelation: "circulaciones"
+            referencedColumns: ["codigo_tren", "fecha"]
           },
         ]
       }
@@ -91,7 +230,15 @@ export type Database = {
     }
     Functions: {
       actualizar_delays: {
-        Args: { p_actualizaciones: Json }
+        Args: { p_actualizaciones: Json; p_ahora: string }
+        Returns: number
+      }
+      actualizar_posiciones: {
+        Args: { p_ahora: string; p_posiciones: Json }
+        Returns: number
+      }
+      cargar_dia: {
+        Args: { p_circulaciones: Json; p_fecha: string; p_horarios: Json }
         Returns: number
       }
       reiniciar_delays_ausentes: {

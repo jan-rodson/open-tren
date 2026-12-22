@@ -14,8 +14,51 @@ export interface Circulacion {
   hora_llegada: string | null;
   delay_segundos: number | null;
   cancelado: boolean;
+  /** Parada a la que iba en la última captura. */
+  proxima_parada: string | null;
   updated_at: string | null;
   rutas: Ruta | null;
+}
+
+export interface Parada {
+  parada_id: string;
+  nombre: string;
+  latitud: number;
+  longitud: number;
+}
+
+/** Paso programado de un tren por una parada. */
+export interface Horario {
+  orden: number;
+  parada_id: string;
+  llegada: string;
+  salida: string;
+  paradas: Parada;
+}
+
+/** Retraso anunciado para la próxima parada en un momento dado. */
+export interface Observacion {
+  capturado_en: string;
+  parada_id: string | null;
+  delay_segundos: number;
+}
+
+/** Última posición conocida de un vehículo. */
+export interface Posicion {
+  vehiculo_id: string;
+  codigo_tren: string;
+  fecha: string | null;
+  latitud: number;
+  longitud: number;
+  capturado_en: string;
+  /** `null` si el tren no está en los horarios publicados (servicios especiales). */
+  circulaciones: Circulacion | null;
+}
+
+/** Lo que identifica a un tren de un día concreto. */
+export interface ClaveTren {
+  codigo_tren: string;
+  fecha: string;
 }
 
 export interface CirculacionComputed extends Circulacion {

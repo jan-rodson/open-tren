@@ -32,3 +32,8 @@ export function rangoConsulta(
   const hoy = instanteMadrid(ahora).slice(0, 10);
   return { desde, hasta: desde !== null && desde > hoy ? desde : hoy };
 }
+
+/** Hora de Madrid, `HH:MM`, de un instante ISO. */
+export function horaMadrid(instante: string): string {
+  return instanteMadrid(new Date(instante)).slice(11, 16);
+}

@@ -1,4 +1,4 @@
-import { Circulacion, CirculacionComputed } from "@/types/train";
+import { Circulacion, CirculacionComputed, ClaveTren } from "@/types/train";
 import { instanteMadrid } from "@/lib/fechas";
 
 const MINUTOS_DIA = 24 * 60;
@@ -52,4 +52,9 @@ export function getDelaySeverity(delayMin: number): "ok" | "warn" | "severe" {
   if (delayMin <= 2) return "ok";
   if (delayMin <= 10) return "warn";
   return "severe";
+}
+
+/** Página del mapa con ese tren seleccionado. */
+export function enlaceMapa({ codigo_tren, fecha }: ClaveTren): string {
+  return `/mapa?${new URLSearchParams({ tren: codigo_tren, fecha })}`;
 }

@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+import { circulacion, horarios, posicion } from "@/test/datos";
+import { Observacion } from "@/types/train";
+import {
+  decodificarPolilinea,
+  posicionesRecientes,
+  seguirParadas,
+  severidadPosicion,
+  tramosRecorrido,
+  viaEntre,
+} from "./mapa";
+
+/** Ejemplo oficial del formato: tres puntos. */
+const POLILINEA = "_p~iF~ps|U_ulLnnqC_mqNvxq`@";
+
+const observacion = (hora: string, parada_id: string | null, minutos: number): Observacion => ({
+  capturado_en: `2026-12-21T${hora}:00Z`,
+  parada_id,
+  delay_segundos: minutos * 60,
+});
+
+const resumen = (observaciones: Observacion[], ahora: string) =>
+  seguirParadas(horarios(), observaciones, new Date(`2026-12-21T${ahora}:00Z`)).map(
+    ({ estado, retraso }) => [estado, retraso],
+  );
+
+describe("decodificarPolilinea", () => {
+  it("decodifica el ejemplo oficial", () => {
+    expect(decodificarPolilinea(POLILINEA)).toEqual([
+      [38.5, -120.2],
+      [40.7, -120.95],
+      [43.252, -126.453],
+    ]);
+  });
+});
+
+describe("viaEntre", () => {
+  const [madrid, toledo] = horarios().map((h) => h.paradas); // 00004 y 00003
+
+  it("invierte el trazado al recorrerlo de la parada mayor a la menor", () => {
+    const trazados = { "00003-00004": POLILINEA };
+
+    expect(viaEntre(trazados, toledo, madrid)[0]).toEqual([38.5, -120.2]);
+    expect(viaEntre(trazados, madrid, toledo)[0]).toEqual([43.252, -126.453]);
+  });
+
+  it("dibuja una recta si no se conoce el trazado", () => {
+    expect(viaEntre({}, madrid, toledo)).toEqual([
+      [40, -4],
+      [39, -4],
+    ]);
+  });
+});
+
+describe("seguirParadas", () => {
+  it("se queda con la última observación de cada parada", () => {
+    const observaciones = [
+      observacion("09:10", "00003", 4),
+      observacion("09:25", "00003", 8),
+      observacion("09:45", "00002", 12),
+    ];
+
+    expect(resumen(observaciones, "09:50")).toEqual([
+      ["pasada", null],
+      ["pasada", 8],
+      ["proxima", 12],
+      ["pendiente", null],
+    ]);
+  });
+
+  it("da por pasada una parada que no dio tiempo a observar", () => {
+    expect(resumen([observacion("10:15", "00001", 0)], "10:20")).toEqual([
+      ["pasada", null],
+      ["pasada", null],
+      ["pasada", null],
+      ["proxima", 0],
+    ]);
+  });
+
+  it("termina el viaje al pasar la hora de llegada con su retraso", () => {
+    const observaciones = [observacion("10:20", "00001", 20)];
+
+    expect(resumen(observaciones, "10:45")[3]).toEqual(["proxima", 20]);
+    expect(resumen(observaciones, "10:55")[3]).toEqual(["pasada", 20]);
+  });
+
+  it("se guía por el horario si no hay observaciones con parada", () => {
+    expect(resumen([observacion("09:40", null, 0)], "09:45").map(([estado]) => estado)).toEqual([
+      "pasada",
+      "pasada",
+      "proxima",
+      "pendiente",
+    ]);
+  });
+
+  it("no falla sin horarios", () => {
+    expect(seguirParadas([], [], new Date())).toEqual([]);
+  });
+});
+
+describe("tramosRecorrido", () => {
+  it("solo da retraso a los tramos ya recorridos", () => {
+    const observaciones = [observacion("09:25", "00003", 8), observacion("09:45", "00002", 12)];
+    const paradas = seguirParadas(horarios(), observaciones, new Date("2026-12-21T09:50:00Z"));
+
+    expect(tramosRecorrido(paradas, {}).map(({ recorrido, retraso }) => [recorrido, retraso])).toEqual([
+      [true, 8],
+      [false, null],
+      [false, null],
+    ]);
+  });
+});
+
+describe("posiciones", () => {
+  it("descarta las que llevan más de diez minutos sin renovarse", () => {
+    const reciente = posicion();
+    const antigua = posicion({ capturado_en: "2026-12-21T09:45:00Z" });
+
+    expect(posicionesRecientes([reciente, antigua], new Date("2026-12-21T10:01:00Z"))).toEqual([reciente]);
+  });
+
+  it("no da por puntual un tren que no está en los horarios", () => {
+    expect(severidadPosicion(posicion({ circulaciones: null }))).toBeNull();
+    expect(severidadPosicion(posicion())).toBe("ok");
+    expect(severidadPosicion(posicion({ circulaciones: circulacion({ delay_segundos: 900 }) }))).toBe("severe");
+  });
+});

@@ -1,36 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { rangoConsulta } from "@/lib/fechas";
+import { fetchAllRows, PAGE_SIZE } from "@/lib/paginacion";
 import { Circulacion, Filters, Ruta } from "@/types/train";
-
-const PAGE_SIZE = 1000;
 
 /**
  * Cada cuánto se recargan los datos con la página abierta. También hace avanzar qué trenes «han
  * salido» y, al pasar la medianoche, el día en que acaba la consulta.
  */
 export const INTERVALO_RECARGA_MS = 5 * 60 * 1000;
-
-/** Parte de una consulta de supabase-js que se puede paginar con `range`. */
-interface ConsultaPaginada<T> {
-  range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown }>;
-}
-
-async function fetchAllRows<T>(queryBuilder: ConsultaPaginada<T>): Promise<T[]> {
-  const allData: T[] = [];
-  let from = 0;
-  let hasMore = true;
-
-  while (hasMore) {
-    const { data, error } = await queryBuilder.range(from, from + PAGE_SIZE - 1);
-    if (error) throw error;
-    if (data) allData.push(...data);
-    hasMore = data?.length === PAGE_SIZE;
-    from += PAGE_SIZE;
-  }
-
-  return allData;
-}
 
 export function useRutas() {
   return useQuery({
@@ -85,7 +63,10 @@ export function useCirculaciones(filters: Filters) {
         }
 
         // Sin un orden estable, las páginas podrían repetir u omitir filas.
-        const { data, error } = await query.order("trip_id").range(from, from + PAGE_SIZE - 1);
+        const { data, error } = await query
+          .order("codigo_tren")
+          .order("fecha")
+          .range(from, from + PAGE_SIZE - 1);
         if (error) throw error;
         if (data) allData.push(...(data as Circulacion[]));
         hasMore = data?.length === PAGE_SIZE;
