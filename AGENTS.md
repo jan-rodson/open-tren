@@ -116,8 +116,9 @@ open-tren/
   `{ get: true }`.
 - **Servidor MCP**: no lleva claves y solo lee la API pública, reenviando la IP del visitante para que
   nginx le aplique sus límites. Lo que no se sabe es `null`, nunca 0; ver ADR-019.
-- **Gráficos del MCP**: `src/servidor_mcp/grafico.html` sirve dentro del chat y en `/grafico`. No lleva
-  dependencias ni recursos externos y no se le insertan datos en el servidor; ver ADR-020.
+- **Gráficos del MCP**: `src/servidor_mcp/grafico.html` sirve dentro del chat y en `/grafico`. Tiene la
+  apariencia de la web (un test compara los colores), no lleva dependencias y no se le insertan datos
+  en el servidor; ver ADR-020.
 - **Trenes sin datos**: Renfe no informa de un tercio de los viajes del GTFS. Un retraso 0 solo
   significa puntual si `circulaciones.con_datos` es verdadero; ver ADR-016.
 - **Un tren, varios números**: el mismo tren se vende con varios. Para contarlo una vez hay que

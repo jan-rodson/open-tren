@@ -572,7 +572,12 @@ con las preguntas de cada uno; le faltaba poder enseñar gráficos.
   MCP Apps, y en `/grafico`, para los clientes que no la tienen (Claude Code, entre otros).
 - `/grafico` es igual para todo el mundo: la página pide los datos a `/mcp` con lo que dice su dirección y
   los escribe como texto. El servidor no guarda gráficos ni mete en el HTML nada que venga de fuera.
-- HTML, CSS y JavaScript sin dependencias: los clientes bloquean cualquier recurso externo.
+- La misma apariencia que la web: colores, letra, tipo de gráfico y tema. Los colores van repetidos en la
+  página, porque el chat no puede cargar los estilos de la web, y un test comprueba que coinciden.
+- HTML, CSS y JavaScript sin dependencias. De fuera solo vienen las letras, las de Google Fonts que ya usa
+  la web; si el cliente las bloquea, se ve con la letra del sistema.
+- Cada tipo de servicio tiene un color fijo. Antes, la web se lo daba a algunos por orden de aparición y
+  cambiaba con los filtros.
 - Lo que no se sabe se ve: un día sin datos es un hueco con su explicación, y sin ningún dato hay un
   error, no un gráfico vacío.
 

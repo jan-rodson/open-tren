@@ -1,7 +1,9 @@
 """Tests de las herramientas MCP con la API simulada y un cliente en memoria."""
 
+import re
 from collections.abc import Iterator
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -376,6 +378,22 @@ async def test_los_graficos_llevan_su_pagina(api: respx.MockRouter):
     assert pagina.mime_type == "text/html;profile=mcp-app"
 
 
+def test_los_graficos_llevan_los_colores_de_la_web():
+    """Given: los colores de la web. When: cambian. Then: hay que cambiarlos en los gráficos."""
+    web = Path(__file__).parent.parent.parent / "frontend/src"
+    estilos = (web / "index.css").read_text()
+
+    for tema in (":root", ".dark"):
+        [de_la_web, del_grafico] = [
+            dict(re.findall(r"(--[\w-]+): (.+);", texto.split(f"{tema} {{")[1].split("}")[0]))
+            for texto in (estilos, servidor.PAGINA)
+        ]
+        assert del_grafico and del_grafico.items() <= de_la_web.items()
+    por_tipo = r'"?([A-Z. ]+)"?: "(hsl\(.+?\))"'
+    tipos = re.findall(por_tipo, (web / "lib/service-colors.ts").read_text())
+    assert tipos and re.findall(por_tipo, servidor.PAGINA) == tipos
+
+
 @pytest.mark.asyncio
 async def test_el_grafico_por_dias_deja_ver_los_huecos(api: respx.MockRouter):
     """Given: un día sin datos. When: se dibuja. Then: sale vacío, no a cero, y se explica."""
@@ -389,7 +407,7 @@ async def test_el_grafico_por_dias_deja_ver_los_huecos(api: respx.MockRouter):
 
     datos = await _llamar("grafico_puntualidad", desde="2026-12-20", origen="Atocha", tipo="ave")
 
-    assert datos["forma"] == "columnas"
+    assert datos["forma"] == "linea"
     assert [(p["etiqueta"], p["valor"]) for p in datos["puntos"]] == [
         ("20/12", 50.0),
         ("21/12", None),

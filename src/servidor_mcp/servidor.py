@@ -23,7 +23,7 @@ from urllib.parse import urlencode
 
 import httpx
 from mcp.server import MCPServer
-from mcp.server.apps import Apps
+from mcp.server.apps import Apps, ResourceCsp
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -51,6 +51,9 @@ MAX_BARRAS = 10
 #: Página que dibuja los gráficos, dentro de un chat o suelta en el navegador.
 PAGINA = Path(__file__).with_name("grafico.html").read_text(encoding="utf-8")
 VISTA = "ui://open-tren/grafico.html"
+
+#: De donde salen las letras de la web, lo único que la página pide fuera.
+LETRAS = ("https://fonts.googleapis.com", "https://fonts.gstatic.com")
 
 #: Estaciones que se proponen cuando un nombre no es único.
 MAX_SUGERENCIAS = 20
@@ -206,7 +209,7 @@ class Grafico(BaseModel):
     titulo: str
     subtitulo: str
     unidad: Literal["%", "min"]
-    forma: Literal["columnas", "barras"]
+    forma: Literal["linea", "barras"]
     puntos: list[Punto]
     nota: str | None
     enlace: Annotated[
@@ -223,7 +226,13 @@ async def _con_api(_: MCPServer[ApiPublica]) -> AsyncGenerator[ApiPublica]:
 
 
 apps = Apps()
-apps.add_html_resource(VISTA, PAGINA, title="Gráfico de Open Tren", prefers_border=True)
+apps.add_html_resource(
+    VISTA,
+    PAGINA,
+    title="Gráfico de Open Tren",
+    csp=ResourceCsp(resource_domains=list(LETRAS)),
+    prefers_border=True,
+)
 
 mcp = MCPServer(
     "open-tren",
@@ -353,7 +362,7 @@ def _tipo(catalogo: Catalogo, route_id: str | None) -> str | None:
 def _trayecto(catalogo: Catalogo, route_id: str | None) -> str | None:
     """Primera y última estación de una ruta."""
     ruta = catalogo.rutas.get(route_id or "")
-    return f"{ruta.origen_nombre} - {ruta.destino_nombre}" if ruta else None
+    return f"{ruta.origen_nombre} → {ruta.destino_nombre}" if ruta else None
 
 
 async def _dias_sin_datos(
@@ -690,7 +699,7 @@ async def grafico_puntualidad(
         else "Retraso medio",
         subtitulo=" · ".join(parte for parte in partes if parte),
         unidad="%" if medida == "pct_con_retraso" else "min",
-        forma="columnas" if eje == "dia" else "barras",
+        forma="linea" if eje == "dia" else "barras",
         puntos=[
             Punto(
                 etiqueta=etiqueta,
@@ -739,12 +748,12 @@ async def grafico_tren(
         subtitulo=" · ".join(
             [
                 *([tren.tipo] if tren.tipo else []),
-                f"{tren.paradas[0].estacion} - {tren.paradas[-1].estacion}",
+                f"{tren.paradas[0].estacion} → {tren.paradas[-1].estacion}",
                 f"{tren.fecha:%d/%m/%Y}",
             ]
         ),
         unidad="min",
-        forma="barras",
+        forma="linea",
         puntos=[
             Punto(
                 etiqueta=paso.estacion,
@@ -753,7 +762,7 @@ async def grafico_tren(
             )
             for n, paso in enumerate(tren.paradas)
         ],
-        nota="Con la hora programada. El guion es una parada sin retraso conocido.",
+        nota="La línea se corta en las paradas sin retraso conocido.",
         enlace=_enlace(ctx, "tren", numero=tren.numero, fecha=tren.fecha),
     )
 
@@ -772,7 +781,8 @@ async def pagina_grafico(_: Request) -> HTMLResponse:
         PAGINA,
         headers={
             "Content-Security-Policy": f"default-src 'none'; script-src 'sha256-{_firma}'; "
-            + "style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+            + f"style-src 'unsafe-inline' {LETRAS[0]}; font-src {LETRAS[1]}; "
+            + "connect-src 'self'; base-uri 'none'; form-action 'none'; "
             + "frame-ancestors 'none'",
             "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",

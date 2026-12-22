@@ -125,7 +125,7 @@ Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀────�
 | Migraciones automáticas | ✅ | Servicio `migrate` al arrancar |
 | Frontend | ✅ | Dashboard, filtros, gráficos; sin chat IA, CSV ni PDF |
 | Compose completo | ✅ | Probado con Podman rootless |
-| Tests Python | ✅ | 372 tests |
+| Tests Python | ✅ | 373 tests |
 | Calidad | ✅ | ruff, basedpyright, tsc, eslint |
 | CI | ✅ | Workflow de tests, lint y build |
 | Backfill histórico | ⏳ | Fuera de alcance de la consolidación |

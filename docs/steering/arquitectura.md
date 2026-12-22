@@ -196,7 +196,8 @@ Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.
 - `grafico.html`: la página que dibuja lo que devuelven `grafico_puntualidad` y `grafico_tren`
   (ADR-020). Dentro de un chat recibe los datos del cliente (MCP Apps); abierta en `/grafico`, los pide
   a `/mcp` con los argumentos de su dirección. Su política de seguridad permite el script por su
-  huella, que se calcula al arrancar.
+  huella, que se calcula al arrancar. Repite los colores de `index.css` y `service-colors.ts`, y un test
+  avisa si dejan de coincidir.
 - Los criterios de estado y de retraso son los de `frontend/src/lib/train-utils.ts` y `KpiCards.tsx`:
   si cambian en un sitio, hay que cambiarlos en el otro.
 

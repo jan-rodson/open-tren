@@ -41,7 +41,8 @@ Cada gráfico se puede ver de dos formas, con la misma página:
   Code y en los clientes de terminal. Se puede guardar o compartir: la dirección lleva la consulta, con
   las fechas fijas, y los datos se leen al abrirla.
 
-Un día o una parada sin datos sale como un hueco, no como un 0. Los que comparan tipos o trayectos
+Tienen la misma apariencia que la web: en el navegador usan el tema que hayas elegido en ella y en el
+chat, el del chat. Un día o una parada sin datos sale como un hueco, no como un 0. Los que comparan tipos o trayectos
 muestran los 10 con más trenes.
 
 ## Qué hay que saber
