@@ -1,6 +1,6 @@
 # Imagen de la ingesta: Python con uv, el código y las migraciones.
 # La usan los servicios `ingest` y `migrate` de compose.yaml.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
