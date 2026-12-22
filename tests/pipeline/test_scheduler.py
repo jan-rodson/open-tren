@@ -286,7 +286,7 @@ def _nombres(tareas: list[modulo.Tarea]) -> dict[str, datetime]:
 
 
 def test_construir_tareas_con_storage_crea_todas():
-    """Given: configuración por defecto y storage. When: se construyen. Then: 4 tareas programadas."""
+    """Given: configuración por defecto y storage. When: se construyen. Then: 5 tareas programadas."""
     config = modulo.Configuracion()
 
     tareas = modulo.construir_tareas(config, DryRunStorage(), T0)
@@ -296,6 +296,7 @@ def test_construir_tareas_con_storage_crea_todas():
         "tiempo_real": T0 + timedelta(seconds=60),
         "posiciones": T0 + timedelta(seconds=30),
         "avisos": T0 + timedelta(minutes=60),
+        "tramos": T0 + timedelta(minutes=5),
         "gtfs": datetime(2026, 2, 21, 2, 20, tzinfo=UTC),
     }
 
@@ -365,6 +366,8 @@ async def test_las_tareas_ejecutan_contra_la_api(
         "update_delays",
         "reiniciar_ausentes",
         "actualizar_posiciones",
+        "resumir_tramos",
+        "resumir_tramos",
     ]
 
 

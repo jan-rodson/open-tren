@@ -341,6 +341,16 @@ def test_reiniciar_ausentes_envia_todo_en_una_llamada(monkeypatch: pytest.Monkey
     )
 
 
+def test_resumir_tramos_llama_a_la_funcion():
+    """Given: un día. When: se resume. Then: llama a la función con la fecha."""
+    storage, cliente = _storage(respuesta=7)
+
+    assert storage.resumir_tramos(date(2026, 2, 20)) == 7
+
+    (llamada,) = cliente.llamadas
+    assert _paso(llamada, "rpc")[1] == ("resumir_tramos", {"p_fecha": "2026-02-20"})
+
+
 def test_reiniciar_ausentes_sin_codigos_no_llama():
     """Given: ningún trip_id reconocible. When: se reinicia. Then: no se tocan los retrasos."""
     storage, cliente = _storage()

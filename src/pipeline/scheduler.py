@@ -5,6 +5,7 @@ Es el proceso de fondo del contenedor `ingest`:
 - Tiempo real: cada `INTERVALO_TIEMPO_REAL_SEGUNDOS` (60 por defecto). Los retrasos se guardan
   siempre en la base; la copia en JSON del feed, cada `INTERVALO_SNAPSHOT_MINUTOS` (15).
 - Posiciones: cada `INTERVALO_POSICIONES_SEGUNDOS` (30 por defecto).
+- Tramos: cada 5 minutos resume el retraso de cada tramo de la red, que es lo que pinta el mapa.
 - Avisos: cada `INTERVALO_AVISOS_MINUTOS` (60 por defecto).
 - Recuperación: cada hora aplica las capturas que GitHub Actions haya hecho mientras la ingesta
   estaba parada, si se indica el repositorio en `CAPTURAS_REPO`.
@@ -29,7 +30,7 @@ from src.config import ZONA_HORARIA, load_env
 from src.pipeline.avisos import capturar_avisos
 from src.pipeline.gtfs_estatico import actualizar_gtfs
 from src.pipeline.posiciones import capturar_posiciones
-from src.pipeline.recuperacion import recuperar_huecos
+from src.pipeline.recuperacion import recuperar_huecos, resumir_dias
 from src.pipeline.tiempo_real import capturar_tiempo_real
 from src.storage import Almacenamiento, SupabaseStorage
 
@@ -42,6 +43,7 @@ VALORES_VERDADEROS = ("1", "true", "sí", "si", "yes", "on")
 MINIMO_SEGUNDOS = 15
 
 INTERVALO_RECUPERACION = timedelta(hours=1)
+INTERVALO_TRAMOS = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
@@ -272,6 +274,10 @@ def construir_tareas(
     async def avisos() -> None:
         await capturar_avisos()
 
+    async def tramos() -> None:
+        assert storage is not None
+        resumir_dias([datetime.now(UTC)], storage)
+
     async def recuperacion() -> None:
         assert storage is not None
         await recuperar_huecos(configuracion.capturas_repo, storage, datetime.now(UTC))
@@ -316,6 +322,15 @@ def construir_tareas(
             proxima=ahora if al_arrancar else ahora + configuracion.intervalo_avisos,
         ),
     ]
+    if storage is not None:
+        tareas.append(
+            TareaPeriodica(
+                nombre="tramos",
+                funcion=tramos,
+                intervalo=INTERVALO_TRAMOS,
+                proxima=ahora if al_arrancar else ahora + INTERVALO_TRAMOS,
+            )
+        )
     if storage is not None and configuracion.capturas_repo:
         tareas.append(
             TareaPeriodica(

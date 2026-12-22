@@ -50,10 +50,15 @@ class Registro(DryRunStorage):
     def __init__(self) -> None:
         super().__init__()
         self.instantes: list[datetime] = []
+        self.dias_resumidos: list[date] = []
 
     def update_delays(self, actualizaciones: Sequence[Actualizacion], ahora: datetime) -> int:
         self.instantes.append(ahora)
         return super().update_delays(actualizaciones, ahora)
+
+    def resumir_tramos(self, fecha: date) -> int:
+        self.dias_resumidos.append(fecha)
+        return super().resumir_tramos(fecha)
 
 
 # region Capturas en disco
@@ -105,6 +110,7 @@ def test_importar_capturas_salta_las_ilegibles(tmp_path: Path):
         datetime(2026, 2, 18, 8, tzinfo=UTC),
         datetime(2026, 2, 18, 9, tzinfo=UTC),
     ]
+    assert storage.dias_resumidos == [date(2026, 2, 17), date(2026, 2, 18)]
 
 
 # endregion
@@ -183,6 +189,22 @@ async def test_recuperar_huecos_aplica_cada_captura_una_vez(tmp_path: Path):
         datetime(2026, 2, 19, 8, tzinfo=UTC),
         datetime(2026, 2, 20, 8, tzinfo=UTC),
     ]
+    assert storage.dias_resumidos == [date(2026, 2, 18), date(2026, 2, 19), date(2026, 2, 20)]
+
+
+@pytest.mark.asyncio
+async def test_recuperar_huecos_resume_lo_aplicado_aunque_falle_despues(tmp_path: Path):
+    """Given: dos capturas y la segunda falla. When: se recupera. Then: resume la primera."""
+    storage = Registro()
+    rutas = ["2026-02-18/08-00-00.json.gz", "2026-02-20/08-00-00.json.gz"]
+    with respx.mock as nube:
+        _simular_nube(nube, *rutas)
+        nube.get(ARCHIVO + rutas[1]).mock(return_value=httpx.Response(404))
+
+        with pytest.raises(FetcherError):
+            await recuperar_huecos("o/r", storage, AHORA, base_path=tmp_path)
+
+    assert storage.dias_resumidos == [date(2026, 2, 17), date(2026, 2, 18)]
 
 
 @pytest.mark.asyncio

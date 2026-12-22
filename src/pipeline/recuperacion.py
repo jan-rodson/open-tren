@@ -96,7 +96,21 @@ def importar_capturas(capturas: Sequence[Captura], storage: Almacenamiento) -> i
             continue
         procesar_tiempo_real(datos, captura.instante, storage, guardar_snapshot=False)
         aplicadas += 1
+    resumir_dias((captura.instante for captura in capturas), storage)
     return aplicadas
+
+
+def resumir_dias(instantes: Iterable[datetime], storage: Almacenamiento) -> None:
+    """Recalcula el retraso por tramo de los días a los que afectan unas capturas.
+
+    Args:
+        instantes: Instantes de las capturas aplicadas.
+        storage: Almacenamiento donde se escribe.
+    """
+    dias = {instante.astimezone(ZONA_HORARIA).date() for instante in instantes}
+    # De madrugada siguen circulando trenes del día anterior.
+    for dia in sorted(dias | {dia - timedelta(days=1) for dia in dias}):
+        storage.resumir_tramos(dia)
 
 
 def elegir_gtfs(zips: Iterable[Path], dia: date) -> Path:
@@ -169,7 +183,7 @@ async def recuperar_huecos(
     """
     destino = (base_path or RAW_DATA_DIR) / "nube"
     limite = ahora - timedelta(days=DIAS_RECUPERABLES)
-    aplicadas = 0
+    aplicadas: list[datetime] = []
     async with CapturasNubeFetcher(DEFAULT_USER_AGENT, repo) as fetcher:
         try:
             arbol = (await fetcher.fetch()).data
@@ -186,18 +200,22 @@ async def recuperar_huecos(
             and instante >= limite
             and not (destino / ruta).exists()
         )
-        for instante, ruta in pendientes:
-            contenido = await fetcher.descargar(ruta)
-            try:
-                datos = leer_captura(contenido)
-            except ValueError as error:
-                logger.warning("Captura ilegible %s: %s", ruta, error)
-            else:
-                procesar_tiempo_real(datos, instante, storage, guardar_snapshot=False)
-                aplicadas += 1
-            # Se guarda después de aplicarla: si algo falla, se reintenta la próxima vez.
-            (destino / ruta).parent.mkdir(parents=True, exist_ok=True)
-            (destino / ruta).write_bytes(contenido)
+        try:
+            for instante, ruta in pendientes:
+                contenido = await fetcher.descargar(ruta)
+                try:
+                    datos = leer_captura(contenido)
+                except ValueError as error:
+                    logger.warning("Captura ilegible %s: %s", ruta, error)
+                else:
+                    procesar_tiempo_real(datos, instante, storage, guardar_snapshot=False)
+                    aplicadas.append(instante)
+                # Se guarda después de aplicarla: si algo falla, se reintenta la próxima vez.
+                (destino / ruta).parent.mkdir(parents=True, exist_ok=True)
+                (destino / ruta).write_bytes(contenido)
+        finally:
+            # También si falla a medias: las ya aplicadas no se vuelven a tratar.
+            resumir_dias(aplicadas, storage)
 
-    logger.info("Capturas recuperadas de la nube: %d", aplicadas)
-    return aplicadas
+    logger.info("Capturas recuperadas de la nube: %d", len(aplicadas))
+    return len(aplicadas)

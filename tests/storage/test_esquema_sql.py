@@ -459,6 +459,101 @@ def test_una_captura_antigua_no_reinicia_dias_posteriores(conn: Conexion):
 # region Carga del GTFS
 
 
+def _con_datos(conn: Conexion, codigo: str = "t") -> object:
+    fila = conn.execute(
+        "select con_datos from circulaciones where codigo_tren = %s", (codigo,)
+    ).fetchone()
+    assert fila is not None
+    return fila[0]
+
+
+def test_con_datos_solo_si_el_feed_ha_informado_del_retraso(conn: Conexion):
+    """Given: tres trenes. When: uno llega puntual y otro cancelado. Then: solo uno con datos."""
+    for codigo in ("t", "cancelado", "ausente"):
+        _insertar(conn, codigo, "2026-12-21", "12:00", "14:00")
+
+    _actualizar(
+        conn,
+        {"codigo_tren": "t", "delay_segundos": 0, "proxima_parada": "B"},
+        {"codigo_tren": "cancelado", "cancelado": True},
+    )
+
+    assert [_con_datos(conn, c) for c in ("t", "cancelado", "ausente")] == [True, False, False]
+
+
+def _ruta(conn: Conexion, route_id: str, tipo: str, *codigos: str) -> None:
+    conn.execute("insert into rutas values (%s, %s, 'A', 'C')", (route_id, tipo))
+    conn.execute(
+        "update circulaciones set route_id = %s where codigo_tren = any(%s)",
+        (route_id, list(codigos)),
+    )
+
+
+def _observar(conn: Conexion, codigo: str, **retrasos: int) -> None:
+    for minuto, (parada, delay) in enumerate(retrasos.items()):
+        conn.execute(
+            "insert into observaciones values (%s, '2026-12-21', %s, %s, %s)",
+            (codigo, AHORA + timedelta(minutes=minuto), parada, delay),
+        )
+
+
+def _tramos(conn: Conexion, **filtros: str) -> list[tuple[object, ...]]:
+    argumentos = {"p_desde": "2026-12-21", "p_hasta": "2026-12-21"} | filtros
+    nombres = sql.SQL(", ").join(
+        sql.SQL("{} => {}").format(sql.Identifier(n), sql.Literal(v)) for n, v in argumentos.items()
+    )
+    consulta = sql.SQL("select * from retraso_por_tramo({}) order by 1, 2").format(nombres)
+    return conn.execute(consulta).fetchall()
+
+
+def test_resumir_tramos_interpola_las_paradas_sin_observar(conn: Conexion):
+    """Given: un tren visto en A y C. When: se resume dos veces. Then: B queda a medias."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    _paradas_t(conn)
+    _ruta(conn, "R1", "AVE", "t")
+    _observar(conn, "t", A=0, C=600)
+
+    for _ in range(2):
+        fila = conn.execute("select resumir_tramos('2026-12-21')").fetchone()
+        assert fila == (2,)
+
+    assert _tramos(conn) == [("A", "B", 1, 300), ("B", "C", 1, 600)]
+
+
+def test_resumir_tramos_ignora_lo_que_no_se_sabe(conn: Conexion):
+    """Given: un tren visto solo en B. When: se resume. Then: A-B, y nada si se cancela."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    _paradas_t(conn)
+    _ruta(conn, "R1", "AVE", "t")
+    _observar(conn, "t", B=120)
+    conn.execute("select resumir_tramos('2026-12-21')")
+
+    # El retraso de un tramo es el de su llegada: basta con conocer B.
+    assert _tramos(conn) == [("A", "B", 1, 120)]
+
+    conn.execute("update circulaciones set cancelado = true")
+    conn.execute("select resumir_tramos('2026-12-21')")
+    assert _tramos(conn) == []
+
+
+def test_retraso_por_tramo_promedia_los_dos_sentidos_y_filtra(conn: Conexion):
+    """Given: dos rutas por el mismo tramo. When: se consulta. Then: media, o la del filtro."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    _paradas_t(conn)
+    _ruta(conn, "R1", "AVE", "t")
+    _ruta(conn, "R2", "Regional")
+    conn.execute(
+        "insert into retrasos_tramo values"
+        " ('2026-12-21', 'R1', 'A', 'B', 3, 300), ('2026-12-21', 'R2', 'B', 'A', 1, 500),"
+        " ('2026-12-20', 'R1', 'A', 'B', 1, 9000)"
+    )
+    conn.execute("set local role anon")
+
+    assert _tramos(conn) == [("A", "B", 4, 200)]
+    assert _tramos(conn, p_tipo="Regional") == [("A", "B", 1, 500)]
+    assert _tramos(conn, p_origen="B") == []
+
+
 def _cargar(conn: Conexion, fecha: str, *codigos: str, llegada: int = 36000) -> object:
     conn.execute(
         "insert into paradas values ('A', 'A', 40, -3), ('B', 'B', 41, -3) on conflict do nothing"
@@ -623,7 +718,16 @@ def test_migrar_conserva_las_circulaciones_existentes():
 
 @pytest.mark.parametrize("rol", ["anon", "authenticated"])
 @pytest.mark.parametrize(
-    "tabla", ["rutas", "circulaciones", "paradas", "horarios", "observaciones", "posiciones"]
+    "tabla",
+    [
+        "rutas",
+        "circulaciones",
+        "paradas",
+        "horarios",
+        "observaciones",
+        "posiciones",
+        "retrasos_tramo",
+    ],
 )
 def test_roles_publicos_solo_tienen_select(conn: Conexion, rol: str, tabla: str):
     """Given: el esquema migrado. When: se miran los privilegios. Then: solo SELECT."""
@@ -647,6 +751,7 @@ def test_roles_publicos_solo_tienen_select(conn: Conexion, rol: str, tabla: str)
         "select actualizar_posiciones('[]'::jsonb, now())",
         "select cargar_dia('2026-12-21', '[]'::jsonb, '[]'::jsonb)",
         "select reiniciar_delays_ausentes('{}'::text[], now())",
+        "select resumir_tramos('2026-12-21')",
     ],
 )
 def test_roles_publicos_no_pueden_escribir(conn: Conexion, rol: str, sentencia: str):

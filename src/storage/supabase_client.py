@@ -36,6 +36,8 @@ class Almacenamiento(Protocol):
 
     def actualizar_posiciones(self, posiciones: Sequence[Posicion], ahora: datetime) -> int: ...
 
+    def resumir_tramos(self, fecha: date) -> int: ...
+
 
 def _lotes[T](elementos: Sequence[T], tamano: int | None = None) -> Iterator[Sequence[T]]:
     """Divide una secuencia en lotes de `tamano` elementos (por defecto, `TAMANO_LOTE`)."""
@@ -240,6 +242,19 @@ class SupabaseStorage:
         resultado = self.client.rpc("actualizar_posiciones", parametros).execute()
         return cast(int | None, resultado.data) or 0
 
+    def resumir_tramos(self, fecha: date) -> int:
+        """Recalcula el retraso por tramo de un día, que es lo que pinta el mapa.
+
+        Args:
+            fecha: Día de servicio.
+
+        Returns:
+            Número de tramos con datos, contados por ruta.
+        """
+        parametros = {"p_fecha": fecha.isoformat()}
+        resultado = self.client.rpc("resumir_tramos", parametros).execute()
+        return cast(int | None, resultado.data) or 0
+
     def obtener_por_filtros(
         self,
         fecha_desde: str,
@@ -320,6 +335,13 @@ class DryRunStorage:
     def actualizar_posiciones(self, posiciones: Sequence[Posicion], ahora: datetime) -> int:
         """Registra una actualización de posiciones y devuelve cuántas habría enviado."""
         return self._registrar("actualizar_posiciones", posiciones)
+
+    def resumir_tramos(self, fecha: date) -> int:
+        """Registra el resumen de un día; sin base no se sabe cuántos tramos tendría."""
+        self.operaciones.append(
+            {"operation": "resumir_tramos", "count": 0, "sample": {"fecha": fecha}}
+        )
+        return 0
 
     def _registrar(self, operacion: str, elementos: Sequence[BaseModel]) -> int:
         """Añade una operación al registro.
