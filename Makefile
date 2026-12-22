@@ -61,17 +61,12 @@ psql:
 copia:
 	docker compose exec copias copiar
 
-# Va en una sola transacción: si falla, la base queda como estaba. Antes guarda la actual.
-# Hace falta el superusuario porque la copia incluye permisos que da la imagen de Supabase.
+# Guarda antes la base actual. Vaya bien o mal, la ingesta vuelve a arrancar.
 restaurar:
 	@test -f "copias/$(notdir $(COPIA))" || { echo "Uso: make restaurar COPIA=copias/<fichero>"; exit 1; }
 	docker compose stop ingest
-	docker compose exec copias pg_dump --format=custom --schema=public --schema=supabase_migrations \
-		--file=/copias/antes-de-restaurar-$(shell date +%F-%H%M%S).dump
-	docker compose exec copias pg_restore --username=supabase_admin --dbname=postgres \
-		--clean --if-exists --single-transaction /copias/$(notdir $(COPIA))
-	docker compose exec copias vacuumdb --analyze-only --quiet --schema=public
-	docker compose up -d
+	docker compose exec copias restaurar $(notdir $(COPIA)); resultado=$$?; \
+		docker compose up -d && exit $$resultado
 
 reset-db:
 	@echo "$(YELLOW)¡Se van a borrar los volúmenes con los datos!$(NC)"
