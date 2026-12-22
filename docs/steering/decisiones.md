@@ -299,7 +299,8 @@ durante el viaje. El feed informa únicamente de la próxima parada de cada tren
 **Consecuencias**:
 
 - Puede faltar el dato de una parada si dos están a menos de un minuto o el feed se salta
-  alguna. Se muestra «sin dato», no un valor estimado.
+  alguna. **(Cambiado en ADR-015: se estima entre las dos paradas vecinas y se marca con
+  «≈». Antes de la primera observación sigue siendo «sin dato».)**
 
 **Fecha**: 22 de diciembre de 2026
 
@@ -318,6 +319,9 @@ durante el viaje. El feed informa únicamente de la próxima parada de cada tren
 - La cabecera del feed va una hora atrasada: se usa la hora de captura. El mapa no
   muestra posiciones de más de 10 minutos.
 - Leaflet con las teselas públicas de OpenStreetMap: sin claves ni registro.
+- El mapa va en la página principal, sobre los indicadores. Con un tren elegido se pinta
+  el recorrido entero: cada tramo con el color del retraso al final de ese tramo y, en
+  claro, lo que falta con el retraso previsto.
 
 **Consecuencias**:
 
@@ -348,5 +352,43 @@ rehacerlo todo continuamente.
 - Hay que volver a ejecutar el script cuando haya paradas o líneas nuevas.
 - Faltan 27 pares, de líneas cortadas por obras o del extranjero.
 - El dato derivado queda bajo ODbL y exige atribuir a OpenStreetMap.
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-015: Capturas de respaldo en GitHub e importación de históricos
+
+**Contexto**: El feed no tiene histórico y la ingesta corre en un equipo que se suspende:
+entre el 21 y el 22 de diciembre de 2026 estuvo parada más de la mitad del tiempo. Había además 775
+capturas de febrero y marzo sin cargar, hechas con un workflow que se eliminó.
+
+**Decisión**:
+
+- `captura.yml` guarda el feed comprimido (unos 3 KB) en la rama huérfana `capturas`, y
+  el GTFS estático una vez por semana. No necesita secretos ni acceso a la base.
+- La ingesta consulta la rama cada hora y aplica las capturas de los últimos 7 días que no
+  había aplicado: son los días cuya programación ya está cargada. Para huecos más largos
+  está `scripts/importar_capturas.py`.
+- Las funciones SQL admiten capturas desordenadas. Si hay una observación posterior del
+  mismo tren, la antigua solo completa el histórico.
+- Las capturas de febrero y marzo no dicen la próxima parada: se deduce del horario más el
+  retraso.
+- Entre dos paradas observadas se interpola el retraso, marcado como estimado.
+
+**Alternativas**:
+
+- *Artifacts*, como antes: caducan a los 90 días y descargarlos exige credenciales.
+- Un bucle continuo en Actions para capturar cada minuto: no es para lo que están sus
+  ejecutores. La solución de fondo es un equipo siempre encendido.
+
+**Consecuencias**:
+
+- GitHub retrasa u omite ejecuciones: la copia tiene menos detalle que la ingesta y puede
+  perderse algún tren corto entero.
+- GitHub desactiva los workflows programados tras 60 días sin actividad en el repositorio,
+  avisando por correo; se reactivan en la pestaña Actions.
+- Los programados solo se ejecutan desde la rama principal.
+- Con la cadencia real, la rama crece unos 80 MB al año.
 
 **Fecha**: 22 de diciembre de 2026

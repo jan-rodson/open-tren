@@ -41,6 +41,7 @@ Clientes HTTP async basados en `httpx` con reintentos (`tenacity`), timeout y
 - `GtfsRtFetcher(BaseFetcher[dict[str, Any]])` → JSON parseado (retrasos o posiciones)
 - `AvisosFetcher(BaseFetcher[list[Any]])` → lista de avisos
 - `GtfsStaticFetcher(BaseFetcher[bytes])` → ZIP
+- `CapturasNubeFetcher(BaseFetcher[dict[str, Any]])` → archivos de la rama `capturas`
 
 Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 `status_code`.
@@ -69,11 +70,13 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 - `avisos.py`: descarga y guarda snapshot JSON de avisos.
 - `gtfs_estatico.py`: descarga el ZIP, extrae el GTFS y carga rutas, paradas,
   circulaciones y horarios de hoy y los próximos N días.
+- `recuperacion.py`: importa capturas antiguas, del disco o de la rama `capturas`, y elige
+  el GTFS que estaba publicado cada día (ver ADR-015).
 - `scheduler.py`: `TareaPeriodica`, `TareaDiaria` y `Programador` (asyncio).
   Configuración por entorno: `INTERVALO_TIEMPO_REAL_SEGUNDOS`,
   `INTERVALO_POSICIONES_SEGUNDOS`, `INTERVALO_SNAPSHOT_MINUTOS`,
   `INTERVALO_AVISOS_MINUTOS`, `GTFS_HORA`, `GTFS_DIAS_FUTUROS`,
-  `EJECUTAR_AL_ARRANCAR`.
+  `EJECUTAR_AL_ARRANCAR` y `CAPTURAS_REPO`.
 
 ### 5. Storage (`src/storage/`)
 
@@ -98,6 +101,9 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 - `ingestar.py`: programador de capturas (comando del contenedor `ingest`).
 - `procesar_tiempo_real.py`, `capturar_avisos.py`, `procesar_gtfs_static.py`:
   ejecución manual de cada captura.
+- `importar_capturas.py`: carga en la base un histórico de capturas guardado en disco.
+- `capturar_en_nube.sh`: guarda una captura en la rama `capturas`. Lo ejecuta
+  `.github/workflows/captura.yml`; no usa la base ni secretos.
 - `gen_env.py`: genera `.env`.
 - `generar_trazados.py`: crea `frontend/public/trazados.json`. Se ejecuta a mano
   cuando aparecen paradas o líneas nuevas; el resultado se versiona.
@@ -123,6 +129,9 @@ Funciones que usa la ingesta, reservadas a `service_role`:
 - `actualizar_delays(jsonb, timestamptz)`: retrasos, cancelaciones e histórico. Solo
   toca filas existentes y que cambian (`is distinct from`).
 - `reiniciar_delays_ausentes(text[], timestamptz)`: ver ADR-009 y ADR-010.
+
+  Ambas admiten capturas desordenadas: una antigua completa `observaciones` sin tocar el
+  estado de un tren del que ya se sabe algo posterior (ver ADR-015).
 - `actualizar_posiciones(jsonb, timestamptz)`: sustituye las posiciones.
 
 `servicio_en_curso` y `servicio_cancelado` deciden a qué día corresponde un tren.
@@ -141,9 +150,9 @@ Reglas:
   escribe `/env.js` con `window.__ENV__` a partir de las variables del
   contenedor. `src/integrations/supabase/client.ts` lee primero `window.__ENV__`
   y, en desarrollo, cae a `import.meta.env.VITE_*`.
-- Páginas: dashboard (`/`) y mapa (`/mapa`, carga diferida). El mapa usa Leaflet con
-  teselas de OpenStreetMap; el tren elegido va en la URL (`?tren=…&fecha=…`). La
-  lógica está en `src/lib/mapa.ts` y las consultas en `src/hooks/use-mapa-data.ts`.
+- Una sola página, el dashboard (`/`), con el mapa arriba (`SeccionMapa`, carga
+  diferida). El mapa usa Leaflet con teselas de OpenStreetMap y aplica los filtros de
+  origen, destino y tipo; el tren elegido va en la URL (`?tren=…&fecha=…`). La lógica está en `src/lib/mapa.ts` y las consultas en `src/hooks/use-mapa-data.ts`.
 - Sin chat IA, sin importación CSV y sin resumen IA en el PDF; el PDF se genera
   localmente con los datos ya cargados.
 - nginx hace fallback a `index.html` para las rutas SPA y marca `env.js` como

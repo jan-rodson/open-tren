@@ -41,6 +41,7 @@ uv run python scripts/procesar_tiempo_real.py
 uv run python scripts/capturar_avisos.py
 uv run python scripts/procesar_gtfs_static.py
 uv run python scripts/ingestar.py        # Programador (contenedor ingest)
+uv run python scripts/importar_capturas.py data/rt --gtfs <zips>  # Cargar un histórico
 uv run python -m src.storage.migrations  # Aplicar migraciones
 
 # Regenerar los trazados del mapa (descarga 1,5 GB de OpenStreetMap)
@@ -68,6 +69,8 @@ open-tren/
 │   ├── procesar_tiempo_real.py
 │   ├── capturar_avisos.py
 │   ├── procesar_gtfs_static.py
+│   ├── importar_capturas.py
+│   ├── capturar_en_nube.sh  # Lo ejecuta GitHub Actions (captura.yml)
 │   ├── generar_trazados.py
 │   └── analisis_patrones_trips.py
 ├── src/
@@ -76,7 +79,7 @@ open-tren/
 │   ├── fetchers/         # Clientes HTTP async de Renfe
 │   ├── models/           # Modelos Pydantic
 │   ├── processors/       # Parseo (GTFS-RT, posiciones, GTFS, trip_id) y trazados
-│   ├── pipeline/         # Capturas y programador periódico
+│   ├── pipeline/         # Capturas, programador periódico y recuperación de huecos
 │   └── storage/          # Snapshots, migraciones y cliente Supabase
 ├── tests/                # pytest (fetchers, processors, pipeline, storage...)
 ├── docs/
@@ -102,7 +105,7 @@ open-tren/
   **no es** la del servicio, sino el inicio de su calendario, y cambia con cada GTFS
   publicado. El día de servicio lo decide la base (`servicio_en_curso`); ver ADR-011.
 - **Frontend**: sin chat con IA, sin importación CSV y sin resumen IA en el PDF.
-  El mapa debe mantener la atribución a OpenStreetMap. La configuración se lee de `window.__ENV__` (devuelto por `/env.js` en el
+  El mapa va en la página principal y debe mantener la atribución a OpenStreetMap. La configuración se lee de `window.__ENV__` (devuelto por `/env.js` en el
   contenedor) o de Vite en desarrollo.
 
 ## Steering Files
