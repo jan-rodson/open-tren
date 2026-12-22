@@ -1,15 +1,19 @@
 """Cliente de almacenamiento en Supabase.
 
-Escribe y lee las tablas `rutas` y `circulaciones` definidas en `supabase/migrations`.
+Escribe y lee las tablas definidas en `supabase/migrations`.
 """
 
 import logging
 import os
 from collections.abc import Collection, Iterator, Sequence
-from datetime import datetime
+from datetime import date, datetime
+from itertools import groupby
 from typing import Any, Protocol, cast
 
-from src.models import Actualizacion, Ruta, Viaje
+from pydantic import BaseModel
+
+from src.models import Actualizacion, Parada, Posicion, Ruta, Viaje
+from src.processors.trip_id import extraer_codigo
 from supabase import Client, create_client
 
 logger = logging.getLogger(__name__)
@@ -22,11 +26,15 @@ class Almacenamiento(Protocol):
 
     def upsert_rutas(self, rutas: Sequence[Ruta]) -> int: ...
 
-    def upsert_circulaciones(self, viajes: Sequence[Viaje]) -> int: ...
+    def upsert_paradas(self, paradas: Sequence[Parada]) -> int: ...
 
-    def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int: ...
+    def cargar_circulaciones(self, viajes: Sequence[Viaje]) -> int: ...
+
+    def update_delays(self, actualizaciones: Sequence[Actualizacion], ahora: datetime) -> int: ...
 
     def reiniciar_ausentes(self, presentes: Collection[str], ahora: datetime) -> int: ...
+
+    def actualizar_posiciones(self, posiciones: Sequence[Posicion], ahora: datetime) -> int: ...
 
 
 def _lotes[T](elementos: Sequence[T], tamano: int | None = None) -> Iterator[Sequence[T]]:
@@ -34,6 +42,16 @@ def _lotes[T](elementos: Sequence[T], tamano: int | None = None) -> Iterator[Seq
     tamano = TAMANO_LOTE if tamano is None else tamano
     for inicio in range(0, len(elementos), tamano):
         yield elementos[inicio : inicio + tamano]
+
+
+def _codigo(trip_id: str) -> str | None:
+    """Código de tren de un `trip_id` del feed, o `None` si no tiene el formato de Renfe."""
+    try:
+        return extraer_codigo(trip_id)
+    except ValueError:
+        # Los trenes especiales (`SPECIAL_…`) no están en el GTFS: llegan en cada captura.
+        logger.debug("trip_id ignorado: '%s'", trip_id)
+        return None
 
 
 class SupabaseStorage:
@@ -88,65 +106,97 @@ class SupabaseStorage:
             total += len(resultado.data or [])
         return total
 
-    def upsert_circulaciones(self, viajes: Sequence[Viaje]) -> int:
-        """Inserta o actualiza los datos estáticos de los viajes por `trip_id`.
-
-        No envía `delay_segundos`: los viajes nuevos toman el valor por defecto (0) y los
-        existentes conservan el retraso que ya han recibido del tiempo real.
+    def upsert_paradas(self, paradas: Sequence[Parada]) -> int:
+        """Inserta o actualiza estaciones por `parada_id`.
 
         Returns:
-            Número de viajes procesados.
+            Número de paradas procesadas.
         """
         total = 0
-        for lote in _lotes(viajes):
-            datos = [
-                {
-                    "trip_id": v.trip_id,
-                    "codigo_tren": v.codigo_tren,
-                    "fecha": v.fecha.isoformat(),
-                    "route_id": v.route_id,
-                    "hora_salida": v.hora_salida.isoformat(),
-                    "hora_llegada": v.hora_llegada.isoformat(),
-                }
-                for v in lote
-            ]
+        for lote in _lotes(paradas):
+            datos = [p.model_dump() for p in lote]
             resultado = (
-                self.client.table("circulaciones").upsert(datos, on_conflict="trip_id").execute()
+                self.client.table("paradas").upsert(datos, on_conflict="parada_id").execute()
             )
             total += len(resultado.data or [])
         return total
 
-    def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int:
-        """Actualiza el retraso y la cancelación de los viajes existentes.
+    def cargar_circulaciones(self, viajes: Sequence[Viaje]) -> int:
+        """Sustituye la programación de cada día que aparece en `viajes`.
 
-        Llama a la función `actualizar_delays` de la base, que solo toca viajes que ya
-        existen (un trip desconocido no crea una fila vacía) y no reescribe filas cuyo
-        estado no cambia. Si un viaje aparece varias veces, gana la última actualización,
-        salvo que alguna lo cancele: Renfe publica a la vez el retraso previo y la
-        cancelación, sin un orden garantizado.
+        Llama una vez por día a la función `cargar_dia` de la base, que carga circulaciones y
+        paradas en la misma transacción. Las que ya existían conservan el retraso recibido del
+        tiempo real; las que el GTFS ya no incluye se borran si no se han visto en el feed.
+
+        Args:
+            viajes: Todas las circulaciones de los días que se quieren cargar.
 
         Returns:
-            Número de viajes modificados.
+            Número de circulaciones procesadas.
         """
-        cancelados = {a.trip_id for a in actualizaciones if a.cancelado}
-        ultimo_retraso: dict[str, int] = {a.trip_id: a.delay_segundos for a in actualizaciones}
-        elementos = [
-            {
-                "trip_id": trip_id,
-                "delay_segundos": 0 if trip_id in cancelados else delay,
-                "cancelado": trip_id in cancelados,
-            }
-            for trip_id, delay in ultimo_retraso.items()
-        ]
+
+        def dia(viaje: Viaje) -> date:
+            return viaje.fecha
 
         total = 0
-        for lote in _lotes(elementos):
-            resultado = self.client.rpc("actualizar_delays", {"p_actualizaciones": lote}).execute()
+        for fecha, grupo in groupby(sorted(viajes, key=dia), key=dia):
+            del_dia = list(grupo)
+            parametros = {
+                "p_fecha": fecha.isoformat(),
+                "p_circulaciones": [
+                    {
+                        "codigo_tren": v.codigo_tren,
+                        "trip_id": v.trip_id,
+                        "route_id": v.route_id,
+                        "hora_salida": v.hora_salida.isoformat(),
+                        "hora_llegada": v.hora_llegada.isoformat(),
+                    }
+                    for v in del_dia
+                ],
+                "p_horarios": [
+                    {"codigo_tren": v.codigo_tren, **h.model_dump()}
+                    for v in del_dia
+                    for h in v.horarios
+                ],
+            }
+            resultado = self.client.rpc("cargar_dia", parametros).execute()
             total += cast(int | None, resultado.data) or 0
         return total
 
+    def update_delays(self, actualizaciones: Sequence[Actualizacion], ahora: datetime) -> int:
+        """Actualiza el retraso y la cancelación de las circulaciones y guarda el histórico.
+
+        Llama a la función `actualizar_delays` de la base, que decide a qué día de servicio
+        corresponde cada tren, solo toca circulaciones que ya existen y no reescribe las que no
+        cambian. Va todo en una llamada: si el feed trae a la vez el retraso y la cancelación de
+        un tren, la función tiene que ver ambos.
+
+        Args:
+            actualizaciones: Actualizaciones del feed, en su orden.
+            ahora: Instante de la captura, con zona horaria.
+
+        Returns:
+            Número de circulaciones modificadas.
+        """
+        elementos = [
+            {
+                "codigo_tren": codigo,
+                "delay_segundos": a.delay_segundos,
+                "cancelado": a.cancelado,
+                "proxima_parada": a.proxima_parada,
+            }
+            for a in actualizaciones
+            if (codigo := _codigo(a.trip_id))
+        ]
+        if not elementos:
+            return 0
+
+        parametros = {"p_actualizaciones": elementos, "p_ahora": ahora.isoformat()}
+        resultado = self.client.rpc("actualizar_delays", parametros).execute()
+        return cast(int | None, resultado.data) or 0
+
     def reiniciar_ausentes(self, presentes: Collection[str], ahora: datetime) -> int:
-        """Pone a cero el retraso de los viajes que faltan del feed dos capturas seguidas.
+        """Pone a cero el retraso de los viajes que siguen sin aparecer en el feed.
 
         Llama a la función `reiniciar_delays_ausentes` de la base. La primera ausencia tiene
         que ocurrir antes de la llegada programada y solo se anota; quien falta por primera
@@ -159,9 +209,35 @@ class SupabaseStorage:
         Returns:
             Número de retrasos puestos a cero.
         """
+        codigos = {codigo for trip_id in presentes if (codigo := _codigo(trip_id))}
+        if not codigos:
+            return 0
+
         # Una sola llamada: por lotes, cada uno vería como ausentes los viajes de los demás.
-        parametros = {"p_presentes": sorted(presentes), "p_ahora": ahora.isoformat()}
+        parametros = {"p_presentes": sorted(codigos), "p_ahora": ahora.isoformat()}
         resultado = self.client.rpc("reiniciar_delays_ausentes", parametros).execute()
+        return cast(int | None, resultado.data) or 0
+
+    def actualizar_posiciones(self, posiciones: Sequence[Posicion], ahora: datetime) -> int:
+        """Sustituye las posiciones de los trenes por las de esta captura.
+
+        Llama a la función `actualizar_posiciones` de la base, que deja una fila por vehículo
+        y borra los que ya no aparecen.
+
+        Args:
+            posiciones: Posiciones del feed. Un vehículo puede venir con varios viajes.
+            ahora: Instante de la captura, con zona horaria.
+
+        Returns:
+            Número de vehículos en circulación.
+        """
+        elementos = [
+            {**p.model_dump(exclude={"trip_id"}), "codigo_tren": codigo}
+            for p in posiciones
+            if (codigo := _codigo(p.trip_id))
+        ]
+        parametros = {"p_posiciones": elementos, "p_ahora": ahora.isoformat()}
+        resultado = self.client.rpc("actualizar_posiciones", parametros).execute()
         return cast(int | None, resultado.data) or 0
 
     def obtener_por_filtros(
@@ -222,11 +298,15 @@ class DryRunStorage:
         """Registra un upsert de rutas y devuelve cuántas habría procesado."""
         return self._registrar("upsert_rutas", rutas)
 
-    def upsert_circulaciones(self, viajes: Sequence[Viaje]) -> int:
-        """Registra un upsert de circulaciones y devuelve cuántas habría procesado."""
-        return self._registrar("upsert_circulaciones", viajes)
+    def upsert_paradas(self, paradas: Sequence[Parada]) -> int:
+        """Registra un upsert de paradas y devuelve cuántas habría procesado."""
+        return self._registrar("upsert_paradas", paradas)
 
-    def update_delays(self, actualizaciones: Sequence[Actualizacion]) -> int:
+    def cargar_circulaciones(self, viajes: Sequence[Viaje]) -> int:
+        """Registra una carga de circulaciones y devuelve cuántas habría procesado."""
+        return self._registrar("cargar_circulaciones", viajes)
+
+    def update_delays(self, actualizaciones: Sequence[Actualizacion], ahora: datetime) -> int:
         """Registra una actualización de retrasos y devuelve cuántos habría tocado."""
         return self._registrar("update_delays", actualizaciones)
 
@@ -237,9 +317,11 @@ class DryRunStorage:
         )
         return 0
 
-    def _registrar[T: (Ruta, Viaje, Actualizacion)](
-        self, operacion: str, elementos: Sequence[T]
-    ) -> int:
+    def actualizar_posiciones(self, posiciones: Sequence[Posicion], ahora: datetime) -> int:
+        """Registra una actualización de posiciones y devuelve cuántas habría enviado."""
+        return self._registrar("actualizar_posiciones", posiciones)
+
+    def _registrar(self, operacion: str, elementos: Sequence[BaseModel]) -> int:
         """Añade una operación al registro.
 
         Args:

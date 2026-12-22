@@ -876,6 +876,7 @@ source = { editable = "." }
 dependencies = [
     { name = "gtfs-kit" },
     { name = "httpx" },
+    { name = "pandas" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
     { name = "python-dotenv" },
@@ -898,6 +899,7 @@ dev = [
 requires-dist = [
     { name = "gtfs-kit", specifier = ">=6.0.0" },
     { name = "httpx", specifier = ">=0.27.0" },
+    { name = "pandas", specifier = ">=2.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "python-dotenv", specifier = ">=1.0" },

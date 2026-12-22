@@ -2,11 +2,13 @@
 
 Es el proceso de fondo del contenedor `ingest`:
 
-- Tiempo real: cada `INTERVALO_TIEMPO_REAL_MINUTOS` (15 por defecto).
+- Tiempo real: cada `INTERVALO_TIEMPO_REAL_SEGUNDOS` (60 por defecto). Los retrasos se guardan
+  siempre en la base; la copia en JSON del feed, cada `INTERVALO_SNAPSHOT_MINUTOS` (15).
+- Posiciones: cada `INTERVALO_POSICIONES_SEGUNDOS` (30 por defecto).
 - Avisos: cada `INTERVALO_AVISOS_MINUTOS` (60 por defecto).
 - GTFS estático: una vez al día a la hora `GTFS_HORA` (03:20 por defecto, hora de Madrid).
 
-Con `EJECUTAR_AL_ARRANCAR=true` las tres capturas se lanzan también nada más empezar.
+Con `EJECUTAR_AL_ARRANCAR=true` todas las capturas se lanzan también nada más empezar.
 Un fallo en una captura se registra y no detiene el resto: se reintenta en su siguiente
 ejecución.
 """
@@ -21,24 +23,29 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from src.config import load_env
+from src.config import ZONA_HORARIA, load_env
 from src.pipeline.avisos import capturar_avisos
 from src.pipeline.gtfs_estatico import actualizar_gtfs
+from src.pipeline.posiciones import capturar_posiciones
 from src.pipeline.tiempo_real import capturar_tiempo_real
 from src.storage import Almacenamiento, SupabaseStorage
 
 logger = logging.getLogger(__name__)
 
-ZONA_HORARIA = ZoneInfo("Europe/Madrid")
-
 VALORES_VERDADEROS = ("1", "true", "sí", "si", "yes", "on")
+
+
+#: Renfe publica las posiciones cada 15 segundos: pedirlas más a menudo no aporta nada.
+MINIMO_SEGUNDOS = 15
 
 
 @dataclass(frozen=True)
 class Configuracion:
     """Intervalos de las capturas."""
 
-    intervalo_tiempo_real: timedelta = timedelta(minutes=15)
+    intervalo_tiempo_real: timedelta = timedelta(seconds=60)
+    intervalo_snapshot: timedelta = timedelta(minutes=15)
+    intervalo_posiciones: timedelta = timedelta(seconds=30)
     intervalo_avisos: timedelta = timedelta(minutes=60)
     hora_gtfs: time = time(3, 20)
     gtfs_dias_futuros: int = 7
@@ -57,7 +64,11 @@ class Configuracion:
         origen = os.environ if entorno is None else entorno
         return cls(
             intervalo_tiempo_real=timedelta(
-                minutes=_entero(origen, "INTERVALO_TIEMPO_REAL_MINUTOS", 15)
+                seconds=_entero(origen, "INTERVALO_TIEMPO_REAL_SEGUNDOS", 60, MINIMO_SEGUNDOS)
+            ),
+            intervalo_snapshot=timedelta(minutes=_entero(origen, "INTERVALO_SNAPSHOT_MINUTOS", 15)),
+            intervalo_posiciones=timedelta(
+                seconds=_entero(origen, "INTERVALO_POSICIONES_SEGUNDOS", 30, MINIMO_SEGUNDOS)
             ),
             intervalo_avisos=timedelta(minutes=_entero(origen, "INTERVALO_AVISOS_MINUTOS", 60)),
             hora_gtfs=_hora(origen, "GTFS_HORA", time(3, 20)),
@@ -225,7 +236,7 @@ class Programador:
 def construir_tareas(
     configuracion: Configuracion, storage: Almacenamiento | None, ahora: datetime
 ) -> list[Tarea]:
-    """Crea las tres capturas del programador con su primera ejecución.
+    """Crea las capturas del programador con su primera ejecución.
 
     Args:
         configuracion: Intervalos y hora del GTFS.
@@ -234,8 +245,21 @@ def construir_tareas(
     """
     al_arrancar = configuracion.ejecutar_al_arrancar
 
+    ultimo_snapshot: datetime | None = None
+
     async def tiempo_real() -> None:
-        await capturar_tiempo_real(storage)
+        nonlocal ultimo_snapshot
+        instante = datetime.now(UTC)
+        guardar = (
+            ultimo_snapshot is None
+            or instante - ultimo_snapshot >= configuracion.intervalo_snapshot
+        )
+        resultado = await capturar_tiempo_real(storage, guardar_snapshot=guardar)
+        if resultado.snapshot is not None:
+            ultimo_snapshot = instante
+
+    async def posiciones() -> None:
+        await capturar_posiciones(storage)
 
     async def avisos() -> None:
         await capturar_avisos()
@@ -266,6 +290,12 @@ def construir_tareas(
             funcion=tiempo_real,
             intervalo=configuracion.intervalo_tiempo_real,
             proxima=ahora if al_arrancar else ahora + configuracion.intervalo_tiempo_real,
+        ),
+        TareaPeriodica(
+            nombre="posiciones",
+            funcion=posiciones,
+            intervalo=configuracion.intervalo_posiciones,
+            proxima=ahora if al_arrancar else ahora + configuracion.intervalo_posiciones,
         ),
         TareaPeriodica(
             nombre="avisos",

@@ -24,14 +24,16 @@ AHORA = datetime(2026, 2, 20, 12, 0, tzinfo=UTC)
 
 
 def test_procesar_tiempo_real_guarda_snapshot_y_actualiza(tmp_path: Path):
-    """Given: un feed con un viaje de hoy y uno obsoleto. When: se procesa. Then: solo hoy va a la base."""
+    """Given: dos viajes con distinta fecha en el trip_id. When: se procesa. Then: van los dos.
+
+    La fecha del `trip_id` no es la de servicio: quien decide a qué día pertenecen es la base.
+    """
     storage = DryRunStorage()
 
     resultado = modulo.procesar_tiempo_real(FEED, AHORA, storage, base_path=tmp_path)
 
     assert resultado.total == 2
-    assert resultado.vigentes == 1
-    assert resultado.actualizados == 1
+    assert resultado.actualizados == 2
     assert resultado.snapshot == tmp_path / "tiempo_real" / "2026-02-20" / "12-00-00.json"
     assert resultado.snapshot is not None
     assert resultado.snapshot.exists()
@@ -91,7 +93,7 @@ def test_procesar_tiempo_real_sin_storage_no_escribe(tmp_path: Path):
     resultado = modulo.procesar_tiempo_real(FEED, AHORA, None, base_path=tmp_path)
 
     assert resultado.actualizados == 0
-    assert resultado.vigentes == 1
+    assert resultado.total == 2
 
 
 def test_procesar_tiempo_real_sin_snapshot(tmp_path: Path):
@@ -118,7 +120,7 @@ async def test_capturar_tiempo_real_descarga_y_procesa(
 
     assert resultado.total == 2
     assert resultado.snapshot is not None and resultado.snapshot.exists()
-    assert storage.operaciones[0]["count"] == resultado.vigentes
+    assert storage.operaciones[0]["count"] == resultado.total
 
 
 @pytest.mark.asyncio

@@ -9,6 +9,7 @@ from src.pipeline.gtfs_estatico import (
     extraer_gtfs,
     guardar_gtfs,
 )
+from src.pipeline.posiciones import capturar_posiciones
 from src.pipeline.tiempo_real import (
     ResultadoTiempoReal,
     capturar_tiempo_real,
@@ -20,6 +21,7 @@ __all__ = [
     "ResultadoTiempoReal",
     "actualizar_gtfs",
     "capturar_avisos",
+    "capturar_posiciones",
     "capturar_tiempo_real",
     "cargar_gtfs_completo",
     "cargar_gtfs_incremental",

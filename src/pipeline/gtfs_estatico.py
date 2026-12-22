@@ -5,9 +5,9 @@ import zipfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from src.config import DEFAULT_USER_AGENT, GTFS_DIR
+from src.config import DEFAULT_USER_AGENT, GTFS_DIR, ZONA_HORARIA
 from src.fetchers import GtfsStaticFetcher
-from src.processors.gtfs_static import GtfsStaticLoader, viajes_en_rango
+from src.processors.gtfs_static import GtfsStaticLoader
 from src.storage import Almacenamiento
 
 logger = logging.getLogger(__name__)
@@ -84,50 +84,51 @@ def cargar_gtfs_incremental(
     fecha_inicio: date | None = None,
     dias_futuros: int = 7,
 ) -> tuple[int, int]:
-    """Carga las rutas y los viajes desde hoy hasta `dias_futuros` días después.
+    """Carga las rutas, las paradas y las circulaciones de hoy y los próximos días.
 
     Args:
         gtfs_dir: Directorio con los `.txt` del feed (o ZIP del feed).
         storage: Almacenamiento donde escribir.
-        fecha_inicio: Primer día a cargar; por defecto hoy.
+        fecha_inicio: Primer día a cargar; por defecto, hoy en Madrid.
         dias_futuros: Días que se cargan a partir de `fecha_inicio`.
 
     Returns:
-        Tupla `(rutas, viajes)` procesados.
+        Tupla `(rutas, circulaciones)` procesadas.
     """
-    inicio = fecha_inicio or date.today()
-    loader = GtfsStaticLoader(gtfs_dir)
-
-    rutas = loader.cargar_rutas()
-    viajes = viajes_en_rango(loader.cargar_viajes(), inicio, inicio + timedelta(days=dias_futuros))
-    logger.info(
-        "GTFS: %d rutas y %d viajes entre %s y %s",
-        len(rutas),
-        len(viajes),
-        inicio,
-        inicio + timedelta(days=dias_futuros),
-    )
-
-    total_rutas = storage.upsert_rutas(rutas)
-    total_viajes = storage.upsert_circulaciones(viajes)
-    return total_rutas, total_viajes
+    inicio = fecha_inicio or datetime.now(ZONA_HORARIA).date()
+    return _cargar(GtfsStaticLoader(gtfs_dir), storage, inicio, inicio + timedelta(dias_futuros))
 
 
 def cargar_gtfs_completo(gtfs_dir: Path, storage: Almacenamiento) -> tuple[int, int]:
-    """Carga todas las rutas y todos los viajes del feed.
+    """Carga todas las rutas y las circulaciones de todos los días del feed.
 
     Returns:
-        Tupla `(rutas, viajes)` procesados.
+        Tupla `(rutas, circulaciones)` procesadas.
     """
     loader = GtfsStaticLoader(gtfs_dir)
+    return _cargar(loader, storage, *loader.rango_fechas())
 
+
+def _cargar(
+    loader: GtfsStaticLoader, storage: Almacenamiento, desde: date, hasta: date
+) -> tuple[int, int]:
+    """Carga rutas, paradas y las circulaciones entre dos fechas, ambas incluidas."""
     rutas = loader.cargar_rutas()
-    viajes = loader.cargar_viajes()
-    logger.info("GTFS: %d rutas y %d viajes", len(rutas), len(viajes))
+    paradas = loader.cargar_paradas()
+    viajes = loader.cargar_viajes(desde, hasta)
+    logger.info(
+        "GTFS: %d rutas, %d paradas y %d circulaciones entre %s y %s",
+        len(rutas),
+        len(paradas),
+        len(viajes),
+        desde,
+        hasta,
+    )
 
+    # Las circulaciones van al final: dependen de las rutas y de las paradas.
     total_rutas = storage.upsert_rutas(rutas)
-    total_viajes = storage.upsert_circulaciones(viajes)
-    return total_rutas, total_viajes
+    storage.upsert_paradas(paradas)
+    return total_rutas, storage.cargar_circulaciones(viajes)
 
 
 async def actualizar_gtfs(

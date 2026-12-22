@@ -57,8 +57,8 @@ async def main() -> None:
     )
 
     logger.info(
-        "Completado: %d actualizaciones vigentes, %d viajes modificados",
-        resultado.vigentes,
+        "Completado: %d actualizaciones, %d circulaciones modificadas",
+        resultado.total,
         resultado.actualizados,
     )
     if isinstance(storage, DryRunStorage):

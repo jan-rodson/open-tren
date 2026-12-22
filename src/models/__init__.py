@@ -1,11 +1,17 @@
 from .circulacion import (
     Actualizacion,
+    Horario,
+    Parada,
+    Posicion,
     Ruta,
     Viaje,
 )
 
 __all__ = [
     "Actualizacion",
-    "Viaje",
+    "Horario",
+    "Parada",
+    "Posicion",
     "Ruta",
+    "Viaje",
 ]

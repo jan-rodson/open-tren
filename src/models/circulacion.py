@@ -13,8 +13,32 @@ class Ruta(BaseModel):
     destino_nombre: str
 
 
+class Parada(BaseModel):
+    """Estación o apeadero con sus coordenadas."""
+
+    parada_id: str
+    nombre: str
+    latitud: float
+    longitud: float
+
+
+class Horario(BaseModel):
+    """Paso programado de un viaje por una parada.
+
+    Las horas son segundos desde el inicio del día de servicio: pueden pasar de 24 horas.
+    """
+
+    orden: int
+    parada_id: str
+    llegada: int
+    salida: int
+
+
 class Viaje(BaseModel):
-    """Estado de una circulación con datos estáticos y dinámicos."""
+    """Circulación de un tren en un día de servicio, con datos estáticos y dinámicos.
+
+    La identifican `codigo_tren` y `fecha`; el `trip_id` cambia con cada GTFS publicado.
+    """
 
     trip_id: str
     codigo_tren: str
@@ -27,6 +51,9 @@ class Viaje(BaseModel):
 
     # Delay (dinámico, desde GTFS-RT)
     delay_segundos: int
+
+    # Paradas del recorrido, en orden
+    horarios: tuple[Horario, ...] = ()
 
     @computed_field
     @property
@@ -55,12 +82,27 @@ class Viaje(BaseModel):
         return Decimal(self.delay_minutos) / Decimal(self.tiempo_trayecto_minutos) * 100
 
 
+class Posicion(BaseModel):
+    """Posición de un vehículo en el feed VehiclePositions."""
+
+    vehiculo_id: str
+    trip_id: str
+    latitud: float
+    longitud: float
+    #: `STOPPED_AT`, `IN_TRANSIT_TO` o `INCOMING_AT`.
+    estado: str | None = None
+    #: Parada en la que está o a la que se dirige.
+    parada_id: str | None = None
+
+
 class Actualizacion(BaseModel):
     """Actualización de tiempo real de GTFS-RT."""
 
     trip_id: str
     delay_segundos: int
     schedule_relationship: str
+    #: Próxima parada, a la que se refiere el retraso.
+    proxima_parada: str | None = None
 
     @property
     def cancelado(self) -> bool:
