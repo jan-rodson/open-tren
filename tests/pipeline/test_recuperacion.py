@@ -56,9 +56,9 @@ class Registro(DryRunStorage):
         self.instantes.append(ahora)
         return super().update_delays(actualizaciones, ahora)
 
-    def resumir_tramos(self, fecha: date) -> int:
+    def calcular_retrasos(self, fecha: date) -> int:
         self.dias_resumidos.append(fecha)
-        return super().resumir_tramos(fecha)
+        return super().calcular_retrasos(fecha)
 
 
 # region Capturas en disco

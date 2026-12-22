@@ -96,12 +96,12 @@ def importar_capturas(capturas: Sequence[Captura], storage: Almacenamiento) -> i
             continue
         procesar_tiempo_real(datos, captura.instante, storage, guardar_snapshot=False)
         aplicadas += 1
-    resumir_dias((captura.instante for captura in capturas), storage)
+    calcular_dias((captura.instante for captura in capturas), storage)
     return aplicadas
 
 
-def resumir_dias(instantes: Iterable[datetime], storage: Almacenamiento) -> None:
-    """Recalcula el retraso por tramo de los días a los que afectan unas capturas.
+def calcular_dias(instantes: Iterable[datetime], storage: Almacenamiento) -> None:
+    """Recalcula el retraso en cada parada de los días a los que afectan unas capturas.
 
     Args:
         instantes: Instantes de las capturas aplicadas.
@@ -110,7 +110,7 @@ def resumir_dias(instantes: Iterable[datetime], storage: Almacenamiento) -> None
     dias = {instante.astimezone(ZONA_HORARIA).date() for instante in instantes}
     # De madrugada siguen circulando trenes del día anterior.
     for dia in sorted(dias | {dia - timedelta(days=1) for dia in dias}):
-        storage.resumir_tramos(dia)
+        storage.calcular_retrasos(dia)
 
 
 def elegir_gtfs(zips: Iterable[Path], dia: date) -> Path:
@@ -215,7 +215,7 @@ async def recuperar_huecos(
                 (destino / ruta).write_bytes(contenido)
         finally:
             # También si falla a medias: las ya aplicadas no se vuelven a tratar.
-            resumir_dias(aplicadas, storage)
+            calcular_dias(aplicadas, storage)
 
     logger.info("Capturas recuperadas de la nube: %d", len(aplicadas))
     return len(aplicadas)

@@ -36,7 +36,7 @@ class Almacenamiento(Protocol):
 
     def actualizar_posiciones(self, posiciones: Sequence[Posicion], ahora: datetime) -> int: ...
 
-    def resumir_tramos(self, fecha: date) -> int: ...
+    def calcular_retrasos(self, fecha: date) -> int: ...
 
 
 def _lotes[T](elementos: Sequence[T], tamano: int | None = None) -> Iterator[Sequence[T]]:
@@ -242,17 +242,19 @@ class SupabaseStorage:
         resultado = self.client.rpc("actualizar_posiciones", parametros).execute()
         return cast(int | None, resultado.data) or 0
 
-    def resumir_tramos(self, fecha: date) -> int:
-        """Recalcula el retraso por tramo de un día, que es lo que pinta el mapa.
+    def calcular_retrasos(self, fecha: date) -> int:
+        """Recalcula el retraso con el que cada tren de un día llegó a cada parada.
+
+        De ahí salen las líneas del mapa y las búsquedas entre dos paradas.
 
         Args:
             fecha: Día de servicio.
 
         Returns:
-            Número de tramos con datos, contados por ruta.
+            Número de paradas cuyo retraso ha cambiado.
         """
         parametros = {"p_fecha": fecha.isoformat()}
-        resultado = self.client.rpc("resumir_tramos", parametros).execute()
+        resultado = self.client.rpc("calcular_retrasos", parametros).execute()
         return cast(int | None, resultado.data) or 0
 
     def obtener_por_filtros(
@@ -285,6 +287,8 @@ class SupabaseStorage:
             .select("*, rutas!inner(*)")
             .gte("fecha", fecha_desde)
             .lte("fecha", fecha_hasta)
+            # Los demás números de un tren no son otro tren.
+            .is_("principal", "null")
         )
         if tipo_servicio:
             consulta = consulta.eq("rutas.tipo_servicio", tipo_servicio)
@@ -336,10 +340,10 @@ class DryRunStorage:
         """Registra una actualización de posiciones y devuelve cuántas habría enviado."""
         return self._registrar("actualizar_posiciones", posiciones)
 
-    def resumir_tramos(self, fecha: date) -> int:
-        """Registra el resumen de un día; sin base no se sabe cuántos tramos tendría."""
+    def calcular_retrasos(self, fecha: date) -> int:
+        """Registra el cálculo de un día; sin base no se sabe cuántas paradas cambiarían."""
         self.operaciones.append(
-            {"operation": "resumir_tramos", "count": 0, "sample": {"fecha": fecha}}
+            {"operation": "calcular_retrasos", "count": 0, "sample": {"fecha": fecha}}
         )
         return 0
 

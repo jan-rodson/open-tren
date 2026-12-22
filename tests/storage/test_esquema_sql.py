@@ -7,6 +7,7 @@ omiten. Cada ejecución crea su propia base y la borra al terminar.
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from typing import cast
 from uuid import uuid4
 
 import psycopg
@@ -497,61 +498,35 @@ def _observar(conn: Conexion, codigo: str, **retrasos: int) -> None:
         )
 
 
-def _tramos(conn: Conexion, **filtros: str) -> list[tuple[object, ...]]:
-    argumentos = {"p_desde": "2026-12-21", "p_hasta": "2026-12-21"} | filtros
-    nombres = sql.SQL(", ").join(
-        sql.SQL("{} => {}").format(sql.Identifier(n), sql.Literal(v)) for n, v in argumentos.items()
-    )
-    consulta = sql.SQL("select * from retraso_por_tramo({}) order by 1, 2").format(nombres)
-    return conn.execute(consulta).fetchall()
+def _calcular(conn: Conexion) -> list[object]:
+    """Calcula los retrasos del 21 y devuelve los del tren `t`, parada a parada."""
+    conn.execute("select calcular_retrasos('2026-12-21')")
+    filas = conn.execute(
+        "select delay_segundos from horarios where codigo_tren = 't' order by orden"
+    ).fetchall()
+    return [delay for (delay,) in filas]
 
 
-def test_resumir_tramos_interpola_las_paradas_sin_observar(conn: Conexion):
-    """Given: un tren visto en A y C. When: se resume dos veces. Then: B queda a medias."""
+def test_calcular_retrasos_interpola_las_paradas_sin_observar(conn: Conexion):
+    """Given: un tren visto en A y C. When: se calcula dos veces. Then: B queda a medias."""
     _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
     _paradas_t(conn)
-    _ruta(conn, "R1", "AVE", "t")
     _observar(conn, "t", A=0, C=600)
 
-    for _ in range(2):
-        fila = conn.execute("select resumir_tramos('2026-12-21')").fetchone()
-        assert fila == (2,)
-
-    assert _tramos(conn) == [("A", "B", 1, 300), ("B", "C", 1, 600)]
+    assert _calcular(conn) == [0, 300, 600]
+    assert _calcular(conn) == [0, 300, 600]
 
 
-def test_resumir_tramos_ignora_lo_que_no_se_sabe(conn: Conexion):
-    """Given: un tren visto solo en B. When: se resume. Then: A-B, y nada si se cancela."""
+def test_calcular_retrasos_ignora_lo_que_no_se_sabe(conn: Conexion):
+    """Given: un tren visto solo en B. When: se calcula. Then: solo B, y nada si se cancela."""
     _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
     _paradas_t(conn)
-    _ruta(conn, "R1", "AVE", "t")
     _observar(conn, "t", B=120)
-    conn.execute("select resumir_tramos('2026-12-21')")
 
-    # El retraso de un tramo es el de su llegada: basta con conocer B.
-    assert _tramos(conn) == [("A", "B", 1, 120)]
+    assert _calcular(conn) == [None, 120, None]
 
     conn.execute("update circulaciones set cancelado = true")
-    conn.execute("select resumir_tramos('2026-12-21')")
-    assert _tramos(conn) == []
-
-
-def test_retraso_por_tramo_promedia_los_dos_sentidos_y_filtra(conn: Conexion):
-    """Given: dos rutas por el mismo tramo. When: se consulta. Then: media, o la del filtro."""
-    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
-    _paradas_t(conn)
-    _ruta(conn, "R1", "AVE", "t")
-    _ruta(conn, "R2", "Regional")
-    conn.execute(
-        "insert into retrasos_tramo values"
-        " ('2026-12-21', 'R1', 'A', 'B', 3, 300), ('2026-12-21', 'R2', 'B', 'A', 1, 500),"
-        " ('2026-12-20', 'R1', 'A', 'B', 1, 9000)"
-    )
-    conn.execute("set local role anon")
-
-    assert _tramos(conn) == [("A", "B", 4, 200)]
-    assert _tramos(conn, p_tipo="Regional") == [("A", "B", 1, 500)]
-    assert _tramos(conn, p_origen="B") == []
+    assert _calcular(conn) == [None, None, None]
 
 
 def _cargar(conn: Conexion, fecha: str, *codigos: str, llegada: int = 36000) -> object:
@@ -685,6 +660,251 @@ def test_posiciones_borra_los_que_desaparecen(conn: Conexion):
 
 # endregion
 
+# region Números de un mismo tren
+
+
+def _tren(conn: Conexion, codigo: str, **horas: str) -> None:
+    """Tren del 21 que pasa por cada parada a una hora de Madrid. Las paradas se crean si faltan."""
+    paradas = list(horas.items())
+    _insertar(conn, codigo, "2026-12-21", paradas[0][1], paradas[-1][1])
+    for orden, (parada, hora) in enumerate(paradas, start=1):
+        conn.execute(
+            "insert into paradas values (%s, %s, 40, -3) on conflict do nothing", (parada, parada)
+        )
+        conn.execute(
+            "insert into horarios select %s, '2026-12-21', %s, %s, h, h"
+            " from (select ('2026-12-21 ' || %s)::timestamp at time zone 'Europe/Madrid' as h) as x",
+            (codigo, orden, parada, hora),
+        )
+
+
+def _agrupar(conn: Conexion) -> dict[object, object]:
+    """Agrupa los números del 21 y devuelve el principal de cada uno que lo tiene."""
+    conn.execute("select agrupar_numeros('2026-12-21')")
+    filas = conn.execute(
+        "select codigo_tren, principal from circulaciones where principal is not null"
+    ).fetchall()
+    return {numero: principal for numero, principal in filas}
+
+
+def _tren_con_dos_numeros(conn: Conexion) -> None:
+    """El AVE 03162 A-B-C-D, que entre B y C se vende también como AVANT 34262."""
+    _tren(conn, "031621", A="12:00", B="13:00", C="14:00", D="15:00")
+    _tren(conn, "342621", B="13:00", C="14:00")
+    _ruta(conn, "R1", "AVE", "031621")
+    _ruta(conn, "R2", "AVANT", "342621")
+    assert _agrupar(conn) == {"342621": "031621"}
+
+
+def test_agrupa_los_numeros_contenidos_en_otro_tren(conn: Conexion):
+    """Given: parte del recorrido o el mismo. When: se agrupa. Then: principal el más largo."""
+    _tren(conn, "006221", A="12:00", B="13:00", C="14:00", D="15:00")
+    _tren(conn, "006222", A="12:00", B="13:00", C="14:00")
+    _tren(conn, "006223", B="13:04", D="15:00")
+    _tren(conn, "350011", A="12:00", B="13:00", C="14:00", D="15:00")
+
+    esperado = {"006222": "006221", "006223": "006221", "350011": "006221"}
+    assert _agrupar(conn) == esperado
+    assert _agrupar(conn) == esperado
+
+
+def test_no_agrupa_trenes_distintos(conn: Conexion):
+    """Given: horarios parecidos. When: se agrupa. Then: cada uno sigue siendo un tren."""
+    _tren(conn, "022031", A="12:00", B="13:00", C="14:00")
+    _tren(conn, "082111", A="11:53", B="12:53")  # sale siete minutos antes
+    _tren(conn, "033933", B="13:00", C="14:00", D="15:00")  # sigue más allá
+    _tren(conn, "033943", A="12:00", D="14:30")  # se separa a mitad de camino
+
+    assert _agrupar(conn) == {}
+
+
+def test_agrupa_con_el_del_mismo_numero_comercial(conn: Conexion):
+    """Given: dos ramas que comparten A-B. When: se agrupa A-B. Then: va a la de su número."""
+    _tren(conn, "041671", A="12:00", B="13:00", C="14:00", D="15:00")
+    _tren(conn, "042671", A="12:00", B="13:00", E="14:00")
+    _tren(conn, "042672", A="12:00", B="13:00")
+
+    assert _agrupar(conn) == {"042672": "042671"}
+
+
+def test_cargar_dia_agrupa_y_deshace_los_grupos_que_ya_no_valen(conn: Conexion):
+    """Given: dos números iguales. When: el GTFS cambia uno de hora. Then: dejan de ir juntos."""
+    _cargar(conn, "2026-12-21", "000011", "000021")
+    principales = "select principal from circulaciones order by codigo_tren"
+    assert conn.execute(principales).fetchall() == [(None,), ("000011",)]
+
+    _cargar(conn, "2026-12-21", "000021", llegada=39600)
+    conn.execute("update circulaciones set proxima_parada = 'A'")
+    _cargar(conn, "2026-12-21", "000011")
+
+    assert conn.execute(principales).fetchall() == [(None,), (None,)]
+
+
+def test_el_retraso_de_cualquier_numero_va_al_principal(conn: Conexion):
+    """Given: un tren con dos números. When: solo se ve el otro. Then: el retraso es del tren."""
+    _tren_con_dos_numeros(conn)
+
+    _actualizar(conn, {"codigo_tren": "342621", "delay_segundos": 300, "proxima_parada": "B"})
+    assert (_delay(conn, "031621"), _delay(conn, "342621")) == (300, 0)
+    assert conn.execute("select codigo_tren, parada_id from observaciones").fetchall() == [
+        ("031621", "B")
+    ]
+
+    # Con los dos en la captura vale el suyo, venga en el orden que venga.
+    _actualizar(
+        conn,
+        {"codigo_tren": "031621", "delay_segundos": 600, "proxima_parada": "B"},
+        {"codigo_tren": "342621", "delay_segundos": 420, "proxima_parada": "C"},
+        ahora=AHORA + INTERVALO,
+    )
+    assert _delay(conn, "031621") == 600
+
+
+def test_cancelar_un_numero_secundario_no_cancela_el_tren(conn: Conexion):
+    """Given: un tren con dos números. When: se cancela uno. Then: solo cuenta el principal."""
+    _tren_con_dos_numeros(conn)
+    cancelados = "select codigo_tren from circulaciones where cancelado"
+
+    assert _actualizar(conn, {"codigo_tren": "342621", "cancelado": True}) == 0
+    assert conn.execute(cancelados).fetchall() == []
+
+    assert _actualizar(conn, {"codigo_tren": "031621", "cancelado": True}) == 1
+    assert conn.execute(cancelados).fetchall() == [("031621",)]
+
+
+def test_un_tren_esta_presente_con_cualquiera_de_sus_numeros(conn: Conexion):
+    """Given: un tren con retraso. When: el feed solo trae su otro número. Then: no se reinicia."""
+    _tren_con_dos_numeros(conn)
+    conn.execute("update circulaciones set delay_segundos = 600 where principal is null")
+
+    for captura in range(2):
+        _reiniciar(conn, ["342621"], AHORA + captura * INTERVALO)
+    assert _delay(conn, "031621") == 600
+
+    for captura in range(2, 4):
+        _reiniciar(conn, ["otro"], AHORA + captura * INTERVALO)
+    assert _delay(conn, "031621") == 0
+
+
+def test_la_posicion_es_la_del_tren_principal(conn: Conexion):
+    """Given: un tren con dos números. When: el vehículo trae el otro. Then: es el principal."""
+    _tren_con_dos_numeros(conn)
+
+    _actualizar_posiciones(conn, _posicion("v", "342621", "B"))
+
+    assert conn.execute("select codigo_tren from posiciones").fetchall() == [("031621",)]
+
+
+# endregion
+
+# region Búsqueda
+
+
+def _buscar(
+    conn: Conexion, campos: str = "numero subida bajada", **filtros: str
+) -> list[tuple[object, ...]]:
+    """Los `campos` de los trenes del 21 que encuentra `buscar_trenes`."""
+    return [tuple(tren[c] for c in campos.split()) for tren in _busqueda(conn, **filtros)["trenes"]]
+
+
+def _busqueda(conn: Conexion, **filtros: str) -> dict[str, list[dict[str, object]]]:
+    argumentos = {"p_desde": "2026-12-21", "p_hasta": "2026-12-21"} | filtros
+    nombres = sql.SQL(", ").join(
+        sql.SQL("{} => {}").format(sql.Identifier(n), sql.Literal(v)) for n, v in argumentos.items()
+    )
+    fila = conn.execute(sql.SQL("select buscar_trenes({})").format(nombres)).fetchone()
+    assert fila is not None
+    return cast(dict[str, list[dict[str, object]]], fila[0])
+
+
+@pytest.mark.parametrize(
+    ("filtros", "esperado"),
+    [
+        ({"p_numero": "3162"}, ("031621", "A", "D")),
+        ({"p_numero": "031621"}, ("031621", "A", "D")),
+        ({"p_numero": "34262"}, ("342621", "B", "C")),
+        ({"p_tipo": "ave"}, ("031621", "A", "D")),
+        ({"p_tipo": "AVANT"}, ("342621", "B", "C")),
+        ({"p_origen": "B"}, ("031621", "B", "D")),
+        ({"p_destino": "C"}, ("031621", "A", "C")),
+        ({"p_origen": "B", "p_destino": "D"}, ("031621", "B", "D")),
+        ({"p_origen": "B", "p_destino": "C"}, ("031621", "B", "C")),
+        ({"p_origen": "B", "p_destino": "C", "p_tipo": "AVANT"}, ("342621", "B", "C")),
+        ({"p_origen": "C", "p_destino": "B"}, None),
+        ({"p_origen": "A", "p_tipo": "AVANT"}, None),
+        ({"p_numero": "316"}, None),
+        ({}, None),  # no se sabe nada de él: solo sale si se busca
+    ],
+)
+def test_buscar_por_numero_tipo_o_dos_paradas(
+    conn: Conexion, filtros: dict[str, str], esperado: tuple[str, str, str] | None
+):
+    """Given: un tren con dos números. When: se busca. Then: sale una vez, con lo buscado."""
+    _tren_con_dos_numeros(conn)
+    conn.execute("set local role anon")
+
+    assert _buscar(conn, **filtros) == ([esperado] if esperado else [])
+    assert _buscar(conn, "codigo_tren", **filtros) == ([("031621",)] if esperado else [])
+
+
+def test_buscar_da_el_retraso_y_los_tramos_del_trayecto_buscado(conn: Conexion):
+    """Given: un tren visto en B y D. When: se buscan partes. Then: cada una con su retraso."""
+    _tren_con_dos_numeros(conn)
+    conn.execute("update circulaciones set delay_segundos = 900 where principal is null")
+    _observar(conn, "031621", B=300, D=900)
+    conn.execute("select calcular_retrasos('2026-12-21')")
+
+    def retraso(**filtros: str) -> object:
+        return _buscar(conn, "delay_segundos", **filtros)[0][0]
+
+    assert retraso() == 900
+    assert retraso(p_destino="C") == 600
+    assert retraso(p_numero="34262") == 600
+    assert _busqueda(conn, p_origen="B")["tramos"] == [
+        {"parada_a": "B", "parada_b": "C", "trenes": 1, "delay_segundos": 600},
+        {"parada_a": "C", "parada_b": "D", "trenes": 1, "delay_segundos": 900},
+    ]
+
+
+def test_buscar_distingue_lo_previsto_de_lo_que_no_se_sabe(conn: Conexion):
+    """Given: un tren visto en C. When: se busca. Then: a D el último retraso; a B, ninguno."""
+    _tren_con_dos_numeros(conn)
+    conn.execute("update circulaciones set delay_segundos = 300 where principal is null")
+    _observar(conn, "031621", C=300)
+    conn.execute("select calcular_retrasos('2026-12-21')")
+
+    assert _buscar(conn, "delay_segundos", p_destino="D") == [(300,)]
+    assert _buscar(conn, "delay_segundos", p_destino="B") == [(None,)]
+
+    conn.execute("update circulaciones set cancelado = true where principal is null")
+    assert _buscar(conn, "delay_segundos cancelado") == [(None, True)]
+
+
+def test_buscar_promedia_los_dos_sentidos_de_un_tramo(conn: Conexion):
+    """Given: un tren de ida y otro de vuelta. When: se buscan. Then: un tramo con la media."""
+    _tren(conn, "000011", A="12:00", B="13:00")
+    _tren(conn, "000021", B="12:00", A="13:00")
+    _observar(conn, "000011", B=100)
+    _observar(conn, "000021", A=300)
+    conn.execute("select calcular_retrasos('2026-12-21')")
+
+    assert _busqueda(conn)["tramos"] == [
+        {"parada_a": "A", "parada_b": "B", "trenes": 2, "delay_segundos": 200}
+    ]
+
+
+def test_destinos_desde_una_parada_intermedia(conn: Conexion):
+    """Given: un tren A-B-C-D. When: se sale de B. Then: se llega a C y D, no a A."""
+    _tren_con_dos_numeros(conn)
+    conn.execute("set local role anon")
+
+    consulta = "select destinos_desde(%s, '2026-12-21', '2026-12-21')"
+    assert conn.execute(consulta, ("B",)).fetchone() == (["C", "D"],)
+    assert conn.execute(consulta, ("D",)).fetchone() == ([],)
+
+
+# endregion
+
 # region Migración de datos existentes
 
 
@@ -726,7 +946,6 @@ def test_migrar_conserva_las_circulaciones_existentes():
         "horarios",
         "observaciones",
         "posiciones",
-        "retrasos_tramo",
     ],
 )
 def test_roles_publicos_solo_tienen_select(conn: Conexion, rol: str, tabla: str):
@@ -751,7 +970,8 @@ def test_roles_publicos_solo_tienen_select(conn: Conexion, rol: str, tabla: str)
         "select actualizar_posiciones('[]'::jsonb, now())",
         "select cargar_dia('2026-12-21', '[]'::jsonb, '[]'::jsonb)",
         "select reiniciar_delays_ausentes('{}'::text[], now())",
-        "select resumir_tramos('2026-12-21')",
+        "select agrupar_numeros('2026-12-21')",
+        "select calcular_retrasos('2026-12-21')",
     ],
 )
 def test_roles_publicos_no_pueden_escribir(conn: Conexion, rol: str, sentencia: str):

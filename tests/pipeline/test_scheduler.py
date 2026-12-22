@@ -296,7 +296,7 @@ def test_construir_tareas_con_storage_crea_todas():
         "tiempo_real": T0 + timedelta(seconds=60),
         "posiciones": T0 + timedelta(seconds=30),
         "avisos": T0 + timedelta(minutes=60),
-        "tramos": T0 + timedelta(minutes=5),
+        "retrasos": T0 + timedelta(minutes=5),
         "gtfs": datetime(2026, 2, 21, 2, 20, tzinfo=UTC),
     }
 
@@ -366,8 +366,8 @@ async def test_las_tareas_ejecutan_contra_la_api(
         "update_delays",
         "reiniciar_ausentes",
         "actualizar_posiciones",
-        "resumir_tramos",
-        "resumir_tramos",
+        "calcular_retrasos",
+        "calcular_retrasos",
     ]
 
 

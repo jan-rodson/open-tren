@@ -341,14 +341,14 @@ def test_reiniciar_ausentes_envia_todo_en_una_llamada(monkeypatch: pytest.Monkey
     )
 
 
-def test_resumir_tramos_llama_a_la_funcion():
+def test_calcular_retrasos_llama_a_la_funcion():
     """Given: un día. When: se resume. Then: llama a la función con la fecha."""
     storage, cliente = _storage(respuesta=7)
 
-    assert storage.resumir_tramos(date(2026, 2, 20)) == 7
+    assert storage.calcular_retrasos(date(2026, 2, 20)) == 7
 
     (llamada,) = cliente.llamadas
-    assert _paso(llamada, "rpc")[1] == ("resumir_tramos", {"p_fecha": "2026-02-20"})
+    assert _paso(llamada, "rpc")[1] == ("calcular_retrasos", {"p_fecha": "2026-02-20"})
 
 
 def test_reiniciar_ausentes_sin_codigos_no_llama():
@@ -410,6 +410,7 @@ def test_obtener_por_filtros_filtra_por_ruta_con_inner_join():
     assert _paso(llamada, "select")[1] == ("*, rutas!inner(*)",)
     assert _paso(llamada, "gte")[1] == ("fecha", "2026-02-01")
     assert _paso(llamada, "lte")[1] == ("fecha", "2026-02-28")
+    assert _paso(llamada, "is_")[1] == ("principal", "null")
     assert _paso(llamada, "eq")[1] == ("rutas.tipo_servicio", "AVE")
     assert _paso(llamada, "ilike")[1] == ("rutas.origen_nombre", "%Madrid%")
     assert [paso[1] for paso in llamada if paso[0] == "ilike"] == [
