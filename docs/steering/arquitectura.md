@@ -87,7 +87,7 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
   - `update_delays()` llama a la RPC `actualizar_delays` con todo el feed.
   - `reiniciar_ausentes()` llama a la RPC `reiniciar_delays_ausentes` con todos los
     viajes del feed (ver ADR-009 y ADR-010).
-  - `actualizar_posiciones()` y `resumir_tramos()` llaman a la RPC del mismo nombre.
+  - `actualizar_posiciones()` y `calcular_retrasos()` llaman a la RPC del mismo nombre.
   - `upsert_rutas()` / `upsert_paradas()` hacen upsert por lotes y
     `cargar_circulaciones()` llama a la RPC `cargar_dia` una vez por día.
   - `obtener_por_filtros()` lee circulaciones con filtros de fecha, tipo de
@@ -116,21 +116,26 @@ Tablas en `public`:
 - `rutas(route_id PK, tipo_servicio, origen_nombre, destino_nombre)`
 - `paradas(parada_id PK, nombre, latitud, longitud)`
 - `circulaciones((codigo_tren, fecha) PK, trip_id, route_id FK, hora_salida,
-  hora_llegada, delay_segundos, proxima_parada, cancelado, ausente_desde, updated_at)`
-- `horarios((codigo_tren, fecha, orden) PK, parada_id FK, llegada, salida)`
+  hora_llegada, delay_segundos, proxima_parada, cancelado, ausente_desde, con_datos,
+  principal, updated_at)`
+- `horarios((codigo_tren, fecha, orden) PK, parada_id FK, llegada, salida, delay_segundos)`:
+  el retraso es el que tenía el tren al llegar a la parada, o null si no se sabe.
 - `observaciones((codigo_tren, fecha, capturado_en) PK, parada_id, delay_segundos)`:
   una fila por cada cambio de retraso o de próxima parada (ver ADR-012).
 - `posiciones(vehiculo_id PK, codigo_tren, fecha, latitud, longitud, estado,
   parada_id, capturado_en)`: solo la última de cada vehículo (ver ADR-013).
-- `retrasos_tramo((fecha, route_id, desde, hasta) PK, trenes, delay_segundos)`: suma de
-  retrasos por día entre paradas consecutivas (ver ADR-016).
 
 `circulaciones.con_datos` dice si Renfe ha informado del tren alguna vez. Lo pone un
 trigger al insertar en `observaciones`.
 
+`circulaciones.principal` es null en los trenes y, en los demás números con los que se vende
+un mismo tren, el código de este (ver ADR-017). Para no contar un tren varias veces, toda
+consulta sobre `circulaciones` tiene que filtrar `principal is null`.
+
 Funciones que usa la ingesta, reservadas a `service_role`:
 
-- `cargar_dia(date, jsonb, jsonb)`: circulaciones y horarios de un día.
+- `cargar_dia(date, jsonb, jsonb)`: circulaciones y horarios de un día. Al terminar llama a
+  `agrupar_numeros(date)`, que rellena `principal`.
 - `actualizar_delays(jsonb, timestamptz)`: retrasos, cancelaciones e histórico. Solo
   toca filas existentes y que cambian (`is distinct from`).
 - `reiniciar_delays_ausentes(text[], timestamptz)`: ver ADR-009 y ADR-010.
@@ -138,11 +143,14 @@ Funciones que usa la ingesta, reservadas a `service_role`:
   Ambas admiten capturas desordenadas: una antigua completa `observaciones` sin tocar el
   estado de un tren del que ya se sabe algo posterior (ver ADR-015).
 - `actualizar_posiciones(jsonb, timestamptz)`: sustituye las posiciones.
-- `resumir_tramos(date)`: rehace `retrasos_tramo` de un día. El programador la llama cada
-  5 minutos para hoy y ayer.
+- `calcular_retrasos(date)`: rellena `horarios.delay_segundos` a partir de `observaciones`. El
+  programador la llama cada 5 minutos para hoy y ayer.
 
-El dashboard llama a `retraso_por_tramo(desde, hasta, origen, destino, tipo)`, la única
-función abierta a `anon`: solo lee.
+Funciones de solo lectura, abiertas a `anon`:
+
+- `buscar_trenes(desde, hasta, origen, destino, tipo, numero)`: los trenes y los tramos que
+  enseña el dashboard, en un solo JSON (ver ADR-017).
+- `destinos_desde(origen, desde, hasta)`: paradas a las que se llega sin transbordo.
 
 `servicio_en_curso` y `servicio_cancelado` deciden a qué día corresponde un tren.
 
@@ -150,7 +158,8 @@ Reglas:
 
 - **RLS activo** en todas las tablas. Única política: `SELECT` para `anon` y
   `authenticated`. No hay políticas de escritura.
-- Índices por `fecha`, `route_id` y parcial de retrasos > 120 s.
+- Índices por `fecha`, `route_id`, `(fecha, principal)`, `horarios(parada_id, fecha)` y
+  parcial de retrasos > 120 s.
 - Trigger `set_updated_at` en `circulaciones`.
 
 ### 8. Frontend (`frontend/`)
@@ -163,7 +172,9 @@ Reglas:
 - Una sola página, el dashboard (`/`): filtros, indicadores, mapa con la lista de trenes
   (`SeccionMapa`, carga diferida) y gráficos. Todo sigue los mismos filtros. El mapa usa
   Leaflet con teselas de OpenStreetMap; el tren elegido va en la URL (`?tren=…&fecha=…`) y
-  se quita al filtrar. La lógica está en `src/lib/mapa.ts` y las consultas en `src/hooks/use-mapa-data.ts`.
+  se quita al filtrar. Las consultas están en `src/hooks/` y la lógica, en `src/lib/`.
+- Los filtros de origen y destino son dos paradas cualesquiera del recorrido y se buscan
+  escribiendo parte del nombre; el de número admite cualquiera de los que tiene el tren.
 - Sin chat IA, sin importación CSV y sin resumen IA en el PDF; el PDF se genera
   localmente con los datos ya cargados.
 - nginx hace fallback a `index.html` para las rutas SPA y marca `env.js` como

@@ -275,6 +275,7 @@ descartaba por «finalizados» trenes que estaban circulando.
 - Los datos anteriores al 22 de diciembre de 2026 están incompletos y no se pueden
   reconstruir del todo.
 - Las variantes de un tren (`044051`, `044052`) siguen contando como viajes distintos.
+  **(Cambiado en ADR-017.)**
 - Los trenes especiales (`SPECIAL_…`), que no están en el GTFS, se ignoran.
 - Las paradas suprimidas no se guardan: en el mapa aparecen como pendientes.
 
@@ -411,15 +412,59 @@ las fechas elegidas y la página tenía dos listas de trenes.
   incluyen el resto.
 - El mapa pinta en líneas el retraso medio de cada tramo con los filtros y las fechas
   elegidos, y en puntos los trenes de ahora si el periodo incluye hoy.
-- Ese retraso se guarda sumado por día y ruta en `retrasos_tramo`. Calcularlo en cada visita
-  tardaba 1,2 s con 25 días, y `anon` tiene un límite de 3 s; sumar los resúmenes tarda 30 ms.
+- Ese retraso se guarda sumado por día y ruta en `retrasos_tramo`. **(Cambiado en ADR-017: se
+  guarda por parada en `horarios`.)**
 - Una sola lista, junto al mapa, con los trenes de ahora y los del periodo. Sustituye a la
   tabla del final de la página.
 
 **Consecuencias**:
 
-- Los trenes que aún no han salido ya no se listan.
+- Los trenes que aún no han salido ya no se listan, **salvo si se buscan (ADR-017)**.
 - El mapa va hasta 5 minutos por detrás de los retrasos individuales.
-- Un tren que aparece en el feed con varios números sigue contando varias veces.
+- Un tren que aparece en el feed con varios números sigue contando varias veces. **(Resuelto
+  en ADR-017.)**
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-017: Un tren con varios números cuenta una vez y se busca por cualquier trayecto
+
+**Contexto**: Renfe vende el mismo tren con varios números: el AVANT 34262 Figueres–Barcelona es
+el AVE 03162 Figueres–Madrid. Casi uno de cada cuatro viajes del GTFS es otro número de un tren
+que ya está, y algunos contaban varias veces. Además, solo se podía filtrar por el origen y el
+destino del tren, que quien compra un billete entre dos paradas intermedias no conoce.
+
+**Decisión**:
+
+- Un número pertenece a otro tren si **todas** sus paradas están en él a la misma hora, con 5
+  minutos de margen. El principal es el de recorrido más largo y, a igualdad, el de código menor.
+  Lo calcula `agrupar_numeros` con cada GTFS y lo guarda en `circulaciones.principal`.
+- Los demás números se conservan, con sus horarios, para poder buscarlos. Lo que el feed diga de
+  ellos se aplica al principal, salvo las cancelaciones: que se deje de vender un tramo no cancela
+  el tren.
+- El dashboard pide los trenes y los tramos a `buscar_trenes`. Origen y destino son dos paradas
+  cualesquiera, en ese orden; las horas, el retraso y las líneas del mapa son los de esa parte
+  del viaje. Por tipo o número, el trayecto es el del número que coincide.
+- `horarios.delay_segundos` guarda el retraso al llegar a cada parada, y sustituye a
+  `retrasos_tramo`, que no permitía separar los trenes que van de una parada a otra.
+- Quien busca un número o un trayecto ve también los trenes sin datos o que aún no han salido.
+  Siguen sin contar en las métricas.
+
+**Alternativas**:
+
+- Juntar por las cinco primeras cifras: hay números iguales con recorridos distintos, y trenes
+  iguales con números distintos.
+- Borrar los números secundarios: haría falta otra tabla para buscarlos y el GTFS los trae cada día.
+
+**Consecuencias**:
+
+- Dos trenes que comparten solo parte del recorrido, como los que se separan a mitad de camino,
+  siguen siendo dos.
+- El margen de 5 minutos sale de los datos de febrero, marzo y diciembre: por debajo, los casos
+  revisados eran el mismo tren; desde 7 minutos aparecen los que circulan uno detrás de otro.
+- Con un mes de datos (20.000 trenes, 5 MB) la búsqueda sin filtros tarda entre 1 y 3 s, según el
+  equipo; con filtros, menos de 1 s. La función tiene un límite propio de 15 s, en lugar de los
+  3 s de `anon`. Para periodos de muchos meses habría que volver a resumir.
 
 **Fecha**: 22 de diciembre de 2026

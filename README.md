@@ -99,6 +99,9 @@ Dashboard React (nginx) ◀── REST con ANON_KEY (solo lectura) ◀───�
   (`window.__ENV__`), así que la misma imagen sirve para cualquier dominio.
 - **Indicadores y gráficos:** solo cuentan los trenes de los que Renfe informa
   ([por qué faltan algunos](docs/investigacion/trenes-sin-datos.md)).
+- **Búsqueda:** por número de tren (cualquiera de los que se venden para el mismo tren), por
+  tipo o por dos estaciones cualesquiera del recorrido, aunque no sean la primera y la
+  última. Las horas, el retraso y el mapa son los de ese trayecto.
 - **Mapa:** sigue los mismos filtros. Las líneas son el retraso medio de cada tramo en el
   periodo elegido y los puntos, los trenes que circulan ahora. Al lado está la lista de
   trenes; al elegir uno se ve su recorrido por la vía real, con el retraso en cada tramo y

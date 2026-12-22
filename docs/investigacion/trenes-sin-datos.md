@@ -37,10 +37,10 @@ El 11 de marzo de 2026 faltaban 493 de 1.540 viajes sin cancelar:
 
 ## Consecuencia
 
-Solo se cuentan los trenes de los que se sabe algo (ADR-016). En febrero y marzo el porcentaje
-con más de 2 minutos de retraso pasa del 49 % al 75 %.
+Solo se cuentan los trenes de los que se sabe algo (ADR-016), y cada uno una vez, aunque tenga
+varios números (ADR-017). En febrero y marzo el porcentaje con más de 2 minutos de retraso pasa
+del 49 % al 74 %.
 
-**Pendiente:** algunos trenes con varios números sí aparecen con todos ellos (el
-Barcelona–Vigo 00622 llega como `006221`, `006222`, `006223` y `006225`) y cuentan varias
-veces. El 11 de marzo eran unos 160 de 1.047. Se pueden detectar igual: mismas paradas a las
-mismas horas.
+El 11 de marzo los 1.546 viajes del GTFS eran 1.187 trenes. Sin contar los cancelados, había
+datos de 903 y faltaban los de 278. Algunos se veían en el feed con todos sus números: el
+Barcelona–Vigo 00622 llega como `006221`, `006222`, `006223` y `006225`.
