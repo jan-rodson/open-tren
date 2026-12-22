@@ -97,9 +97,12 @@ Dashboard React (nginx) ◀── REST con ANON_KEY (solo lectura) ◀───�
 - **Frontend:** lee de la API REST con la clave pública. En el contenedor la
   configuración se inyecta al arrancar en `/env.js`
   (`window.__ENV__`), así que la misma imagen sirve para cualquier dominio.
-- **Mapa:** en la página principal, trenes en vivo coloreados por retraso. Al elegir
-  uno, en el mapa o en la tabla, se ve su recorrido por la vía real con el color del
-  retraso en cada tramo, sus paradas y cómo ha evolucionado. Los trazados (`frontend/public/trazados.json`) se calculan con
+- **Indicadores y gráficos:** solo cuentan los trenes de los que Renfe informa
+  ([por qué faltan algunos](docs/investigacion/trenes-sin-datos.md)).
+- **Mapa:** sigue los mismos filtros. Las líneas son el retraso medio de cada tramo en el
+  periodo elegido y los puntos, los trenes que circulan ahora. Al lado está la lista de
+  trenes; al elegir uno se ve su recorrido por la vía real, con el retraso en cada tramo y
+  en cada parada. Los trazados (`frontend/public/trazados.json`) se calculan con
   `scripts/generar_trazados.py` a partir de OpenStreetMap.
 - **PDF:** el informe se genera en el navegador con los datos ya cargados, sin
   servicios externos ni resumen con IA.

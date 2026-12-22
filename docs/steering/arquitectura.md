@@ -87,7 +87,7 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
   - `update_delays()` llama a la RPC `actualizar_delays` con todo el feed.
   - `reiniciar_ausentes()` llama a la RPC `reiniciar_delays_ausentes` con todos los
     viajes del feed (ver ADR-009 y ADR-010).
-  - `actualizar_posiciones()` llama a la RPC del mismo nombre.
+  - `actualizar_posiciones()` y `resumir_tramos()` llaman a la RPC del mismo nombre.
   - `upsert_rutas()` / `upsert_paradas()` hacen upsert por lotes y
     `cargar_circulaciones()` llama a la RPC `cargar_dia` una vez por día.
   - `obtener_por_filtros()` lee circulaciones con filtros de fecha, tipo de
@@ -122,6 +122,11 @@ Tablas en `public`:
   una fila por cada cambio de retraso o de próxima parada (ver ADR-012).
 - `posiciones(vehiculo_id PK, codigo_tren, fecha, latitud, longitud, estado,
   parada_id, capturado_en)`: solo la última de cada vehículo (ver ADR-013).
+- `retrasos_tramo((fecha, route_id, desde, hasta) PK, trenes, delay_segundos)`: suma de
+  retrasos por día entre paradas consecutivas (ver ADR-016).
+
+`circulaciones.con_datos` dice si Renfe ha informado del tren alguna vez. Lo pone un
+trigger al insertar en `observaciones`.
 
 Funciones que usa la ingesta, reservadas a `service_role`:
 
@@ -133,6 +138,11 @@ Funciones que usa la ingesta, reservadas a `service_role`:
   Ambas admiten capturas desordenadas: una antigua completa `observaciones` sin tocar el
   estado de un tren del que ya se sabe algo posterior (ver ADR-015).
 - `actualizar_posiciones(jsonb, timestamptz)`: sustituye las posiciones.
+- `resumir_tramos(date)`: rehace `retrasos_tramo` de un día. El programador la llama cada
+  5 minutos para hoy y ayer.
+
+El dashboard llama a `retraso_por_tramo(desde, hasta, origen, destino, tipo)`, la única
+función abierta a `anon`: solo lee.
 
 `servicio_en_curso` y `servicio_cancelado` deciden a qué día corresponde un tren.
 
@@ -150,9 +160,10 @@ Reglas:
   escribe `/env.js` con `window.__ENV__` a partir de las variables del
   contenedor. `src/integrations/supabase/client.ts` lee primero `window.__ENV__`
   y, en desarrollo, cae a `import.meta.env.VITE_*`.
-- Una sola página, el dashboard (`/`), con el mapa arriba (`SeccionMapa`, carga
-  diferida). El mapa usa Leaflet con teselas de OpenStreetMap y aplica los filtros de
-  origen, destino y tipo; el tren elegido va en la URL (`?tren=…&fecha=…`). La lógica está en `src/lib/mapa.ts` y las consultas en `src/hooks/use-mapa-data.ts`.
+- Una sola página, el dashboard (`/`): filtros, indicadores, mapa con la lista de trenes
+  (`SeccionMapa`, carga diferida) y gráficos. Todo sigue los mismos filtros. El mapa usa
+  Leaflet con teselas de OpenStreetMap; el tren elegido va en la URL (`?tren=…&fecha=…`) y
+  se quita al filtrar. La lógica está en `src/lib/mapa.ts` y las consultas en `src/hooks/use-mapa-data.ts`.
 - Sin chat IA, sin importación CSV y sin resumen IA en el PDF; el PDF se genera
   localmente con los datos ya cargados.
 - nginx hace fallback a `index.html` para las rutas SPA y marca `env.js` como

@@ -185,6 +185,9 @@ aplican tal cual dejan retrasos falsos.
 
 ## ADR-009: Viajes ausentes del feed y métricas solo de trenes que han salido
 
+> **Corrección (ADR-016):** el feed también informa de trenes puntuales. Los que faltan son
+> trenes de los que Renfe no informa nunca, y ya no cuentan en las métricas.
+
 **Contexto**: El GTFS-RT de Renfe solo publica trenes con retraso o incidencia.
 Un tren que recupera la puntualidad desaparece del feed y conservaba para siempre
 su último retraso; pero los que terminan también desaparecen. Además, la base
@@ -319,7 +322,7 @@ durante el viaje. El feed informa únicamente de la próxima parada de cada tren
 - La cabecera del feed va una hora atrasada: se usa la hora de captura. El mapa no
   muestra posiciones de más de 10 minutos.
 - Leaflet con las teselas públicas de OpenStreetMap: sin claves ni registro.
-- El mapa va en la página principal, sobre los indicadores. Con un tren elegido se pinta
+- El mapa va en la página principal, bajo los indicadores. Con un tren elegido se pinta
   el recorrido entero: cada tramo con el color del retraso al final de ese tramo y, en
   claro, lo que falta con el retraso previsto.
 
@@ -390,5 +393,33 @@ capturas de febrero y marzo sin cargar, hechas con un workflow que se eliminó.
   avisando por correo; se reactivan en la pestaña Actions.
 - Los programados solo se ejecutan desde la rama principal.
 - Con la cadencia real, la rama crece unos 80 MB al año.
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-016: Solo cuentan los trenes con datos, y el mapa sigue todos los filtros
+
+**Contexto**: Un tercio de los viajes del GTFS no aparece en el feed y contaba como puntual
+(ver [`trenes-sin-datos.md`](../investigacion/trenes-sin-datos.md)). Además, el mapa ignoraba
+las fechas elegidas y la página tenía dos listas de trenes.
+
+**Decisión**:
+
+- `circulaciones.con_datos` marca los trenes de los que Renfe ha informado. El dashboard solo
+  pide esos y los cancelados: ni las métricas, ni los gráficos, ni el PDF, ni la lista
+  incluyen el resto.
+- El mapa pinta en líneas el retraso medio de cada tramo con los filtros y las fechas
+  elegidos, y en puntos los trenes de ahora si el periodo incluye hoy.
+- Ese retraso se guarda sumado por día y ruta en `retrasos_tramo`. Calcularlo en cada visita
+  tardaba 1,2 s con 25 días, y `anon` tiene un límite de 3 s; sumar los resúmenes tarda 30 ms.
+- Una sola lista, junto al mapa, con los trenes de ahora y los del periodo. Sustituye a la
+  tabla del final de la página.
+
+**Consecuencias**:
+
+- Los trenes que aún no han salido ya no se listan.
+- El mapa va hasta 5 minutos por detrás de los retrasos individuales.
+- Un tren que aparece en el feed con varios números sigue contando varias veces.
 
 **Fecha**: 22 de diciembre de 2026

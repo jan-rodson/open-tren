@@ -100,7 +100,9 @@ open-tren/
 - **Seguridad de la base**: RLS activo; lectura pública con `anon` para todas
   las tablas; sin políticas de escritura. Solo `service_role` escribe y ejecuta las
   funciones de la ingesta (`cargar_dia`, `actualizar_delays`,
-  `reiniciar_delays_ausentes` y `actualizar_posiciones`).
+  `reiniciar_delays_ausentes`, `actualizar_posiciones` y `resumir_tramos`).
+- **Trenes sin datos**: Renfe no informa de un tercio de los viajes del GTFS. Un retraso 0 solo
+  significa puntual si `circulaciones.con_datos` es verdadero; ver ADR-016.
 - **Identidad de un tren**: `(codigo_tren, fecha)`. La fecha que lleva el `trip_id`
   **no es** la del servicio, sino el inicio de su calendario, y cambia con cada GTFS
   publicado. El día de servicio lo decide la base (`servicio_en_curso`); ver ADR-011.
