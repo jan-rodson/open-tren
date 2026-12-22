@@ -20,5 +20,3 @@
 
 - [ ] **Tests de componentes** adicionales en vitest (hoy hay uno básico).
 - [ ] **Accesibilidad**: revisar contraste y navegación con teclado.
-- [ ] **Resumen IA del PDF** (opcional): si se recupera, hacerlo en servidor
-      con clave gestionada fuera del repo y sin exponerla al navegador.

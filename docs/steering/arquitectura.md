@@ -178,8 +178,7 @@ Reglas:
   se quita al filtrar. Las consultas están en `src/hooks/` y la lógica, en `src/lib/`.
 - Los filtros de origen y destino son dos paradas cualesquiera del recorrido y se buscan
   escribiendo parte del nombre; el de número admite cualquiera de los que tiene el tren.
-- Sin chat IA, sin importación CSV y sin resumen IA en el PDF; el PDF se genera
-  localmente con los datos ya cargados.
+- Sin chat IA, sin importación CSV y sin informes en PDF (ADR-020).
 - La API está en la misma dirección que la web (`window.location.origin`). Las funciones se piden
   por GET (`{ get: true }`) para que nginx pueda guardar la respuesta en caché.
 - nginx hace fallback a `index.html` para las rutas SPA, marca `env.js` como
@@ -192,8 +191,12 @@ Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.
 
 - `api.py`: `ApiPublica` lee de la API pública, como el dashboard, y guarda en memoria 10 minutos las
   estaciones y las rutas. Reenvía la IP del visitante en `X-Forwarded-For`.
-- `servidor.py`: las cinco herramientas, sus respuestas (modelos Pydantic) y el arranque por HTTP, sin
+- `servidor.py`: las siete herramientas, sus respuestas (modelos Pydantic) y el arranque por HTTP, sin
   sesiones. Los errores que puede corregir el agente se lanzan como `ToolError`, con la solución.
+- `grafico.html`: la página que dibuja lo que devuelven `grafico_puntualidad` y `grafico_tren`
+  (ADR-020). Dentro de un chat recibe los datos del cliente (MCP Apps); abierta en `/grafico`, los pide
+  a `/mcp` con los argumentos de su dirección. Su política de seguridad permite el script por su
+  huella, que se calcula al arrancar.
 - Los criterios de estado y de retraso son los de `frontend/src/lib/train-utils.ts` y `KpiCards.tsx`:
   si cambian en un sitio, hay que cambiarlos en el otro.
 
@@ -204,7 +207,7 @@ Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.
 | `caddy` | HTTPS con certificado automático. Solo con el perfil `produccion` | 80 y 443 |
 | `front` | nginx con la web y la API pública (80) y la API interna (8000) | 8080 y 8000, en `127.0.0.1` |
 | `ingest` | Programador de capturas | — |
-| `mcp` | Servidor MCP. nginx lo publica en `/mcp` | — |
+| `mcp` | Servidor MCP. nginx lo publica en `/mcp` y `/grafico` | — |
 | `migrate` | Aplica las migraciones una vez y termina | — |
 | `rest` | PostgREST | — |
 | `db` | PostgreSQL de Supabase, que trae los roles `anon` y `service_role` | — |

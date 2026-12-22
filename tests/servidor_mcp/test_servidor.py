@@ -93,7 +93,7 @@ async def _error(herramienta: str, **argumentos: object) -> str:
 
 @pytest.mark.asyncio
 async def test_todas_las_herramientas_se_declaran_de_solo_lectura():
-    """Given: el servidor. When: se listan. Then: son cinco, con título y de solo lectura."""
+    """Given: el servidor. When: se listan. Then: son siete, con título y de solo lectura."""
     async with Client(servidor.mcp) as cliente:
         herramientas = (await cliente.list_tools()).tools
 
@@ -102,6 +102,8 @@ async def test_todas_las_herramientas_se_declaran_de_solo_lectura():
         "buscar_trenes",
         "consultar_tren",
         "estadisticas_puntualidad",
+        "grafico_puntualidad",
+        "grafico_tren",
         "trenes_en_circulacion",
     }
     assert all(h.title and h.annotations and h.annotations.read_only_hint for h in herramientas)
@@ -355,6 +357,140 @@ async def test_trenes_en_circulacion_no_inventa_el_retraso(api: respx.MockRouter
 
     assert [t["retraso_min"] for t in todos["trenes"]] == [10.0, 1.0, None, None]
     assert (ave["total"], len(ave["trenes"])) == (3, 1)
+
+
+# endregion
+
+# region Gráficos
+
+
+@pytest.mark.asyncio
+async def test_los_graficos_llevan_su_pagina(api: respx.MockRouter):
+    """Given: un cliente con MCP Apps. When: lista. Then: los gráficos dicen qué página los pinta."""
+    async with Client(servidor.mcp) as cliente:
+        herramientas = (await cliente.list_tools()).tools
+        [pagina] = (await cliente.read_resource(servidor.VISTA)).contents
+
+    con_vista = {h.name for h in herramientas if h.meta == servidor.CON_VISTA}
+    assert con_vista == {"grafico_puntualidad", "grafico_tren"}
+    assert pagina.mime_type == "text/html;profile=mcp-app"
+
+
+@pytest.mark.asyncio
+async def test_el_grafico_por_dias_deja_ver_los_huecos(api: respx.MockRouter):
+    """Given: un día sin datos. When: se dibuja. Then: sale vacío, no a cero, y se explica."""
+    _con_trenes(
+        api,
+        _tren("000001", "2026-12-20T05:00", 600),
+        _tren("000002", "2026-12-20T06:00", 0),
+        _tren("000003", "2026-12-21T06:00", None),
+        _tren("000004", "2026-12-22T06:00", 0),
+    )
+
+    datos = await _llamar("grafico_puntualidad", desde="2026-12-20", origen="Atocha", tipo="ave")
+
+    assert datos["forma"] == "columnas"
+    assert [(p["etiqueta"], p["valor"]) for p in datos["puntos"]] == [
+        ("20/12", 50.0),
+        ("21/12", None),
+        ("22/12", 0.0),
+    ]
+    assert datos["puntos"][0]["detalle"] == "1 de 2 con retraso"
+    assert "Desde Madrid-Puerta de Atocha" in datos["subtitulo"]
+    assert "huecos" in datos["nota"]
+    # Con las fechas ya resueltas, para que mañana enseñe lo mismo.
+    assert datos["enlace"] == (
+        "http://localhost:8080/grafico?grafico=puntualidad&desde=2026-12-20&hasta=2026-12-22"
+        "&origen=Atocha&tipo=ave&eje=dia&medida=pct_con_retraso"
+    )
+
+
+@pytest.mark.asyncio
+async def test_el_grafico_compara_solo_los_que_mas_trenes_tienen(
+    api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch
+):
+    """Given: más tipos de los que caben. When: se comparan. Then: van por valor y lo avisa."""
+    monkeypatch.setattr(servidor, "MAX_BARRAS", 2)
+    _con_trenes(
+        api,
+        _tren("000001", "2026-12-21T05:00", 60),
+        _tren("000002", "2026-12-21T06:00", 60),
+        _tren("000003", "2026-12-21T07:00", 60),
+        _tren("000004", "2026-12-21T05:00", 600, route_id="R2"),
+        _tren("000005", "2026-12-21T06:00", 600, route_id="R2"),
+        _tren("000006", "2026-12-21T07:00", 6000, route_id=None),
+    )
+
+    datos = await _llamar("grafico_puntualidad", eje="tipo", medida="retraso_medio_min")
+
+    assert (datos["forma"], datos["unidad"]) == ("barras", "min")
+    assert [(p["etiqueta"], p["valor"]) for p in datos["puntos"]] == [
+        ("REGIONAL", 10.0),
+        ("AVE", 1.0),
+    ]
+    assert datos["nota"] == "Solo los 2 con más trenes; hay 1 más."
+
+
+def _con_paradas(api: respx.MockRouter, codigo: str, *retrasos: int | None) -> None:
+    """Horario del tren, una parada por retraso, con salida a las 9 de Madrid."""
+    horarios = [
+        {
+            "parada_id": parada["parada_id"],
+            "delay_segundos": retraso,
+            "llegada": f"2026-12-22T{8 + n:02}:00:00+00:00",
+            "salida": f"2026-12-22T{8 + n:02}:05:00+00:00",
+        }
+        for n, (parada, retraso) in enumerate(zip(PARADAS, retrasos, strict=False))
+    ]
+    detalle = {"route_id": "R1", "proxima_parada": None, "horarios": horarios, "posiciones": []}
+    api.get("/circulaciones", params={"codigo_tren": f"eq.{codigo}"}).respond(json=[detalle])
+    api.get("/circulaciones", params={"principal": f"eq.{codigo}"}).respond(json=[])
+
+
+@pytest.mark.asyncio
+async def test_grafico_de_un_tren_elige_la_variante_con_mas_datos(api: respx.MockRouter):
+    """Given: un número con dos variantes. When: se dibuja. Then: la que tiene más paradas medidas."""
+    _con_trenes(api, _tren("031621", "2026-12-22T08:00", 0), _tren("031622", "2026-12-22T08:00", 0))
+    _con_paradas(api, "031621", None, 60)
+    _con_paradas(api, "031622", 300, None, -120)
+
+    datos = await _llamar("grafico_tren", numero="AVE 3162")
+
+    assert [(p["detalle"], p["valor"]) for p in datos["puntos"]] == [
+        ("09:05", 5.0),
+        ("10:00", None),
+        ("11:00", -2.0),
+    ]
+    assert datos["enlace"].endswith("/grafico?grafico=tren&numero=03162&fecha=2026-12-22")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("herramienta", "argumentos"),
+    [("grafico_puntualidad", {}), ("grafico_tren", {"numero": "03162"})],
+)
+async def test_sin_datos_no_hay_grafico_vacio(
+    api: respx.MockRouter, herramienta: str, argumentos: dict[str, str]
+):
+    """Given: un tren del que no se sabe nada. When: se dibuja. Then: lo dice, sin dar a entender 0."""
+    _con_trenes(api, _tren("031621", "2026-12-22T08:00", None))
+    _con_paradas(api, "031621", None, None)
+
+    assert "No significa que" in await _error(herramienta, **argumentos)
+
+
+@pytest.mark.asyncio
+async def test_la_pagina_y_su_enlace_salen_por_la_web_que_llama():
+    """Given: la petición que reenvía nginx. When: se pide. Then: enlace a esa web y CSP propia."""
+    app = servidor.mcp.streamable_http_app(stateless_http=True, json_response=True)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://interno"
+    ) as web:
+        pagina = await web.get("/grafico")
+
+    politica = pagina.headers["content-security-policy"]
+    assert pagina.text == servidor.PAGINA
+    assert "script-src 'sha256-" in politica and "script-src 'unsafe" not in politica
 
 
 # endregion

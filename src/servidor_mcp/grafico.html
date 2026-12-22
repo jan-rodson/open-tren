@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Tren</title>
+<style>
+/* Cada cliente puede poner sus colores y su letra en estas variables; si no, valen los de aquí. */
+:root {
+  color-scheme: light dark;
+  --texto: var(--color-text-primary, light-dark(#191919, #efefef));
+  --suave: var(--color-text-secondary, light-dark(#666666, #9c9c9c));
+  --linea: var(--color-border-tertiary, light-dark(#e4e4e4, #333333));
+  --fondo: var(--color-background-primary, light-dark(#ffffff, #191919));
+  --serie: light-dark(#257de0, #338ced);
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--fondo); color: var(--texto); font: 14px/1.4 var(--font-sans, system-ui, sans-serif); }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 16px; font-weight: 600; }
+p, small, summary, .eje { color: var(--suave); font-size: 12px; }
+#lectura { margin: 12px 0 8px; min-height: 1.4em; color: var(--texto); }
+#nota, #fuente { margin-top: 12px; }
+ol { list-style: none; padding: 0; }
+
+/* La marca ocupa de `--desde` a `--desde` + `--largo`, en tanto por ciento de la escala. */
+.marca { position: absolute; background: var(--serie); }
+
+.columnas { position: relative; height: 180px; margin: 8px 0 24px 36px; }
+.columnas .guia { position: absolute; left: 0; right: 0; border-top: 1px solid var(--linea); }
+.columnas .eje { position: absolute; right: calc(100% + 6px); transform: translateY(-50%); white-space: nowrap; }
+.columnas ol { position: absolute; inset: 0; display: flex; }
+.columnas li { position: relative; flex: 1; min-width: 0; }
+.columnas .marca { left: 50%; width: min(24px, 100% - 2px); transform: translateX(-50%); bottom: var(--desde); height: var(--largo); border-radius: 4px 4px 0 0; }
+.columnas .dia { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); color: var(--suave); font-size: 11px; white-space: nowrap; }
+.columnas li:hover, .columnas li:focus-visible { background: var(--linea); outline: none; }
+
+.barras { margin-top: 12px; }
+.barras li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 64px; gap: 10px; align-items: center; padding: 4px 0; }
+.barras span, .barras small { display: block; overflow-wrap: anywhere; }
+.barras .pista { position: relative; height: 14px; }
+.barras .pista::before { content: ""; position: absolute; inset: -4px auto -4px var(--cero); border-left: 1px solid var(--linea); }
+.barras .marca { top: 0; bottom: 0; left: var(--desde); width: var(--largo); border-radius: 0 4px 4px 0; }
+.barras b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+/* En un móvil, la barra va debajo del nombre y ocupa todo el ancho. */
+@media (max-width: 480px) {
+  .barras li { grid-template-columns: 1fr auto; row-gap: 6px; padding: 6px 0; }
+  .barras .pista { grid-area: 2 / 1 / auto / span 2; }
+}
+
+details { margin-top: 12px; }
+table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 12px; }
+td { border-top: 1px solid var(--linea); padding: 4px 8px 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titulo">Preparando el gráfico…</h1>
+  <p id="subtitulo"></p>
+  <p id="lectura" hidden></p>
+  <div id="grafico"></div>
+  <p id="nota"></p>
+  <p id="fuente">Fuente: Renfe Data, vía Open Tren</p>
+</main>
+<script>
+// La misma página sirve dentro de un chat (MCP Apps: el cliente le pasa los datos) y suelta en el
+// navegador, con la consulta en la dirección. Todo el texto entra con `textContent`.
+const $ = (id) => document.getElementById(id);
+const numero = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+
+function crear(etiqueta, clase, texto) {
+  const elemento = document.createElement(etiqueta);
+  if (clase) elemento.className = clase;
+  if (texto !== undefined) elemento.textContent = texto;
+  return elemento;
+}
+
+/** Valores redondos del eje, con el cero siempre dentro. */
+function escala(valores) {
+  const minimo = Math.min(0, ...valores), maximo = Math.max(0, ...valores);
+  const bruto = (maximo - minimo || 1) / 4;
+  const base = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1, 2, 5, 10].map((n) => n * base).find((n) => n >= bruto);
+  const marcas = [];
+  for (let n = Math.floor(minimo / paso); n <= Math.ceil(maximo / paso); n++) marcas.push(n * paso);
+  // Si todo es cero, la línea de base tiene que quedar abajo igualmente.
+  if (marcas.length === 1) marcas.push(paso);
+  return marcas;
+}
+
+function pintar({ titulo, subtitulo, unidad, forma, puntos, nota }) {
+  const conDatos = puntos.filter((p) => p.valor !== null);
+  const marcas = escala(conDatos.map((p) => p.valor));
+  const porciento = (valor) => (100 * (valor - marcas[0])) / (marcas.at(-1) - marcas[0]);
+  const medida = (p) => (p.valor === null ? "sin datos" : `${numero.format(p.valor)} ${unidad}`);
+  const frase = (p) => [p.etiqueta, medida(p), p.detalle].filter(Boolean).join(" · ");
+
+  document.title = `${titulo} · Open Tren`;
+  $("titulo").textContent = titulo;
+  $("subtitulo").textContent = subtitulo;
+  $("nota").textContent = nota;
+
+  const columnas = forma === "columnas";
+  const lista = crear("ol");
+  // Unas seis fechas en el eje: caben también en un móvil.
+  const salto = Math.ceil(puntos.length / 6);
+  const pico = conDatos.reduce((a, b) => (b.valor > a.valor ? b : a), conDatos[0]);
+  puntos.forEach((punto, i) => {
+    const fila = crear("li");
+    const marca = crear("i", "marca");
+    const [inicio, fin] = [0, punto.valor ?? 0].map(porciento).sort((a, b) => a - b);
+    marca.style.setProperty("--desde", `${inicio}%`);
+    marca.style.setProperty("--largo", `${fin - inicio}%`);
+    // El extremo redondeado es el del dato, también si va adelantado.
+    if (punto.valor < 0) marca.style.scale = columnas ? "1 -1" : "-1 1";
+    if (columnas) {
+      fila.append(marca);
+      if (i % salto === 0) fila.append(crear("span", "dia", punto.etiqueta));
+      fila.tabIndex = 0;
+      fila.setAttribute("aria-label", frase(punto));
+      const leer = (p, antes = "") => () => ($("lectura").textContent = antes + frase(p));
+      fila.onmouseenter = fila.onfocus = fila.onclick = leer(punto);
+      fila.onmouseleave = fila.onblur = leer(pico, "Máximo: ");
+    } else {
+      const nombre = crear("span", "", punto.etiqueta);
+      nombre.append(crear("small", "", punto.detalle));
+      const pista = crear("div", "pista");
+      pista.append(marca);
+      fila.append(nombre, pista, crear("b", "", punto.valor === null ? "—" : medida(punto)));
+    }
+    lista.append(fila);
+  });
+
+  const grafico = crear("div", forma);
+  grafico.style.setProperty("--cero", `${porciento(0)}%`);
+  $("lectura").hidden = !columnas;
+  if (columnas) {
+    $("lectura").textContent = `Máximo: ${frase(pico)}`;
+    for (const valor of marcas) {
+      const guia = crear("div", "guia");
+      guia.style.bottom = `${porciento(valor)}%`;
+      guia.append(crear("span", "eje", `${numero.format(valor)} ${unidad}`));
+      grafico.append(guia);
+    }
+    const tabla = crear("table");
+    for (const punto of puntos) {
+      const fila = tabla.insertRow();
+      for (const texto of [punto.etiqueta, medida(punto), punto.detalle]) fila.insertCell().textContent = texto;
+    }
+    const detalles = crear("details");
+    detalles.append(crear("summary", "", "Ver los datos"), tabla);
+    grafico.append(lista);
+    $("grafico").replaceChildren(grafico, detalles);
+  } else {
+    grafico.append(lista);
+    $("grafico").replaceChildren(grafico);
+  }
+}
+
+/** Dibuja lo que devuelve una herramienta, o cuenta por qué no se puede. */
+function mostrar(resultado) {
+  if (resultado?.structuredContent && !resultado.isError) return pintar(resultado.structuredContent);
+  fallo(resultado?.content?.[0]?.text?.replace(/^Error executing tool \w+: /, ""));
+}
+function fallo(motivo) {
+  $("titulo").textContent = "No se ha podido hacer el gráfico";
+  $("subtitulo").textContent = motivo ?? "Vuelve a intentarlo dentro de un momento.";
+}
+
+/** En el navegador: pide los datos al servidor MCP con lo que diga la dirección. */
+async function suelta() {
+  const { grafico, ...argumentos } = Object.fromEntries(new URLSearchParams(location.search));
+  const respuesta = await fetch("/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: `grafico_${grafico}`, arguments: argumentos } }),
+  });
+  if (respuesta.status === 429) return fallo("Demasiadas consultas seguidas. Espera un momento y recarga.");
+  const { result, error } = await respuesta.json();
+  mostrar(result ?? { isError: true, content: [{ text: error?.message }] });
+}
+
+/** Dentro de un chat: se presenta al cliente y espera a que le pase el resultado. */
+function incrustada() {
+  const enviar = (mensaje) => parent.postMessage({ jsonrpc: "2.0", ...mensaje }, "*");
+  const vestir = (contexto) => {
+    if (contexto?.theme) document.documentElement.style.colorScheme = contexto.theme;
+    for (const [variable, valor] of Object.entries(contexto?.styles?.variables ?? {}))
+      if (valor) document.documentElement.style.setProperty(variable, valor);
+  };
+  addEventListener("message", ({ source, data }) => {
+    if (source !== parent || data?.jsonrpc !== "2.0") return;
+    if (data.id === "inicio" && data.result) {
+      vestir(data.result.hostContext);
+      enviar({ method: "ui/notifications/initialized", params: {} });
+      new ResizeObserver(() => {
+        const { width, height } = document.documentElement.getBoundingClientRect();
+        enviar({ method: "ui/notifications/size-changed", params: { width: Math.ceil(width), height: Math.ceil(height) } });
+      }).observe(document.documentElement);
+    } else if (data.method === "ui/notifications/tool-result") mostrar(data.params);
+    else if (data.method === "ui/notifications/tool-cancelled") fallo("La consulta se ha cancelado.");
+    else if (data.method === "ui/notifications/host-context-changed") vestir(data.params);
+    else if (data.method === "ui/resource-teardown" || data.method === "ping") enviar({ id: data.id, result: {} });
+  });
+  enviar({
+    id: "inicio",
+    method: "ui/initialize",
+    params: { protocolVersion: "2026-01-26", appInfo: { name: "open-tren", version: "1" }, appCapabilities: {} },
+  });
+}
+
+if (parent === window) suelta().catch(() => fallo());
+else incrustada();
+</script>
+</body>
+</html>

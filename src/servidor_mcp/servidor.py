@@ -9,20 +9,28 @@ se conoce es siempre `null`, nunca 0.
 """
 
 import os
+import re
+from base64 import b64encode
 from collections import Counter, defaultdict
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
+from hashlib import sha256
+from pathlib import Path
 from statistics import mean, median
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 
 import httpx
 from mcp.server import MCPServer
+from mcp.server.apps import Apps
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
+from starlette.requests import Request
+from starlette.responses import HTMLResponse
 
 from src.config import ZONA_HORARIA
 from src.models import Parada
@@ -37,6 +45,13 @@ SEGUNDOS_RETRASO = 120
 #: Trayectos que caben en una respuesta de estadísticas.
 MAX_GRUPOS = 60
 
+#: Barras que se leen bien en un gráfico.
+MAX_BARRAS = 10
+
+#: Página que dibuja los gráficos, dentro de un chat o suelta en el navegador.
+PAGINA = Path(__file__).with_name("grafico.html").read_text(encoding="utf-8")
+VISTA = "ui://open-tren/grafico.html"
+
 #: Estaciones que se proponen cuando un nombre no es único.
 MAX_SUGERENCIAS = 20
 
@@ -50,6 +65,8 @@ sabe, no que fuera puntual: no lo cuentes como puntual y dilo si afecta a la res
 retrasos esos días.
 - Un tren cuenta como retrasado a partir de 2 minutos. Los cancelados se cuentan aparte.
 - Las horas son las de Madrid. Los horarios llegan hasta 7 días por delante de hoy.
+- Para enseñar una tendencia o una comparación, usa `grafico_puntualidad` o `grafico_tren`, y da \
+siempre su `enlace`: no todos los clientes muestran el gráfico.
 - Las ciudades grandes tienen varias estaciones y cada consulta admite una por extremo.
 - Es un proyecto independiente, sin relación con Renfe. Cita como fuente «Renfe Data, vía Open Tren».
 """
@@ -175,6 +192,28 @@ class TrenesEnMarcha(BaseModel):
     trenes: list[TrenEnMarcha]
 
 
+class Punto(BaseModel):
+    """Una columna o una barra."""
+
+    etiqueta: str
+    valor: Annotated[float | None, Field(description="null si no se sabe.")]
+    detalle: str
+
+
+class Grafico(BaseModel):
+    """Lo que dibuja la página. El cliente lo muestra si puede; si no, vale el enlace."""
+
+    titulo: str
+    subtitulo: str
+    unidad: Literal["%", "min"]
+    forma: Literal["columnas", "barras"]
+    puntos: list[Punto]
+    nota: str | None
+    enlace: Annotated[
+        str, Field(description="Abre el gráfico en el navegador. Dáselo siempre al usuario.")
+    ]
+
+
 @asynccontextmanager
 async def _con_api(_: MCPServer[ApiPublica]) -> AsyncGenerator[ApiPublica]:
     """Mantiene una sola conexión con la API mientras el servidor está en marcha."""
@@ -183,17 +222,22 @@ async def _con_api(_: MCPServer[ApiPublica]) -> AsyncGenerator[ApiPublica]:
         yield ApiPublica(http)
 
 
+apps = Apps()
+apps.add_html_resource(VISTA, PAGINA, title="Gráfico de Open Tren", prefers_border=True)
+
 mcp = MCPServer(
     "open-tren",
     title="Open Tren",
     description="Puntualidad de los trenes de Renfe",
     instructions=INSTRUCCIONES,
     lifespan=_con_api,
+    extensions=[apps],
     # Las herramientas no cambian: sin esto, cada cliente podría dejar una conexión abierta.
     subscriptions=False,
 )
 
 SOLO_LECTURA = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+CON_VISTA = {"ui": {"resourceUri": VISTA}}
 
 Contexto = Context[ApiPublica]
 
@@ -209,6 +253,10 @@ NumeroTren = Annotated[
 Tipo = Annotated[
     str | None, Field(description="Tipo de servicio: AVE, AVLO, AVANT, ALVIA, INTERCITY, MD...")
 ]
+InicioPeriodo = Annotated[
+    date | None, Field(description="Primer día. Por defecto, 30 días hasta `hasta`.")
+]
+FinPeriodo = Annotated[date | None, Field(description="Último día, incluido. Por defecto, hoy.")]
 Limite = Annotated[int, Field(ge=1, le=100, description="Trenes que se devuelven como mucho.")]
 
 
@@ -339,6 +387,14 @@ def _puntualidad(trenes: Sequence[Tren], ahora: datetime) -> Puntualidad:
         retraso_mediano_min=_minutos(median(retrasos)) if retrasos else None,
         cancelados=sum(tren.cancelado for tren in trenes),
     )
+
+
+def _enlace(ctx: Contexto, grafico: str, **argumentos: object) -> str:
+    """Dirección de la página del gráfico en la misma web por la que ha entrado la petición."""
+    cabeceras = ctx.headers or {}
+    protocolo = cabeceras.get("x-forwarded-proto", "http")
+    consulta = {"grafico": grafico} | {k: v for k, v in argumentos.items() if v is not None}
+    return f"{protocolo}://{cabeceras.get('host', 'localhost:8080')}/grafico?{urlencode(consulta)}"
 
 
 # endregion
@@ -476,12 +532,8 @@ async def consultar_tren(
 @mcp.tool(title="Estadísticas de puntualidad", annotations=SOLO_LECTURA)
 async def estadisticas_puntualidad(
     ctx: Contexto,
-    desde: Annotated[
-        date | None, Field(description="Primer día. Por defecto, 30 días hasta `hasta`.")
-    ] = None,
-    hasta: Annotated[
-        date | None, Field(description="Último día, incluido. Por defecto, hoy.")
-    ] = None,
+    desde: InicioPeriodo = None,
+    hasta: FinPeriodo = None,
     origen: Origen = None,
     destino: Destino = None,
     numero: NumeroTren = None,
@@ -574,11 +626,162 @@ async def trenes_en_circulacion(
     )
 
 
+@mcp.tool(title="Gráfico de puntualidad", annotations=SOLO_LECTURA, meta=CON_VISTA)
+async def grafico_puntualidad(
+    ctx: Contexto,
+    desde: InicioPeriodo = None,
+    hasta: FinPeriodo = None,
+    origen: Origen = None,
+    destino: Destino = None,
+    numero: NumeroTren = None,
+    tipo: Tipo = None,
+    eje: Annotated[
+        Literal["dia", "tipo", "trayecto"],
+        Field(
+            description="`dia` para ver la evolución; los otros comparan los que más trenes tienen."
+        ),
+    ] = "dia",
+    medida: Annotated[
+        Literal["pct_con_retraso", "retraso_medio_min"], Field(description="Qué se dibuja.")
+    ] = "pct_con_retraso",
+) -> Grafico:
+    """Dibuja la puntualidad de un periodo por días, tipos de servicio o trayectos.
+
+    Admite los mismos filtros y días que `estadisticas_puntualidad`, que da las cifras sin dibujar.
+    """
+    cifras = await estadisticas_puntualidad(
+        ctx, desde, hasta, origen, destino, numero, tipo, agrupar_por=eje
+    )
+    if not cifras.trenes_medidos:
+        raise ToolError(
+            f"No hay retrasos conocidos entre el {cifras.desde} y el {cifras.hasta} con esos filtros: "
+            + "no hay nada que dibujar. No significa que los trenes fueran puntuales."
+        )
+    api, visitante = _contexto(ctx)
+    catalogo = await api.catalogo(visitante)
+    subida, bajada = _estacion(catalogo, origen), _estacion(catalogo, destino)
+    grupos = {grupo.grupo: grupo for grupo in cifras.grupos if grupo.trenes_medidos}
+    nota = None
+    if eje == "dia":
+        # Van todos los días, también los que no tienen datos: el hueco tiene que verse.
+        dias = [
+            cifras.desde + timedelta(days=n) for n in range((cifras.hasta - cifras.desde).days + 1)
+        ]
+        etiquetas = {dia.isoformat(): f"{dia:%d/%m}" for dia in dias}
+        if len(grupos) < len(dias):
+            nota = "Los huecos son días sin ningún retraso conocido, no días puntuales."
+    else:
+        mayores = list(grupos)[:MAX_BARRAS]
+        mayores.sort(key=lambda nombre: getattr(grupos[nombre], medida), reverse=True)
+        etiquetas = {nombre: nombre for nombre in mayores}
+        if omitidos := len(grupos) + cifras.grupos_omitidos - len(mayores):
+            nota = f"Solo los {MAX_BARRAS} con más trenes; hay {omitidos} más."
+    partes = [
+        tipo and tipo.strip().upper(),
+        numero and f"Tren {numero}",
+        subida and f"Desde {subida.nombre}",
+        bajada and f"Hasta {bajada.nombre}",
+        f"Del {cifras.desde:%d/%m/%Y} al {cifras.hasta:%d/%m/%Y}",
+        f"{cifras.trenes_medidos} trenes medidos",
+    ]
+    return Grafico(
+        titulo="Trenes con más de 2 minutos de retraso"
+        if medida == "pct_con_retraso"
+        else "Retraso medio",
+        subtitulo=" · ".join(parte for parte in partes if parte),
+        unidad="%" if medida == "pct_con_retraso" else "min",
+        forma="columnas" if eje == "dia" else "barras",
+        puntos=[
+            Punto(
+                etiqueta=etiqueta,
+                valor=getattr(grupos[clave], medida),
+                detalle=f"{grupos[clave].con_retraso} de {grupos[clave].trenes_medidos} con retraso",
+            )
+            if clave in grupos
+            else Punto(etiqueta=etiqueta, valor=None, detalle="")
+            for clave, etiqueta in etiquetas.items()
+        ],
+        nota=nota,
+        enlace=_enlace(
+            ctx,
+            "puntualidad",
+            desde=cifras.desde,
+            hasta=cifras.hasta,
+            origen=origen,
+            destino=destino,
+            numero=numero,
+            tipo=tipo,
+            eje=eje,
+            medida=medida,
+        ),
+    )
+
+
+@mcp.tool(title="Gráfico de un tren", annotations=SOLO_LECTURA, meta=CON_VISTA)
+async def grafico_tren(
+    ctx: Contexto,
+    numero: Annotated[str, Field(description="Número del billete, por ejemplo «03162».")],
+    fecha: Annotated[date | None, Field(description="Día de servicio. Por defecto, hoy.")] = None,
+) -> Grafico:
+    """Dibuja cómo cambia el retraso de un tren parada a parada en un día."""
+    # Si el número tiene variantes, la que más se conoce.
+    tren = max(
+        await consultar_tren(ctx, numero, fecha),
+        key=lambda t: sum(paso.retraso_min is not None for paso in t.paradas),
+    )
+    if all(paso.retraso_min is None for paso in tren.paradas):
+        raise ToolError(
+            f"No se conoce el retraso del tren {tren.numero} en ninguna parada el {tren.fecha}: "
+            + f"su estado es «{tren.estado}». No significa que fuera puntual."
+        )
+    return Grafico(
+        titulo=f"Retraso del tren {tren.numero} en cada parada",
+        subtitulo=" · ".join(
+            [
+                *([tren.tipo] if tren.tipo else []),
+                f"{tren.paradas[0].estacion} - {tren.paradas[-1].estacion}",
+                f"{tren.fecha:%d/%m/%Y}",
+            ]
+        ),
+        unidad="min",
+        forma="barras",
+        puntos=[
+            Punto(
+                etiqueta=paso.estacion,
+                valor=paso.retraso_min,
+                detalle=f"{paso.llegada if n else paso.salida:%H:%M}",
+            )
+            for n, paso in enumerate(tren.paradas)
+        ],
+        nota="Con la hora programada. El guion es una parada sin retraso conocido.",
+        enlace=_enlace(ctx, "tren", numero=tren.numero, fecha=tren.fecha),
+    )
+
+
 # endregion
+
+_guion = re.search(r"<script>(.*)</script>", PAGINA, re.DOTALL)
+assert _guion
+_firma = b64encode(sha256(_guion[1].encode()).digest()).decode()
+
+
+@mcp.custom_route("/grafico", methods=["GET"])
+async def pagina_grafico(_: Request) -> HTMLResponse:
+    """Sirve la página suelta. No lleva datos: los pide ella a `/mcp` con lo que diga su dirección."""
+    return HTMLResponse(
+        PAGINA,
+        headers={
+            "Content-Security-Policy": f"default-src 'none'; script-src 'sha256-{_firma}'; "
+            + "style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+            + "frame-ancestors 'none'",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+        },
+    )
 
 
 def main() -> None:
-    """Sirve por HTTP en el puerto 8000. Solo lo alcanza nginx, que limita y publica `/mcp`."""
+    """Sirve por HTTP en el puerto 8000. Solo lo alcanza nginx, que limita y publica las rutas."""
     mcp.run(
         "streamable-http",
         host="0.0.0.0",

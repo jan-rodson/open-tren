@@ -14,8 +14,8 @@ Todo el proyecto —dashboard, ingesta y base de datos— se despliega con un so
   minuto, asigna cada tren a su día de servicio y escribe en la base.
 - **`supabase/` + `deploy/`**: esquema versionado y configuración de la base
   (el PostgreSQL de Supabase), de las copias y de HTTPS.
-- **Servidor MCP** (`src/servidor_mcp/`): consulta de los datos desde asistentes como Claude
-  ([cómo conectarlo](./docs/mcp.md)).
+- **Servidor MCP** (`src/servidor_mcp/`): consulta de los datos, con gráficos, desde asistentes como
+  Claude ([cómo conectarlo](./docs/mcp.md)).
 - **`compose.yaml`**: front, ingesta programada, migraciones automáticas, base de datos con su
   API REST, servidor MCP y copias diarias, todo en un stack.
 
@@ -114,8 +114,8 @@ Navegador ◀── nginx: dashboard y API de solo lectura, con límite y caché
   trenes; al elegir uno se ve su recorrido por la vía real, con el retraso en cada tramo y
   en cada parada. Los trazados (`frontend/public/trazados.json`) se calculan con
   `scripts/generar_trazados.py` a partir de OpenStreetMap.
-- **PDF:** el informe se genera en el navegador con los datos ya cargados, sin
-  servicios externos ni resumen con IA.
+- **Informes y gráficos a medida:** se piden a un asistente conectado por MCP, y cada gráfico tiene su
+  enlace ([ADR-020](./docs/steering/decisiones.md)).
 
 ## Variables de entorno
 

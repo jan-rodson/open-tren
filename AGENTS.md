@@ -116,6 +116,8 @@ open-tren/
   `{ get: true }`.
 - **Servidor MCP**: no lleva claves y solo lee la API pública, reenviando la IP del visitante para que
   nginx le aplique sus límites. Lo que no se sabe es `null`, nunca 0; ver ADR-019.
+- **Gráficos del MCP**: `src/servidor_mcp/grafico.html` sirve dentro del chat y en `/grafico`. No lleva
+  dependencias ni recursos externos y no se le insertan datos en el servidor; ver ADR-020.
 - **Trenes sin datos**: Renfe no informa de un tercio de los viajes del GTFS. Un retraso 0 solo
   significa puntual si `circulaciones.con_datos` es verdadero; ver ADR-016.
 - **Un tren, varios números**: el mismo tren se vende con varios. Para contarlo una vez hay que
@@ -123,7 +125,8 @@ open-tren/
 - **Identidad de un tren**: `(codigo_tren, fecha)`. La fecha que lleva el `trip_id`
   **no es** la del servicio, sino el inicio de su calendario, y cambia con cada GTFS
   publicado. El día de servicio lo decide la base (`servicio_en_curso`); ver ADR-011.
-- **Frontend**: sin chat con IA, sin importación CSV y sin resumen IA en el PDF.
+- **Frontend**: sin chat con IA, sin importación CSV y sin informes en PDF; los gráficos para llevar
+  los da el servidor MCP (ADR-020).
   El mapa va en la página principal y debe mantener la atribución a OpenStreetMap. La configuración se lee de `window.__ENV__` (devuelto por `/env.js` en el
   contenedor) o de Vite en desarrollo.
 
