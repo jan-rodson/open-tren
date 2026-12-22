@@ -93,8 +93,9 @@ $$;
 
 -- Día de servicio de una cancelación. Se publican con horas de antelación, así que no hay margen
 -- antes de la salida; entre el servicio de ayer y el de hoy vale el más cercano en el tiempo.
--- Uno terminado hace más de tres horas solo se cancela si es de hoy y nunca se vio circular: si
--- circuló, el aviso es para mañana y se aplicará cuando empiece el día.
+-- Uno terminado hace más de tres horas solo se cancela si es de hoy.
+-- Un tren que ya ha pasado de su origen no se cancela: o se suprime solo el final del recorrido, o
+-- el aviso es para mañana y se aplicará cuando empiece el día.
 create function public.servicio_cancelado(p_codigo_tren text, p_ahora timestamptz)
 returns date
 language sql
@@ -108,9 +109,15 @@ from public.circulaciones as c,
      ) as l
 where c.codigo_tren = p_codigo_tren
   and c.fecha between t.local::date - 1 and t.local::date
+  and (t.local <= l.llegada + interval '3 hours' or c.fecha = t.local::date)
   and (
-      t.local <= l.llegada + interval '3 hours'
-      or (c.fecha = t.local::date and c.proxima_parada is null)
+      c.proxima_parada is null
+      or c.proxima_parada = (
+          select h.parada_id from public.horarios as h
+          where h.codigo_tren = c.codigo_tren and h.fecha = c.fecha
+          order by h.orden
+          limit 1
+      )
   )
 order by greatest(c.fecha + c.hora_salida - t.local, t.local - l.llegada, interval '0'),
          c.fecha desc
@@ -118,8 +125,9 @@ limit 1;
 $$;
 
 -- ── Actualización de los viajes presentes en el feed ──
--- Solo toca circulaciones que ya existen y que cambian. Si llegan a la vez el retraso y la
--- cancelación de un servicio, gana la cancelación; entre dos retrasos, el último.
+-- Solo toca circulaciones que ya existen y que cambian. Si llegan a la vez la cancelación de un
+-- servicio y su retraso en una parada, el tren circula y solo se suprime parte del recorrido: gana
+-- el retraso. Sin parada gana la cancelación; entre dos retrasos, el último.
 drop function public.actualizar_delays(jsonb);
 create function public.actualizar_delays(p_actualizaciones jsonb, p_ahora timestamptz)
 returns integer
@@ -148,7 +156,8 @@ with datos as (
     select distinct on (codigo_tren, fecha) *
     from con_fecha
     where fecha is not null
-    order by codigo_tren, fecha, cancelado desc, posicion desc
+    order by codigo_tren, fecha,
+             (not cancelado and proxima_parada is not null) desc, cancelado desc, posicion desc
 ), nuevas_observaciones as (
     insert into public.observaciones (codigo_tren, fecha, capturado_en, parada_id, delay_segundos)
     select s.codigo_tren, s.fecha, p_ahora, coalesce(s.proxima_parada, c.proxima_parada),

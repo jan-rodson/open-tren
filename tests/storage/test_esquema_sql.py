@@ -278,12 +278,12 @@ def test_tren_con_mucho_retraso_sigue_en_su_dia(conn: Conexion):
         (datetime(2026, 12, 21, 5, 0, tzinfo=UTC), False, "2026-12-21"),
         (datetime(2026, 12, 20, 23, 30, tzinfo=UTC), False, "2026-12-20"),
         (datetime(2026, 12, 21, 22, 30, tzinfo=UTC), False, "2026-12-21"),
-        (datetime(2026, 12, 21, 22, 30, tzinfo=UTC), True, "2026-12-21"),
+        (datetime(2026, 12, 21, 22, 30, tzinfo=UTC), True, None),
     ],
     ids=["horas-antes", "recien-pasada-medianoche", "de-noche", "de-noche-visto"],
 )
 def test_cancelacion_va_al_servicio_mas_cercano(
-    conn: Conexion, ahora: datetime, visto: bool, esperado: str
+    conn: Conexion, ahora: datetime, visto: bool, esperado: str | None
 ):
     """Given: un tren diario 19:30-22:10. When: se cancela. Then: el servicio más próximo."""
     for dia in ("2026-12-20", "2026-12-21"):
@@ -294,7 +294,7 @@ def test_cancelacion_va_al_servicio_mas_cercano(
     _actualizar(conn, {"codigo_tren": "t", "cancelado": True}, ahora=ahora)
 
     filas = conn.execute("select fecha::text from circulaciones where cancelado").fetchall()
-    assert filas == [(esperado,)]
+    assert filas == ([(esperado,)] if esperado else [])
 
 
 @pytest.mark.parametrize(("visto", "cancelado"), [(True, 0), (False, 1)])
@@ -310,19 +310,46 @@ def test_cancelacion_no_afecta_a_un_tren_que_ya_circulo(
 
 
 @pytest.mark.parametrize("cancelacion_primero", [True, False])
-def test_cancelacion_gana_al_retraso_en_la_misma_captura(conn: Conexion, cancelacion_primero: bool):
-    """Given: retraso y cancelación juntos. When: se actualiza. Then: queda cancelado."""
+@pytest.mark.parametrize(
+    ("proxima_parada", "esperado"), [("17000", (False, 600)), (None, (True, 0))]
+)
+def test_cancelacion_y_retraso_en_la_misma_captura(
+    conn: Conexion, cancelacion_primero: bool, proxima_parada: str | None, esperado: object
+):
+    """Given: los dos a la vez. When: se actualiza. Then: con parada es una supresión parcial."""
     _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    retraso = {"delay_segundos": 600, "cancelado": False, "proxima_parada": proxima_parada}
     datos: list[dict[str, object]] = [
         {"codigo_tren": "t", "cancelado": True},
-        {"codigo_tren": "t", "delay_segundos": 600, "cancelado": False},
+        {"codigo_tren": "t", **retraso},
     ]
 
     _actualizar(conn, *(datos if cancelacion_primero else datos[::-1]))
 
     consulta = "select cancelado, delay_segundos from circulaciones"
-    assert conn.execute(consulta).fetchone() == (True, 0)
-    assert conn.execute("select count(*) from observaciones").fetchone() == (0,)
+    assert conn.execute(consulta).fetchone() == esperado
+
+
+@pytest.mark.parametrize(("proxima_parada", "cancelado"), [("17000", True), ("04040", False)])
+def test_cancelacion_tras_salir_no_borra_el_viaje(
+    conn: Conexion, proxima_parada: str, cancelado: bool
+):
+    """Given: un tren visto en ruta. When: solo queda su cancelación. Then: conserva el retraso."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    conn.execute(
+        "insert into paradas values ('17000', 'Madrid', 40, -3), ('04040', 'Zaragoza', 41, -1)"
+    )
+    conn.execute(
+        "insert into horarios values"
+        " ('t', '2026-12-21', 1, '17000', '2026-12-21 11:00Z', '2026-12-21 11:00Z'),"
+        " ('t', '2026-12-21', 2, '04040', '2026-12-21 13:00Z', '2026-12-21 13:00Z')"
+    )
+    _actualizar(conn, {"codigo_tren": "t", "delay_segundos": 600, "proxima_parada": proxima_parada})
+
+    _actualizar(conn, {"codigo_tren": "t", "cancelado": True})
+
+    fila = conn.execute("select cancelado, delay_segundos from circulaciones").fetchone()
+    assert fila == (cancelado, 0 if cancelado else 600)
 
 
 # endregion
