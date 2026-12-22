@@ -33,6 +33,7 @@ async function getFilteredRouteIds(filters: Filters): Promise<string[] | null> {
   return data?.map((r) => r.route_id) ?? [];
 }
 
+/** Trenes del periodo que cumplen los filtros y de los que hay datos, más los cancelados. */
 export function useCirculaciones(filters: Filters) {
   return useQuery({
     queryKey: ["circulaciones", filters],
@@ -54,7 +55,9 @@ export function useCirculaciones(filters: Filters) {
           .from("circulaciones")
           .select("*, rutas!inner(*)")
           .gte("fecha", desde)
-          .lte("fecha", hasta);
+          .lte("fecha", hasta)
+          // Del resto no se sabe nada: contarlos como puntuales falsearía las cifras.
+          .or("con_datos.is.true,cancelado.is.true");
 
         if (routeIds !== null) {
           query = query.in("route_id", routeIds);

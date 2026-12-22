@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fechaLocalISO, instanteMadrid, rangoConsulta } from "./fechas";
+import { fechaLocalISO, instanteMadrid, rangoConsulta, textoPeriodo } from "./fechas";
 
 const AHORA = new Date("2026-12-21T12:00:00Z");
 
@@ -39,5 +39,18 @@ describe("rangoConsulta", () => {
       desde: "2026-12-24",
       hasta: "2026-12-24",
     });
+  });
+});
+
+describe("textoPeriodo", () => {
+  const dia = (n: number) => new Date(2026, 1, n);
+
+  it.each([
+    [undefined, undefined, "Últimos 30 días"],
+    [dia(18), undefined, "Desde 18 feb 2026"],
+    [dia(18), dia(18), "18 feb 2026"],
+    [dia(18), dia(25), "18 feb – 25 feb 2026"],
+  ])("%s a %s: %s", (fechaDesde, fechaHasta, esperado) => {
+    expect(textoPeriodo({ fechaDesde, fechaHasta })).toBe(esperado);
   });
 });

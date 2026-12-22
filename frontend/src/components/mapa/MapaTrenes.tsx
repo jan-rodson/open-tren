@@ -1,7 +1,7 @@
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { minutosRetraso, ParadaSeguida, severidadPosicion, Tramo } from "@/lib/mapa";
+import { minutosRetraso, ParadaSeguida, Punto, severidadPosicion, Tramo, TramoRed } from "@/lib/mapa";
 import { getDelaySeverity } from "@/lib/train-utils";
 import { ClaveTren, Posicion } from "@/types/train";
 import { aspecto } from "./severidad";
@@ -12,6 +12,10 @@ const PENINSULA: [[number, number], [number, number]] = [
 ];
 
 export interface MapaTrenesProps {
+  /** Retraso medio de cada tramo de la red; se oculta al elegir un tren. */
+  red: TramoRed[];
+  /** Filtros de recorrido activos: al cambiar se encuadra lo que queda. */
+  filtro: string | null;
   posiciones: Posicion[];
   /** Tren elegido; los demás se atenúan. */
   seleccion: ClaveTren | null;
@@ -20,20 +24,15 @@ export interface MapaTrenesProps {
   onSeleccionar: (tren: ClaveTren) => void;
 }
 
-/** Encuadra el recorrido al elegir un tren, sin moverse cuando solo se refrescan sus datos. */
-function Encuadre({ clave, paradas }: { clave: string | null; paradas: ParadaSeguida[] }) {
+/** Encuadra lo que se acaba de elegir, sin moverse cuando solo se refrescan sus datos. */
+function Encuadre({ clave, puntos }: { clave: string | null; puntos: Punto[] }) {
   const mapa = useMap();
-  const listo = paradas.length > 0;
+  const listo = puntos.length > 0;
 
   useEffect(() => {
     if (!clave) mapa.fitBounds(PENINSULA);
-    else if (listo) {
-      mapa.fitBounds(
-        paradas.map(({ parada }) => [parada.latitud, parada.longitud]),
-        { padding: [40, 40], maxZoom: 13 },
-      );
-    }
-    // `paradas` cambia en cada recarga: solo cuenta la primera vez que llegan.
+    else if (listo) mapa.fitBounds(puntos, { padding: [40, 40], maxZoom: 13 });
+    // `puntos` cambia en cada recarga: solo cuenta la primera vez que llegan.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapa, clave, listo]);
 
@@ -66,7 +65,28 @@ const colorRetraso = (retraso: number | null) =>
 
 const textoRetraso = (minutos: number) => (minutos > 0 ? `+${minutos} min` : "En hora");
 
-export function MapaTrenes({ posiciones, seleccion, paradas, tramos, onSeleccionar }: MapaTrenesProps) {
+/** Retraso medio de la red. Son cientos de tramos: no se repintan al moverse los trenes. */
+const Red = memo(function Red({ tramos }: { tramos: TramoRed[] }) {
+  return tramos.map(({ clave, extremos: [a, b], puntos, retraso, trenes }) => (
+    <Polyline
+      key={clave}
+      positions={puntos}
+      pathOptions={{ color: colorRetraso(retraso), weight: 3, opacity: 0.7 }}
+    >
+      <Tooltip sticky>
+        <strong>
+          {a.nombre} – {b.nombre}
+        </strong>
+        <div>
+          {retraso > 0 ? `+${retraso} min de media` : "En hora de media"} · {trenes.toLocaleString("es-ES")}{" "}
+          {trenes === 1 ? "tren" : "trenes"}
+        </div>
+      </Tooltip>
+    </Polyline>
+  ));
+});
+
+export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos, onSeleccionar }: MapaTrenesProps) {
   const clave = seleccion && `${seleccion.codigo_tren}-${seleccion.fecha}`;
   const esElegido = (p: Posicion) =>
     p.codigo_tren === seleccion?.codigo_tren && p.fecha === seleccion?.fecha;
@@ -84,7 +104,15 @@ export function MapaTrenes({ posiciones, seleccion, paradas, tramos, onSeleccion
       />
       <AjusteTamano />
       <ZoomConRueda />
-      <Encuadre clave={clave} paradas={paradas} />
+      <Encuadre
+        clave={clave ?? filtro}
+        puntos={
+          seleccion
+            ? paradas.map(({ parada }): Punto => [parada.latitud, parada.longitud])
+            : red.flatMap(({ extremos }) => extremos.map((p): Punto => [p.latitud, p.longitud]))
+        }
+      />
+      {!seleccion && <Red tramos={red} />}
 
       {/* Un borde del color del fondo separa el recorrido de las vías del mapa. */}
       <Polyline

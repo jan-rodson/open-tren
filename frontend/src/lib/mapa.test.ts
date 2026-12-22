@@ -8,6 +8,7 @@ import {
   seguirParadas,
   severidadPosicion,
   tramosRecorrido,
+  tramosRed,
   viaEntre,
 } from "./mapa";
 
@@ -123,6 +124,28 @@ describe("tramosRecorrido", () => {
       [true, 8],
       [false, 12],
       [false, 12],
+    ]);
+  });
+});
+
+describe("tramosRed", () => {
+  const [madrid, toledo, , sevilla] = horarios().map((h) => h.paradas);
+  const tramo = (parada_a: string, parada_b: string) => ({ parada_a, parada_b, trenes: 4, delay_segundos: 290 });
+
+  it("pinta los tramos cortos encima de los largos e ignora paradas desconocidas", () => {
+    const red = tramosRed(
+      [
+        tramo(toledo.parada_id, madrid.parada_id),
+        tramo("99999", madrid.parada_id),
+        tramo(sevilla.parada_id, madrid.parada_id),
+      ],
+      [madrid, toledo, sevilla],
+      {},
+    );
+
+    expect(red.map(({ extremos, retraso, trenes }) => [extremos[0].nombre, retraso, trenes])).toEqual([
+      ["Sevilla", 5, 4],
+      ["Toledo", 5, 4],
     ]);
   });
 });

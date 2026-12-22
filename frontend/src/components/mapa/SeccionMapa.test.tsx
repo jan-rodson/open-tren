@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapaTrenesProps } from "@/components/mapa/MapaTrenes";
+import { computeFields } from "@/lib/train-utils";
 import { circulacion, horarios, posicion } from "@/test/datos";
 import { Filters } from "@/types/train";
 import SeccionMapa from "./SeccionMapa";
@@ -15,8 +16,12 @@ const dobles = vi.hoisted(() => ({
 
 vi.mock("@/hooks/use-mapa-data", () => ({
   usePosiciones: () => dobles.posiciones,
+  useParadas: () => ({ data: horarios().map((h) => h.paradas) }),
+  useRetrasosTramo: () => ({
+    data: [{ parada_a: "00003", parada_b: "00004", trenes: 5, delay_segundos: 360 }],
+  }),
   useDetalleTren: () => dobles.detalle,
-  useTrazados: () => ({ data: undefined }),
+  useTrazados: () => ({ data: undefined, isPending: false }),
 }));
 vi.mock("@/components/mapa/MapaTrenes", () => ({
   MapaTrenes: (props: MapaTrenesProps) => {
@@ -50,15 +55,23 @@ const SIN_FILTROS: Filters = {
   tipoServicio: null,
 };
 
+const DEL_PERIODO = [
+  circulacion({ codigo_tren: "0001", delay_segundos: 300 }),
+  circulacion({ codigo_tren: "0002", cancelado: true }),
+  circulacion({ codigo_tren: "0003", delay_segundos: 1200, hora_salida: "08:00:00" }),
+].map((c) => computeFields(c, new Date(AHORA)));
+
 const abrir = (url = "/", filtros: Partial<Filters> = {}) =>
   render(
     <MemoryRouter initialEntries={[url]}>
-      <SeccionMapa filters={{ ...SIN_FILTROS, ...filtros }} />
+      <SeccionMapa filters={{ ...SIN_FILTROS, ...filtros }} circulaciones={DEL_PERIODO} isLoading={false} />
     </MemoryRouter>,
   );
 
 describe("SeccionMapa", () => {
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    vi.useFakeTimers({ now: AHORA, toFake: ["Date"] });
     dobles.posiciones = { data: POSICIONES, dataUpdatedAt: AHORA, isLoading: false, isError: false };
     dobles.detalle = {
       data: {
@@ -83,7 +96,7 @@ describe("SeccionMapa", () => {
       expect.stringContaining("Madrid → Sevilla"),
     ]);
     expect(trenes[0]).toHaveTextContent("+15 min");
-    expect(screen.getByText("3 trenes en circulación")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Ahora · 3" })).toBeInTheDocument();
     expect(screen.getByText("Sin datos: 1")).toBeInTheDocument();
     expect(dobles.mapa.posiciones).toHaveLength(3);
   });
@@ -105,7 +118,7 @@ describe("SeccionMapa", () => {
     expect(dobles.mapa.tramos).toHaveLength(3);
 
     fireEvent.click(screen.getByRole("button", { name: "Todos los trenes" }));
-    expect(screen.getByText("3 trenes en circulación")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Ahora · 3" })).toBeInTheDocument();
   });
 
   it("abre directamente el tren de la URL y avisa si no tiene paradas guardadas", () => {
@@ -137,7 +150,7 @@ describe("SeccionMapa", () => {
     dobles.posiciones = { ...dobles.posiciones, dataUpdatedAt: AHORA + 60 * 60 * 1000 };
     abrir();
 
-    expect(screen.getByText(/no hay trenes con posición conocida/)).toBeInTheDocument();
+    expect(screen.getByText(/no circula ningún tren/)).toBeInTheDocument();
     expect(dobles.mapa.posiciones).toEqual([]);
   });
 
@@ -146,14 +159,34 @@ describe("SeccionMapa", () => {
     expect(dobles.mapa.posiciones.map((p) => p.vehiculo_id)).toEqual(["V2", "V1"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Todos los trenes" }));
-    expect(screen.getByText("1 tren en circulación")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Ahora · 1" })).toBeInTheDocument();
     expect(dobles.mapa.posiciones.map((p) => p.vehiculo_id)).toEqual(["V2"]);
   });
 
-  it("distingue que ningún tren cumpla los filtros de que no haya trenes", () => {
-    abrir("/", { origen: "Badajoz" });
+  it("pinta el retraso medio de la red, que deja paso al recorrido del tren elegido", () => {
+    abrir();
 
-    expect(screen.getByText(/coincide con los filtros/)).toBeInTheDocument();
+    expect(dobles.mapa.red.map(({ clave, retraso }) => [clave, retraso])).toEqual([["00003-00004", 6]]);
+    expect(dobles.mapa.filtro).toBeNull();
+    expect(screen.getByText(/Líneas: retraso medio \(últimos 30 días\)/)).toBeInTheDocument();
+  });
+
+  it("con un periodo pasado no enseña los trenes de ahora, sino los de esos días", () => {
+    const dia = new Date(2026, 1, 21);
+    abrir("/", { fechaDesde: dia, fechaHasta: dia });
+
+    expect(dobles.mapa.posiciones).toEqual([]);
+    expect(screen.queryByRole("tab", { name: /Ahora/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "21 feb 2026 · 3" })).toBeInTheDocument();
+    const trenes = () => screen.getAllByRole("button", { name: /→/ }).map((t) => t.textContent);
+    expect(trenes()).toEqual([
+      expect.stringMatching(/0003 · 21\/12 08:00\+20 min/),
+      expect.stringMatching(/0001 · 21\/12 10:00\+5 min/),
+      expect.stringMatching(/0002.*Cancelado/),
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Más recientes" }));
+    expect(trenes()[2]).toContain("0003");
   });
 
   it("avisa si fallan las posiciones", () => {

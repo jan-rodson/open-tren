@@ -6,6 +6,7 @@ import { INTERVALO_RECARGA_MS, useCirculaciones } from "./use-train-data";
 
 /** Último día (`lte`) de cada consulta que llega a la base. */
 const diasFinales = vi.hoisted(() => [] as string[]);
+const filtrosOr = vi.hoisted(() => [] as string[]);
 
 vi.mock("@/integrations/supabase/client", () => {
   const consulta = {
@@ -13,6 +14,10 @@ vi.mock("@/integrations/supabase/client", () => {
     gte: () => consulta,
     lte: (_columna: string, valor: string) => {
       diasFinales.push(valor);
+      return consulta;
+    },
+    or: (filtro: string) => {
+      filtrosOr.push(filtro);
       return consulta;
     },
     order: () => consulta,
@@ -46,6 +51,7 @@ describe("useCirculaciones", () => {
     const { result, unmount } = renderHook(() => useCirculaciones(SIN_FILTROS), { wrapper });
     await act(() => vi.advanceTimersByTimeAsync(100));
     expect(diasFinales).toEqual(["2026-12-21"]);
+    expect(filtrosOr).toEqual(["con_datos.is.true,cancelado.is.true"]);
     const primeraCarga = result.current.dataUpdatedAt;
 
     await act(() => vi.advanceTimersByTimeAsync(INTERVALO_RECARGA_MS));

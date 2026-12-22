@@ -1,4 +1,5 @@
 import { format, parseISO, subDays } from "date-fns";
+import { es } from "date-fns/locale";
 import { Filters } from "@/types/train";
 
 /**
@@ -35,6 +36,15 @@ export function rangoConsulta(
   const final = desde !== null && desde > hoy ? desde : hoy;
   const hasta = fechaHasta ? fechaLocalISO(fechaHasta) : final;
   return { desde: desde ?? fechaLocalISO(subDays(parseISO(hasta), DIAS_POR_DEFECTO - 1)), hasta };
+}
+
+/** El periodo elegido, tal como se muestra: «Últimos 30 días» o «17 feb – 13 mar 2026». */
+export function textoPeriodo({ fechaDesde, fechaHasta }: Pick<Filters, "fechaDesde" | "fechaHasta">): string {
+  if (!fechaDesde) return `Últimos ${DIAS_POR_DEFECTO} días`;
+  const dia = (fecha: Date, formato: string) => format(fecha, formato, { locale: es });
+  if (!fechaHasta) return `Desde ${dia(fechaDesde, "dd MMM yyyy")}`;
+  if (fechaLocalISO(fechaDesde) === fechaLocalISO(fechaHasta)) return dia(fechaDesde, "dd MMM yyyy");
+  return `${dia(fechaDesde, "dd MMM")} – ${dia(fechaHasta, "dd MMM yyyy")}`;
 }
 
 /** Hora de Madrid, `HH:MM`, de un instante ISO. */

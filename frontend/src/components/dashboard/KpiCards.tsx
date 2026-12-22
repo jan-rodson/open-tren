@@ -2,7 +2,7 @@ import { CirculacionComputed } from "@/types/train";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface KpiCardsProps {
-  /** Trenes que ya han salido, sin los cancelados. */
+  /** Trenes con datos que ya han salido, sin los cancelados. */
   data: CirculacionComputed[];
   cancelados: number;
   isLoading: boolean;
@@ -39,7 +39,7 @@ export function KpiCards({ data, cancelados, isLoading }: KpiCardsProps) {
 
   return (
     <div className="grid grid-cols-2 gap-4 px-6 py-6 md:px-10 md:grid-cols-6">
-      <KpiCard label="Trenes ya salidos" value={total.toLocaleString("es-ES")} isLoading={isLoading} />
+      <KpiCard label="Trenes con datos" value={total.toLocaleString("es-ES")} isLoading={isLoading} />
       <KpiCard label="Con retraso" value={conRetraso.toLocaleString("es-ES")} isLoading={isLoading} />
       <KpiCard label="% con retraso" value={`${pctRetraso}%`} isLoading={isLoading} />
       <KpiCard label="Retraso medio" value={`${retrasoMedio} min`} isLoading={isLoading} />

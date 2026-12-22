@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { circulacion } from "@/test/datos";
-import { computeFields, haSalido } from "./train-utils";
+import { clasificar, computeFields, haSalido } from "./train-utils";
 
 const AHORA = new Date("2026-12-21T12:00:00Z"); // 13:00 en Madrid
 
@@ -38,5 +38,21 @@ describe("haSalido", () => {
     ["2026-12-22", "08:00:00", false],
   ])("%s %s -> %s", (fecha, hora_salida, esperado) => {
     expect(haSalido({ fecha, hora_salida }, AHORA)).toBe(esperado);
+  });
+});
+
+describe("clasificar", () => {
+  it("solo mide los trenes con datos que ya han salido", () => {
+    const trenes = [
+      circulacion({ trip_id: "medido" }),
+      circulacion({ trip_id: "sin-datos", con_datos: false }),
+      circulacion({ trip_id: "sale-luego", hora_salida: "23:00:00" }),
+      circulacion({ trip_id: "cancelado", cancelado: true }),
+    ].map((c) => computeFields(c, new Date("2026-12-21T12:00:00Z")));
+
+    const { medidos, cancelados } = clasificar(trenes);
+
+    expect(medidos.map((c) => c.trip_id)).toEqual(["medido"]);
+    expect(cancelados.map((c) => c.trip_id)).toEqual(["cancelado"]);
   });
 });

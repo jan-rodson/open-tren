@@ -14,6 +14,8 @@ export interface Circulacion {
   hora_llegada: string | null;
   delay_segundos: number | null;
   cancelado: boolean;
+  /** Si Renfe ha informado alguna vez de su retraso; si no, no se sabe si fue puntual. */
+  con_datos: boolean;
   /** Parada a la que iba en la última captura. */
   proxima_parada: string | null;
   updated_at: string | null;
@@ -40,6 +42,14 @@ export interface Horario {
 export interface Observacion {
   capturado_en: string;
   parada_id: string | null;
+  delay_segundos: number;
+}
+
+/** Retraso medio entre dos paradas consecutivas, en cualquiera de los dos sentidos. */
+export interface RetrasoTramo {
+  parada_a: string;
+  parada_b: string;
+  trenes: number;
   delay_segundos: number;
 }
 

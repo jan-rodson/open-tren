@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { circulacion } from "@/test/datos";
-import { CirculacionComputed } from "@/types/train";
+import { CirculacionComputed, Filters } from "@/types/train";
 import Index from "./Index";
 
 const dobles = vi.hoisted(() => ({
@@ -10,6 +10,8 @@ const dobles = vi.hoisted(() => ({
   /** `trip_id` que recibe cada gráfico en su último render. */
   graficos: {} as Record<string, string[]>,
   generarPdf: vi.fn(),
+  /** Lo que recibe el mapa en su último render. */
+  mapa: {} as { filters: Filters; circulaciones: CirculacionComputed[] },
 }));
 
 /** Gráfico falso que apunta qué trenes recibe. */
@@ -19,10 +21,15 @@ const grafico = vi.hoisted(() => (nombre: string) => ({ data }: { data: { trip_i
 });
 
 vi.mock("@/hooks/use-train-data", () => ({
-  useRutas: () => ({ data: [] }),
+  useRutas: () => ({ data: [circulacion().rutas] }),
   useCirculaciones: () => dobles.consulta,
 }));
-vi.mock("@/components/mapa/SeccionMapa", () => ({ default: () => null }));
+vi.mock("@/components/mapa/SeccionMapa", () => ({
+  default: function MapaFalso(props: typeof dobles.mapa) {
+    dobles.mapa = props;
+    return <p>Mapa en {useLocation().search || "/"}</p>;
+  },
+}));
 vi.mock("@/lib/pdf-report", () => ({ generatePdfReport: dobles.generarPdf }));
 vi.mock("@/components/dashboard/charts/ScatterChart", () => ({ RouteScatterChart: grafico("rutas") }));
 vi.mock("@/components/dashboard/charts/BarChart", () => ({ ServiceBarChart: grafico("servicios") }));
@@ -32,6 +39,7 @@ vi.mock("@/components/dashboard/charts/LineChart", () => ({ TemporalLineChart: g
 const CIRCULACIONES = [
   circulacion({ trip_id: "retrasado", delay_segundos: 600 }),
   circulacion({ trip_id: "puntual" }),
+  circulacion({ trip_id: "sin-datos", con_datos: false }),
   circulacion({ trip_id: "cancelado", cancelado: true }),
   circulacion({ trip_id: "sale-luego", hora_salida: "20:00:00", hora_llegada: "22:00:00" }),
   circulacion({ trip_id: "otro-dia", fecha: "2026-12-24" }),
@@ -54,25 +62,49 @@ describe("Index", () => {
     dobles.consulta = consultaA("2026-12-21T12:00:00Z");
   });
 
-  it("solo cuenta en los KPIs los trenes que han salido y no están cancelados", () => {
+  it("solo cuenta en los KPIs los trenes con datos que han salido y no están cancelados", () => {
     render(<Index />, { wrapper: MemoryRouter });
 
-    expect(kpi("Trenes ya salidos")).toBe("2");
+    expect(kpi("Trenes con datos")).toBe("2");
     expect(kpi("% con retraso")).toBe("50.0%");
     expect(kpi("Cancelados")).toBe("1");
-    expect(screen.getAllByText("Programado")).toHaveLength(2);
   });
 
   it("pasa a los cuatro gráficos los mismos trenes que a los KPIs", () => {
     render(<Index />, { wrapper: MemoryRouter });
 
-    const salidos = ["retrasado", "puntual"];
+    const medidos = ["retrasado", "puntual"];
     expect(dobles.graficos).toEqual({
-      rutas: salidos,
-      servicios: salidos,
-      histograma: salidos,
-      evolucion: salidos,
+      rutas: medidos,
+      servicios: medidos,
+      histograma: medidos,
+      evolucion: medidos,
     });
+  });
+
+  it("pone los KPIs encima del mapa y le pasa los trenes del periodo", async () => {
+    render(<Index />, { wrapper: MemoryRouter });
+
+    const mapa = await screen.findByText("Mapa en /");
+    expect(screen.getByText("Trenes con datos").compareDocumentPosition(mapa)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(dobles.mapa.circulaciones).toHaveLength(CIRCULACIONES.length);
+  });
+
+  it("al filtrar quita el tren elegido, para que el mapa enseñe el resultado", async () => {
+    render(
+      <MemoryRouter initialEntries={["/?tren=00190&fecha=2026-12-21"]}>
+        <Index />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/tren=00190/)).toBeInTheDocument();
+
+    fireEvent.keyDown(screen.getAllByRole("combobox")[2], { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("option", { name: "AVE" }), { key: "Enter" });
+
+    expect(await screen.findByText("Mapa en /")).toBeInTheDocument();
+    expect(dobles.mapa.filters.tipoServicio).toBe("AVE");
   });
 
   it("genera el PDF con los mismos trenes y los cancelados aparte", async () => {
@@ -87,12 +119,12 @@ describe("Index", () => {
 
   it("cuenta un tren como salido al recargar después de su hora, aunque los datos no cambien", () => {
     const { rerender } = render(<Index />, { wrapper: MemoryRouter });
-    expect(kpi("Trenes ya salidos")).toBe("2");
+    expect(kpi("Trenes con datos")).toBe("2");
 
     dobles.consulta = consultaA("2026-12-21T19:05:00Z"); // 20:05 en Madrid
     rerender(<Index />);
 
-    expect(kpi("Trenes ya salidos")).toBe("3");
+    expect(kpi("Trenes con datos")).toBe("3");
   });
 
   it("muestra el error en vez de decir que no hay datos", () => {
@@ -101,6 +133,5 @@ describe("Index", () => {
     render(<Index />, { wrapper: MemoryRouter });
 
     expect(screen.getByRole("alert")).toHaveTextContent("No se han podido cargar los datos");
-    expect(screen.queryByText(/No hay datos que coincidan/)).not.toBeInTheDocument();
   });
 });

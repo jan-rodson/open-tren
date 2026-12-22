@@ -79,7 +79,7 @@ export function buildNarrative(data: CirculacionComputed[], cancelados: number):
       ? [`Trenes cancelados: ${cancelados.toLocaleString("es-ES")}. No cuentan en las cifras de puntualidad.`]
       : [];
   if (total === 0) {
-    return ["No hay trenes que ya hayan salido con los filtros actuales.", ...fraseCancelados].join("\n");
+    return ["No hay trenes con datos para los filtros actuales.", ...fraseCancelados].join("\n");
   }
 
   const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
@@ -104,7 +104,7 @@ export function buildNarrative(data: CirculacionComputed[], cancelados: number):
     .join("; ");
 
   return [
-    `De las ${total.toLocaleString("es-ES")} circulaciones que ya han salido, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) registran más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
+    `De las ${total.toLocaleString("es-ES")} circulaciones con datos, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) registran más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
     `Por tipo de servicio: ${servicios}.`,
     `Los cinco trenes con mayor retraso fueron: ${peores}.`,
     ...fraseCancelados,

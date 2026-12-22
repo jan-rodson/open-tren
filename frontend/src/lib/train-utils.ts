@@ -1,4 +1,4 @@
-import { Circulacion, CirculacionComputed, ClaveTren } from "@/types/train";
+import { Circulacion, CirculacionComputed } from "@/types/train";
 import { instanteMadrid } from "@/lib/fechas";
 
 const MINUTOS_DIA = 24 * 60;
@@ -35,15 +35,16 @@ export function computeFields(c: Circulacion, ahora: Date): CirculacionComputed 
 /**
  * Separa lo que cuenta en las métricas de puntualidad de lo que no.
  *
- * - `salidos`: trenes cuya salida programada ya ha pasado. Uno que aún no ha salido no es puntual.
+ * - `medidos`: trenes con datos cuya salida programada ya ha pasado. Uno que aún no ha salido no es
+ *   puntual, y uno del que Renfe no informa, tampoco se sabe.
  * - `cancelados`: no son puntuales ni llegan tarde; se cuentan aparte, hayan debido salir o no.
  */
 export function clasificar(circulaciones: CirculacionComputed[]): {
-  salidos: CirculacionComputed[];
+  medidos: CirculacionComputed[];
   cancelados: CirculacionComputed[];
 } {
   return {
-    salidos: circulaciones.filter((c) => c.ha_salido && !c.cancelado),
+    medidos: circulaciones.filter((c) => c.con_datos && c.ha_salido && !c.cancelado),
     cancelados: circulaciones.filter((c) => c.cancelado),
   };
 }
@@ -52,9 +53,4 @@ export function getDelaySeverity(delayMin: number): "ok" | "warn" | "severe" {
   if (delayMin <= 2) return "ok";
   if (delayMin <= 10) return "warn";
   return "severe";
-}
-
-/** Página principal con ese tren elegido en el mapa. */
-export function enlaceMapa({ codigo_tren, fecha }: ClaveTren): string {
-  return `/?${new URLSearchParams({ tren: codigo_tren, fecha })}`;
 }

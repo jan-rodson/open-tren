@@ -24,7 +24,7 @@ describe("App", () => {
   it("sirve el dashboard en la raíz", () => {
     render(<App />);
 
-    expect(screen.getByText("Trenes ya salidos")).toBeInTheDocument();
+    expect(screen.getByText("Trenes con datos")).toBeInTheDocument();
   });
 
   it("sirve la página 404 en una ruta desconocida", () => {

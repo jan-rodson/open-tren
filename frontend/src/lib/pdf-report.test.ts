@@ -11,13 +11,13 @@ describe("buildNarrative", () => {
 
     const texto = buildNarrative(datos, 0);
 
-    expect(texto).toContain("De las 2 circulaciones que ya han salido, 1 (50.0%)");
+    expect(texto).toContain("De las 2 circulaciones con datos, 1 (50.0%)");
     expect(texto).not.toContain("llegaron");
     expect(texto).not.toContain("cancelados");
   });
 
   it("explica que no hay datos", () => {
-    expect(buildNarrative([], 0)).toContain("No hay trenes que ya hayan salido");
+    expect(buildNarrative([], 0)).toContain("No hay trenes con datos");
   });
 
   it("menciona los cancelados aparte, también si no ha salido ninguno", () => {

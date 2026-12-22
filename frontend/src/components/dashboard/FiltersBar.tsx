@@ -1,13 +1,11 @@
 import { useMemo } from "react";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
 import { CalendarIcon } from "lucide-react";
 import { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { DIAS_POR_DEFECTO } from "@/lib/fechas";
+import { textoPeriodo } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
 import { Filters, Ruta } from "@/types/train";
 
@@ -47,12 +45,6 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
     update({ fechaDesde: range?.from, fechaHasta: range?.to });
   };
 
-  const formatDateRange = () => {
-    if (!dateRange?.from) return `Últimos ${DIAS_POR_DEFECTO} días`;
-    if (!dateRange.to) return format(dateRange.from, "dd MMM yyyy", { locale: es });
-    return `${format(dateRange.from, "dd MMM", { locale: es })} – ${format(dateRange.to, "dd MMM yyyy", { locale: es })}`;
-  };
-
   return (
     <div className="grid grid-cols-2 gap-2 px-6 py-3 md:px-10 md:grid-cols-4">
       <FilterSelect
@@ -79,7 +71,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
             )}
           >
             <CalendarIcon className="mr-1.5 h-3 w-3" />
-            {formatDateRange()}
+            {textoPeriodo(filters)}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">

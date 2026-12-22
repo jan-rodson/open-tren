@@ -1,5 +1,5 @@
 import { getDelaySeverity } from "@/lib/train-utils";
-import { Filters, Horario, Observacion, Parada, Posicion } from "@/types/train";
+import { Filters, Horario, Observacion, Parada, Posicion, RetrasoTramo } from "@/types/train";
 
 /** Latitud y longitud en grados. */
 export type Punto = [number, number];
@@ -34,6 +34,15 @@ export interface Tramo {
   puntos: Punto[];
   recorrido: boolean;
   retraso: number | null;
+}
+
+/** Tramo de la red con el retraso medio de los trenes que lo recorrieron. */
+export interface TramoRed {
+  clave: string;
+  extremos: [Parada, Parada];
+  puntos: Punto[];
+  retraso: number;
+  trenes: number;
 }
 
 /** Retraso en minutos enteros, como se muestra en el mapa. */
@@ -156,6 +165,33 @@ export function tramosRecorrido(paradas: ParadaSeguida[], trazados: Trazados): T
       retraso: recorrido ? destino.retraso : previsto,
     };
   });
+}
+
+/**
+ * Tramos de la red listos para pintar, de más largo a más corto.
+ *
+ * Un tren directo y uno con paradas comparten vía: el tramo corto, más concreto, queda encima.
+ */
+export function tramosRed(retrasos: RetrasoTramo[], paradas: Parada[], trazados: Trazados): TramoRed[] {
+  const porId = new Map(paradas.map((p) => [p.parada_id, p]));
+  const distancia = ({ extremos: [a, b] }: TramoRed) =>
+    Math.hypot(a.latitud - b.latitud, a.longitud - b.longitud);
+  return retrasos
+    .flatMap(({ parada_a, parada_b, trenes, delay_segundos }) => {
+      const a = porId.get(parada_a);
+      const b = porId.get(parada_b);
+      if (!a || !b) return [];
+      return [
+        {
+          clave: `${parada_a}-${parada_b}`,
+          extremos: [a, b] as [Parada, Parada],
+          puntos: viaEntre(trazados, a, b),
+          retraso: minutosRetraso(delay_segundos),
+          trenes,
+        },
+      ];
+    })
+    .sort((x, y) => distancia(y) - distancia(x));
 }
 
 /** Severidad del retraso de un vehículo, o `null` si su tren no está en los horarios. */
