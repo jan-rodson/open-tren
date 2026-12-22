@@ -3,7 +3,6 @@ import { circulacion, horarios, posicion } from "@/test/datos";
 import { Observacion } from "@/types/train";
 import {
   decodificarPolilinea,
-  filtrarPosiciones,
   posicionesRecientes,
   seguirParadas,
   severidadPosicion,
@@ -156,23 +155,6 @@ describe("posiciones", () => {
     const antigua = posicion({ capturado_en: "2026-12-21T09:45:00Z" });
 
     expect(posicionesRecientes([reciente, antigua], new Date("2026-12-21T10:01:00Z"))).toEqual([reciente]);
-  });
-
-  it("filtra por ruta y descarta las que no tienen", () => {
-    const sevilla = posicion();
-    const oviedo = posicion({
-      circulaciones: circulacion({
-        rutas: { route_id: "R2", tipo_servicio: "AVE", origen_nombre: "Madrid", destino_nombre: "Oviedo" },
-      }),
-    });
-    const especial = posicion({ circulaciones: null });
-    const todas = [sevilla, oviedo, especial];
-    const filtrar = (filtros: Partial<Parameters<typeof filtrarPosiciones>[1]>) =>
-      filtrarPosiciones(todas, { origen: null, destino: null, tipoServicio: null, ...filtros });
-
-    expect(filtrar({})).toEqual(todas);
-    expect(filtrar({ tipoServicio: "AVE" })).toEqual([sevilla, oviedo]);
-    expect(filtrar({ origen: "Madrid", destino: "Oviedo" })).toEqual([oviedo]);
   });
 
   it("no da por puntual un tren que no está en los horarios", () => {

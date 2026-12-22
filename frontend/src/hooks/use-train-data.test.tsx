@@ -1,64 +1,81 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { INTERVALO_RECARGA_MS, useCirculaciones } from "./use-train-data";
+import { horarios, SIN_FILTROS, viaje } from "@/test/datos";
+import { INTERVALO_RECARGA_MS, useBusqueda, useDestinos } from "./use-train-data";
 
-/** Último día (`lte`) de cada consulta que llega a la base. */
-const diasFinales = vi.hoisted(() => [] as string[]);
-const filtrosOr = vi.hoisted(() => [] as string[]);
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 
-vi.mock("@/integrations/supabase/client", () => {
-  const consulta = {
-    select: () => consulta,
-    gte: () => consulta,
-    lte: (_columna: string, valor: string) => {
-      diasFinales.push(valor);
-      return consulta;
-    },
-    or: (filtro: string) => {
-      filtrosOr.push(filtro);
-      return consulta;
-    },
-    order: () => consulta,
-    range: () => Promise.resolve({ data: [], error: null }),
-  };
-  return { supabase: { from: () => consulta } };
-});
+const [MADRID, , , SEVILLA] = horarios().map((h) => h.paradas);
 
-const SIN_FILTROS = {
-  origen: null,
-  destino: null,
-  fechaDesde: undefined,
-  fechaHasta: undefined,
-  tipoServicio: null,
+const envoltorio = () => {
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={cliente}>{children}</QueryClientProvider>
+  );
 };
 
-describe("useCirculaciones", () => {
-  beforeEach(() => {
-    diasFinales.length = 0;
-    vi.useFakeTimers();
-  });
+beforeEach(() => rpc.mockReset());
+
+describe("useBusqueda", () => {
   afterEach(() => vi.useRealTimers());
 
   it("recarga con la página abierta y pasa al día siguiente a medianoche", async () => {
-    vi.setSystemTime(new Date("2026-12-21T22:58:00Z")); // 23:58 en Madrid
-    const cliente = new QueryClient();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={cliente}>{children}</QueryClientProvider>
-    );
+    vi.useFakeTimers({ now: new Date("2026-12-21T22:58:00Z") }); // 23:58 en Madrid
+    rpc.mockResolvedValue({ data: { trenes: [], tramos: [] }, error: null });
+    const diasFinales = () => rpc.mock.calls.map(([, { p_hasta }]) => p_hasta);
 
-    const { result, unmount } = renderHook(() => useCirculaciones(SIN_FILTROS), { wrapper });
+    const { result, unmount } = renderHook(() => useBusqueda(SIN_FILTROS), { wrapper: envoltorio() });
     await act(() => vi.advanceTimersByTimeAsync(100));
-    expect(diasFinales).toEqual(["2026-12-21"]);
-    expect(filtrosOr).toEqual(["con_datos.is.true,cancelado.is.true"]);
+    expect(diasFinales()).toEqual(["2026-12-21"]);
     const primeraCarga = result.current.dataUpdatedAt;
 
     await act(() => vi.advanceTimersByTimeAsync(INTERVALO_RECARGA_MS));
-    expect(diasFinales).toEqual(["2026-12-21", "2026-12-22"]);
+    expect(diasFinales()).toEqual(["2026-12-21", "2026-12-22"]);
     expect(result.current.dataUpdatedAt).toBeGreaterThan(primeraCarga);
-
     unmount();
-    cliente.clear();
+  });
+
+  it("busca por el identificador de las paradas, el tipo y el número", async () => {
+    const encontrado = { trenes: [viaje()], tramos: [] };
+    rpc.mockResolvedValue({ data: encontrado, error: null });
+    const filtros = {
+      numero: "3162",
+      origen: MADRID,
+      destino: SEVILLA,
+      fechaDesde: new Date(2026, 1, 18),
+      fechaHasta: new Date(2026, 1, 25),
+      tipoServicio: "AVE",
+    };
+
+    const { result } = renderHook(() => useBusqueda(filtros), { wrapper: envoltorio() });
+
+    await waitFor(() => expect(result.current.data).toEqual(encontrado));
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("buscar_trenes", {
+      p_desde: "2026-02-18",
+      p_hasta: "2026-02-25",
+      p_origen: MADRID.parada_id,
+      p_destino: SEVILLA.parada_id,
+      p_tipo: "AVE",
+      p_numero: "3162",
+    });
+  });
+});
+
+describe("useDestinos", () => {
+  it("solo pregunta si hay un origen", async () => {
+    rpc.mockResolvedValue({ data: [SEVILLA.parada_id], error: null });
+    const { result, rerender } = renderHook((filtros) => useDestinos(filtros), {
+      wrapper: envoltorio(),
+      initialProps: SIN_FILTROS,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+
+    rerender({ ...SIN_FILTROS, origen: MADRID });
+
+    await waitFor(() => expect(result.current.data).toEqual(new Set([SEVILLA.parada_id])));
+    expect(rpc.mock.calls[0][1].p_origen).toBe(MADRID.parada_id);
   });
 });

@@ -1,5 +1,5 @@
 import { getDelaySeverity } from "@/lib/train-utils";
-import { Filters, Horario, Observacion, Parada, Posicion, RetrasoTramo } from "@/types/train";
+import { Horario, Observacion, Parada, Posicion, RetrasoTramo } from "@/types/train";
 
 /** Latitud y longitud en grados. */
 export type Punto = [number, number];
@@ -197,23 +197,6 @@ export function tramosRed(retrasos: RetrasoTramo[], paradas: Parada[], trazados:
 /** Severidad del retraso de un vehículo, o `null` si su tren no está en los horarios. */
 export function severidadPosicion({ circulaciones }: Posicion): Severidad | null {
   return circulaciones ? getDelaySeverity(minutosRetraso(circulaciones.delay_segundos)) : null;
-}
-
-/** Posiciones de los trenes que cumplen los filtros de origen, destino y tipo de servicio. */
-export function filtrarPosiciones(
-  posiciones: Posicion[],
-  { origen, destino, tipoServicio }: Pick<Filters, "origen" | "destino" | "tipoServicio">,
-): Posicion[] {
-  if (!origen && !destino && !tipoServicio) return posiciones;
-  return posiciones.filter(({ circulaciones }) => {
-    const ruta = circulaciones?.rutas;
-    return (
-      ruta &&
-      (!origen || ruta.origen_nombre === origen) &&
-      (!destino || ruta.destino_nombre === destino) &&
-      (!tipoServicio || ruta.tipo_servicio === tipoServicio)
-    );
-  });
 }
 
 /** Descarta las posiciones que ya no dicen dónde está el tren. */

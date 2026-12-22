@@ -24,6 +24,7 @@ export type Database = {
           fecha: string
           hora_llegada: string
           hora_salida: string
+          principal: string | null
           proxima_parada: string | null
           route_id: string | null
           trip_id: string
@@ -38,6 +39,7 @@ export type Database = {
           fecha: string
           hora_llegada: string
           hora_salida: string
+          principal?: string | null
           proxima_parada?: string | null
           route_id?: string | null
           trip_id: string
@@ -52,6 +54,7 @@ export type Database = {
           fecha?: string
           hora_llegada?: string
           hora_salida?: string
+          principal?: string | null
           proxima_parada?: string | null
           route_id?: string | null
           trip_id?: string
@@ -70,6 +73,7 @@ export type Database = {
       horarios: {
         Row: {
           codigo_tren: string
+          delay_segundos: number | null
           fecha: string
           llegada: string
           orden: number
@@ -78,6 +82,7 @@ export type Database = {
         }
         Insert: {
           codigo_tren: string
+          delay_segundos?: number | null
           fecha: string
           llegada: string
           orden: number
@@ -86,6 +91,7 @@ export type Database = {
         }
         Update: {
           codigo_tren?: string
+          delay_segundos?: number | null
           fecha?: string
           llegada?: string
           orden?: number
@@ -203,55 +209,6 @@ export type Database = {
           },
         ]
       }
-      retrasos_tramo: {
-        Row: {
-          delay_segundos: number
-          desde: string
-          fecha: string
-          hasta: string
-          route_id: string
-          trenes: number
-        }
-        Insert: {
-          delay_segundos: number
-          desde: string
-          fecha: string
-          hasta: string
-          route_id: string
-          trenes: number
-        }
-        Update: {
-          delay_segundos?: number
-          desde?: string
-          fecha?: string
-          hasta?: string
-          route_id?: string
-          trenes?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "retrasos_tramo_desde_fkey"
-            columns: ["desde"]
-            isOneToOne: false
-            referencedRelation: "paradas"
-            referencedColumns: ["parada_id"]
-          },
-          {
-            foreignKeyName: "retrasos_tramo_hasta_fkey"
-            columns: ["hasta"]
-            isOneToOne: false
-            referencedRelation: "paradas"
-            referencedColumns: ["parada_id"]
-          },
-          {
-            foreignKeyName: "retrasos_tramo_route_id_fkey"
-            columns: ["route_id"]
-            isOneToOne: false
-            referencedRelation: "rutas"
-            referencedColumns: ["route_id"]
-          },
-        ]
-      }
       rutas: {
         Row: {
           destino_nombre: string
@@ -281,6 +238,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      agrupar_numeros: { Args: { p_fecha: string }; Returns: number }
+      buscar_trenes: {
+        Args: {
+          p_desde: string
+          p_destino?: string
+          p_hasta: string
+          p_numero?: string
+          p_origen?: string
+          p_tipo?: string
+        }
+        Returns: Json
+      }
+      calcular_retrasos: { Args: { p_fecha: string }; Returns: number }
+      destinos_desde: {
+        Args: { p_desde: string; p_hasta: string; p_origen: string }
+        Returns: string[]
+      }
       actualizar_delays: {
         Args: { p_actualizaciones: Json; p_ahora: string }
         Returns: number
@@ -296,22 +270,6 @@ export type Database = {
       reiniciar_delays_ausentes: {
         Args: { p_ahora: string; p_presentes: string[] }
         Returns: number
-      }
-      resumir_tramos: { Args: { p_fecha: string }; Returns: number }
-      retraso_por_tramo: {
-        Args: {
-          p_desde: string
-          p_destino?: string
-          p_hasta: string
-          p_origen?: string
-          p_tipo?: string
-        }
-        Returns: {
-          delay_segundos: number
-          parada_a: string
-          parada_b: string
-          trenes: number
-        }[]
       }
     }
     Enums: {

@@ -1,6 +1,7 @@
 import { DIAS_POR_DEFECTO } from "@/lib/fechas";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { numeroComercial } from "@/lib/train-utils";
 import { CirculacionComputed, Filters } from "@/types/train";
 
 
@@ -100,7 +101,7 @@ export function buildNarrative(data: CirculacionComputed[], cancelados: number):
   const peores = [...data]
     .sort((a, b) => b.delay_minutos - a.delay_minutos)
     .slice(0, 5)
-    .map((d) => `${d.codigo_tren} ${d.rutas?.origen_nombre}-${d.rutas?.destino_nombre} (${d.delay_minutos} min)`)
+    .map((d) => `${numeroComercial(d.numero)} ${d.rutas?.origen_nombre}-${d.rutas?.destino_nombre} (${d.delay_minutos} min)`)
     .join("; ");
 
   return [
@@ -189,8 +190,9 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
 
   // Filters summary
   const filterParts: string[] = [];
-  if (filters.origen) filterParts.push(`Origen: ${filters.origen}`);
-  if (filters.destino) filterParts.push(`Destino: ${filters.destino}`);
+  if (filters.numero) filterParts.push(`Tren: ${filters.numero}`);
+  if (filters.origen) filterParts.push(`Origen: ${filters.origen.nombre}`);
+  if (filters.destino) filterParts.push(`Destino: ${filters.destino.nombre}`);
   if (filters.tipoServicio) filterParts.push(`Servicio: ${filters.tipoServicio}`);
   if (filters.fechaDesde) filterParts.push(`Desde: ${formatDate(filters.fechaDesde)}`);
   if (filters.fechaHasta) filterParts.push(`Hasta: ${formatDate(filters.fechaHasta)}`);
@@ -424,11 +426,11 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
 
     setColor(pdf, DARK);
     const values = [
-      sanitize(d.codigo_tren ?? "-"),
+      sanitize(numeroComercial(d.numero)),
       sanitize(d.rutas?.origen_nombre ?? "-"),
       sanitize(d.rutas?.destino_nombre ?? "-"),
       sanitize(d.rutas?.tipo_servicio ?? "-"),
-      sanitize(d.fecha ? d.fecha.split("-").reverse().join("-") : "-"),
+      sanitize(d.fecha.split("-").reverse().join("-")),
       `${d.delay_minutos} min`,
     ];
 

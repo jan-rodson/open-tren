@@ -2,7 +2,7 @@ import { memo, useEffect } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { minutosRetraso, ParadaSeguida, Punto, severidadPosicion, Tramo, TramoRed } from "@/lib/mapa";
-import { getDelaySeverity } from "@/lib/train-utils";
+import { getDelaySeverity, idTren, numeroComercial } from "@/lib/train-utils";
 import { ClaveTren, Posicion } from "@/types/train";
 import { aspecto } from "./severidad";
 
@@ -87,9 +87,8 @@ const Red = memo(function Red({ tramos }: { tramos: TramoRed[] }) {
 });
 
 export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos, onSeleccionar }: MapaTrenesProps) {
-  const clave = seleccion && `${seleccion.codigo_tren}-${seleccion.fecha}`;
-  const esElegido = (p: Posicion) =>
-    p.codigo_tren === seleccion?.codigo_tren && p.fecha === seleccion?.fecha;
+  const clave = seleccion && idTren(seleccion);
+  const esElegido = (p: Posicion) => idTren(p) === clave;
   // En SVG manda el orden de pintado: el tren elegido va encima.
   const ordenadas = [...posiciones].sort((a, b) => Number(esElegido(a)) - Number(esElegido(b)));
 
@@ -179,7 +178,7 @@ export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos
           >
             <Tooltip>
               <strong>
-                {circulacion?.rutas?.tipo_servicio} {p.codigo_tren}
+                {circulacion?.rutas?.tipo_servicio} {numeroComercial(p.codigo_tren)}
               </strong>
               {circulacion ? (
                 <>

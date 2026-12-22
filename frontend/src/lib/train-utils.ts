@@ -1,34 +1,39 @@
-import { Circulacion, CirculacionComputed } from "@/types/train";
-import { instanteMadrid } from "@/lib/fechas";
+import { CirculacionComputed, Filters, Ruta, Viaje } from "@/types/train";
 
-const MINUTOS_DIA = 24 * 60;
+const MS_MINUTO = 60 * 1000;
 
-export function timeToMinutes(time: string | null): number {
-  if (!time) return 0;
-  const parts = time.split(":");
-  return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+/** Número comercial, el que figura en el billete: el código le añade una cifra para la variante. */
+export function numeroComercial(codigo: string): string {
+  return codigo.slice(0, 5);
 }
 
-/** Si la salida programada del tren ya ha pasado. */
-export function haSalido(c: Pick<Circulacion, "fecha" | "hora_salida">, ahora: Date): boolean {
-  if (!c.fecha || !c.hora_salida) return false;
-  return `${c.fecha}T${c.hora_salida}` <= instanteMadrid(ahora);
+/** Identificador de un tren en un día, para usarlo como clave. */
+export function idTren({ codigo_tren, fecha }: { codigo_tren: string; fecha: string | null }): string {
+  return `${codigo_tren}-${fecha}`;
 }
 
-export function computeFields(c: Circulacion, ahora: Date): CirculacionComputed {
-  const delayMin = (c.delay_segundos ?? 0) / 60;
-  const salidaMin = timeToMinutes(c.hora_salida);
-  const llegadaMin = timeToMinutes(c.hora_llegada);
-  let trayecto = llegadaMin - salidaMin;
-  if (trayecto < 0) trayecto += MINUTOS_DIA; // llega pasada la medianoche
+/** Si se busca un tren concreto o un trayecto: entonces interesan también los que no tienen datos. */
+export function esBusqueda({ numero, origen, destino }: Filters): boolean {
+  return Boolean(numero || origen || destino);
+}
+
+/** Si hay algún filtro además del periodo. */
+export function hayFiltros(filters: Filters): boolean {
+  return esBusqueda(filters) || Boolean(filters.tipoServicio);
+}
+
+export function computeFields(v: Viaje, rutas: Ruta | null, ahora: Date): CirculacionComputed {
+  const delayMin = (v.delay_segundos ?? 0) / 60;
+  const trayecto = (Date.parse(v.llegada) - Date.parse(v.salida)) / MS_MINUTO;
   const pct = trayecto > 0 ? (delayMin / trayecto) * 100 : 0;
 
   return {
-    ...c,
+    ...v,
+    rutas,
     delay_minutos: Math.round(delayMin * 10) / 10,
-    tiempo_trayecto_minutos: trayecto,
     delay_pct_trayecto: Math.round(pct * 10) / 10,
-    ha_salido: haSalido(c, ahora),
+    ha_salido: Date.parse(v.salida) <= ahora.getTime(),
+    ha_llegado: Date.parse(v.llegada) + delayMin * MS_MINUTO <= ahora.getTime(),
   };
 }
 
@@ -44,7 +49,7 @@ export function clasificar(circulaciones: CirculacionComputed[]): {
   cancelados: CirculacionComputed[];
 } {
   return {
-    medidos: circulaciones.filter((c) => c.con_datos && c.ha_salido && !c.cancelado),
+    medidos: circulaciones.filter((c) => c.delay_segundos !== null && c.ha_salido && !c.cancelado),
     cancelados: circulaciones.filter((c) => c.cancelado),
   };
 }

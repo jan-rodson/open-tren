@@ -2,40 +2,38 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useDetalleTren, useRetrasosTramo, useTrazados } from "./use-mapa-data";
+import { circulacion } from "@/test/datos";
+import { useDetalleTren, useTrazados } from "./use-mapa-data";
 
 const dobles = vi.hoisted(() => ({
   respuestas: {} as Record<string, { data: unknown; error: unknown }>,
+  /** Lo que devuelve cada código de tren. */
+  circulaciones: {} as Record<string, { data: unknown; error: unknown }>,
   filtros: [] as string[],
-  rpc: [] as unknown[][],
 }));
+
+const VACIA = vi.hoisted(() => ({ data: null, error: null }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: (...argumentos: unknown[]) => {
-      dobles.rpc.push(argumentos);
-      const consulta = {
-        order: () => consulta,
-        range: () => Promise.resolve(dobles.respuestas.tramos),
-      };
-      return consulta;
-    },
     from: (tabla: string) => {
+      let codigo = "";
       const consulta = {
         select: () => consulta,
         eq: (columna: string, valor: string) => {
           dobles.filtros.push(`${tabla}.${columna}=${valor}`);
+          if (columna === "codigo_tren") codigo = valor;
           return consulta;
         },
         order: () => Promise.resolve(dobles.respuestas[tabla]),
-        maybeSingle: () => Promise.resolve(dobles.respuestas[tabla]),
+        maybeSingle: () => Promise.resolve(dobles.circulaciones[codigo] ?? VACIA),
       };
       return consulta;
     },
   },
 }));
 
-const TREN = { codigo_tren: "00190", fecha: "2026-12-21" };
+const TREN = { codigo_tren: "001901", fecha: "2026-12-21" };
 
 const envoltorio = () => {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -47,24 +45,46 @@ const envoltorio = () => {
 describe("useDetalleTren", () => {
   beforeEach(() => {
     dobles.filtros.length = 0;
+    dobles.circulaciones = {};
     dobles.respuestas = {
-      circulaciones: { data: null, error: null },
+      circulaciones: { data: [], error: null },
       horarios: { data: [], error: null },
       observaciones: { data: [], error: null },
     };
   });
 
-  it("pide cada tabla por código y fecha", async () => {
-    const { result } = renderHook(() => useDetalleTren(TREN), { wrapper: envoltorio() });
-
+  const detalleDe = async (codigo_tren: string) => {
+    const { result } = renderHook(() => useDetalleTren({ ...TREN, codigo_tren }), { wrapper: envoltorio() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual({ circulacion: null, horarios: [], observaciones: [] });
+    return result.current.data;
+  };
+
+  it("pide cada tabla por código y fecha", async () => {
+    expect(await detalleDe("001901")).toEqual({
+      circulacion: null,
+      otrosNumeros: [],
+      horarios: [],
+      observaciones: [],
+    });
     expect(dobles.filtros).toEqual(
-      ["circulaciones", "horarios", "observaciones"].flatMap((tabla) => [
-        `${tabla}.codigo_tren=00190`,
-        `${tabla}.fecha=2026-12-21`,
-      ]),
+      ["circulaciones.codigo_tren", "circulaciones.principal", "horarios.codigo_tren", "observaciones.codigo_tren"].flatMap(
+        (columna) => [`${columna}=001901`, `${columna.split(".")[0]}.fecha=2026-12-21`],
+      ),
     );
+  });
+
+  it("con otro de sus números abre el tren principal", async () => {
+    const principal = circulacion();
+    const secundario = circulacion({ codigo_tren: "342621", principal: "001901" });
+    dobles.circulaciones = {
+      "342621": { data: secundario, error: null },
+      "001901": { data: principal, error: null },
+    };
+    dobles.respuestas.circulaciones = { data: [secundario], error: null };
+
+    expect(await detalleDe("342621")).toMatchObject({ circulacion: principal, otrosNumeros: [secundario] });
+    expect(dobles.filtros).toContain("horarios.codigo_tren=001901");
+    expect(dobles.filtros).not.toContain("horarios.codigo_tren=342621");
   });
 
   it("falla si falla alguna de las consultas", async () => {
@@ -79,36 +99,6 @@ describe("useDetalleTren", () => {
     renderHook(() => useDetalleTren(null), { wrapper: envoltorio() });
 
     expect(dobles.filtros).toEqual([]);
-  });
-});
-
-describe("useRetrasosTramo", () => {
-  it("pide el periodo y los filtros elegidos", async () => {
-    const tramo = { parada_a: "1", parada_b: "2", trenes: 3, delay_segundos: 60 };
-    dobles.respuestas = { tramos: { data: [tramo], error: null } };
-    const filtros = {
-      origen: "Madrid",
-      destino: null,
-      fechaDesde: new Date(2026, 1, 18),
-      fechaHasta: new Date(2026, 1, 25),
-      tipoServicio: "AVE",
-    };
-
-    const { result } = renderHook(() => useRetrasosTramo(filtros), { wrapper: envoltorio() });
-
-    await waitFor(() => expect(result.current.data).toEqual([tramo]));
-    expect(dobles.rpc).toEqual([
-      [
-        "retraso_por_tramo",
-        {
-          p_desde: "2026-02-18",
-          p_hasta: "2026-02-25",
-          p_origen: "Madrid",
-          p_destino: undefined,
-          p_tipo: "AVE",
-        },
-      ],
-    ]);
   });
 });
 

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { circulacion } from "@/test/datos";
+import { circulacion, viaje } from "@/test/datos";
 import { buildNarrative } from "./pdf-report";
 import { computeFields } from "./train-utils";
 
 const AHORA = new Date("2026-12-21T12:00:00Z");
+const { rutas } = circulacion();
 
 describe("buildNarrative", () => {
   it("no afirma que los trenes hayan llegado", () => {
-    const datos = [circulacion({ delay_segundos: 600 }), circulacion()].map((c) => computeFields(c, AHORA));
+    const datos = [viaje({ delay_segundos: 600 }), viaje()].map((v) => computeFields(v, rutas, AHORA));
 
     const texto = buildNarrative(datos, 0);
 
@@ -21,7 +22,7 @@ describe("buildNarrative", () => {
   });
 
   it("menciona los cancelados aparte, también si no ha salido ninguno", () => {
-    const datos = [computeFields(circulacion(), AHORA)];
+    const datos = [computeFields(viaje(), rutas, AHORA)];
 
     expect(buildNarrative(datos, 3)).toContain("Trenes cancelados: 3.");
     expect(buildNarrative([], 3)).toContain("Trenes cancelados: 3.");

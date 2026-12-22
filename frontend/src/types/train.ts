@@ -16,6 +16,8 @@ export interface Circulacion {
   cancelado: boolean;
   /** Si Renfe ha informado alguna vez de su retraso; si no, no se sabe si fue puntual. */
   con_datos: boolean;
+  /** Código del tren al que pertenece este número, o `null` si es el principal. */
+  principal: string | null;
   /** Parada a la que iba en la última captura. */
   proxima_parada: string | null;
   updated_at: string | null;
@@ -71,17 +73,37 @@ export interface ClaveTren {
   fecha: string;
 }
 
-export interface CirculacionComputed extends Circulacion {
+/** Tren de un día que cumple una búsqueda, en el trayecto buscado o, si no se dice, en el suyo. */
+export interface Viaje extends ClaveTren {
+  /** Código por el que se ha encontrado: un tren se vende con varios. */
+  numero: string;
+  route_id: string | null;
+  /** Paradas donde empieza y acaba el trayecto. */
+  subida: string;
+  bajada: string;
+  salida: string;
+  llegada: string;
+  /** Retraso al llegar a `bajada`; el último conocido si aún no ha llegado, `null` si no se sabe. */
+  delay_segundos: number | null;
+  cancelado: boolean;
+}
+
+export interface CirculacionComputed extends Viaje {
+  rutas: Ruta | null;
   delay_minutos: number;
-  tiempo_trayecto_minutos: number;
   delay_pct_trayecto: number;
-  /** Si ya ha pasado su salida programada. */
+  /** Si ya ha pasado la salida programada de `subida`. */
   ha_salido: boolean;
+  /** Si, con su retraso, ya ha debido llegar a `bajada`. */
+  ha_llegado: boolean;
 }
 
 export interface Filters {
-  origen: string | null;
-  destino: string | null;
+  /** Número comercial del tren, el del billete. */
+  numero: string | null;
+  /** Dos paradas cualesquiera del recorrido, no solo la primera y la última. */
+  origen: Parada | null;
+  destino: Parada | null;
   fechaDesde: Date | undefined;
   fechaHasta: Date | undefined;
   tipoServicio: string | null;

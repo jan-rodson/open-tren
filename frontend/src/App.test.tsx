@@ -4,19 +4,12 @@ import App from "./App";
 
 vi.mock("@/hooks/use-train-data", () => ({
   useRutas: () => ({ data: [] }),
-  useCirculaciones: () => ({ data: [], isLoading: true, isError: false, dataUpdatedAt: 0 }),
+  useParadas: () => ({ data: [] }),
+  useDestinos: () => ({ data: undefined }),
+  useBusqueda: () => ({ data: undefined, isLoading: true, isError: false, dataUpdatedAt: 0 }),
 }));
 
 vi.mock("@/components/mapa/SeccionMapa", () => ({ default: () => null }));
-
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
 
 describe("App", () => {
   afterEach(() => window.history.pushState({}, "", "/"));

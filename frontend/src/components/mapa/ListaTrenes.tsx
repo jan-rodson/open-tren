@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { idTren, numeroComercial } from "@/lib/train-utils";
+import { cn } from "@/lib/utils";
 import { ClaveTren, Ruta } from "@/types/train";
 import { Retraso } from "./Retraso";
 
@@ -7,11 +9,13 @@ import { Retraso } from "./Retraso";
 const POR_PAGINA = 50;
 
 export interface TrenListado extends ClaveTren {
+  /** Código por el que se ha encontrado, que puede no ser el del tren. */
+  numero: string;
   rutas: Ruta | null;
-  /** Lo que se añade tras el tipo y el número, como el día y la hora de salida. */
+  /** Lo que se añade tras el tipo y el número, como el día y las horas. */
   detalle?: string;
-  /** Minutos de retraso, o `null` si está cancelado. */
-  retraso: number | null;
+  /** Minutos de retraso, o por qué no los hay. */
+  retraso: number | "Cancelado" | "Programado" | "Sin datos";
 }
 
 interface ListaTrenesProps {
@@ -26,24 +30,26 @@ export function ListaTrenes({ trenes, onSeleccionar }: ListaTrenesProps) {
   return (
     <>
       <ul>
-        {trenes.slice(0, mostrados).map(({ codigo_tren, fecha, rutas, detalle, retraso }) => (
-          <li key={`${codigo_tren}-${fecha}`} className="border-b border-border last:border-0">
+        {trenes.slice(0, mostrados).map(({ codigo_tren, fecha, numero, rutas, detalle, retraso }) => (
+          <li key={idTren({ codigo_tren, fecha })} className="border-b border-border last:border-0">
             <button
               onClick={() => onSeleccionar({ codigo_tren, fecha })}
               className="flex w-full items-center justify-between gap-3 py-2 text-left text-xs hover:bg-muted/50"
             >
               <span className="min-w-0">
-                <span className="block truncate">
+                <span className="block">
                   {rutas?.origen_nombre} → {rutas?.destino_nombre}
                 </span>
                 <span className="block truncate text-muted-foreground">
-                  {[rutas?.tipo_servicio, codigo_tren, detalle].filter(Boolean).join(" · ")}
+                  {[rutas?.tipo_servicio, numeroComercial(numero), detalle].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              {retraso === null ? (
-                <span className="text-destructive">Cancelado</span>
-              ) : (
+              {typeof retraso === "number" ? (
                 <Retraso minutos={retraso} />
+              ) : (
+                <span className={cn("shrink-0", retraso === "Cancelado" ? "text-destructive" : "text-muted-foreground")}>
+                  {retraso}
+                </span>
               )}
             </button>
           </li>
