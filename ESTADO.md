@@ -86,7 +86,7 @@ Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀────�
 - `filtrar_vigentes` descarta actualizaciones GTFS-RT de servicios finalizados.
 - Un tren que falta del feed en dos capturas seguidas, la primera antes de su llegada
   programada, vuelve a retraso 0; si falta después, conserva el último conocido.
-- Las métricas y el PDF solo cuentan trenes que ya han salido y no están cancelados.
+- Las métricas solo cuentan trenes que ya han salido y no están cancelados.
 - `service_role` es la única clave con escritura; `anon` solo lee.
 - El frontend recibe su configuración en `/env.js` al arrancar.
 
@@ -104,10 +104,9 @@ Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀────�
 
 ### Frontend
 
-- React 18 + TypeScript + Vite
+- React 19 + TypeScript + Vite
 - Tailwind CSS + shadcn/ui + Recharts
 - vitest, eslint y tsc
-- PDF generado en el navegador (sin resumen IA)
 
 ### Infraestructura
 
@@ -124,9 +123,9 @@ Dashboard React ◀── REST con ANON_KEY (solo lectura, RLS) ◀────�
 | Pipeline y programador | ✅ | Tiempo real, avisos y GTFS; contenedor `ingest` |
 | Esquema y RLS | ✅ | Migración base, solo lectura pública, escritura `service_role` |
 | Migraciones automáticas | ✅ | Servicio `migrate` al arrancar |
-| Frontend | ✅ | Dashboard, filtros, gráficos, PDF local; sin chat IA ni CSV |
+| Frontend | ✅ | Dashboard, filtros, gráficos; sin chat IA, CSV ni PDF |
 | Compose completo | ✅ | Probado con Podman rootless |
-| Tests Python | ✅ | 158 tests |
+| Tests Python | ✅ | 373 tests |
 | Calidad | ✅ | ruff, basedpyright, tsc, eslint |
 | CI | ✅ | Workflow de tests, lint y build |
 | Backfill histórico | ⏳ | Fuera de alcance de la consolidación |

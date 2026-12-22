@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Tren</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* La misma apariencia que la web: los colores son los de `frontend/src/index.css`. */
+:root {
+  color-scheme: light;
+  --background: 0 0% 99%;
+  --foreground: 0 0% 9%;
+  --popover: 0 0% 100%;
+  --muted-foreground: 0 0% 45%;
+  --border: 0 0% 89%;
+  --color-blue: 207 70% 55%;
+  --chart-grid: 0 0% 88%;
+  --chart-axis: 0 0% 55%;
+}
+.dark {
+  color-scheme: dark;
+  --background: 0 0% 4%;
+  --foreground: 0 0% 96%;
+  --popover: 0 0% 8%;
+  --muted-foreground: 0 0% 45%;
+  --border: 0 0% 14%;
+  --color-blue: 207 70% 55%;
+  --chart-grid: 0 0% 14%;
+  --chart-axis: 0 0% 35%;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: hsl(var(--background)); color: hsl(var(--foreground)); font: 12px/1.4 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 960px; margin: 0 auto; padding: 20px; }
+ol { list-style: none; padding: 0; }
+p, small, summary, .eje { color: hsl(var(--muted-foreground)); }
+small, summary, .eje { font-size: 10px; }
+h1, header p, footer p { font-size: 10px; font-weight: 400; text-transform: uppercase; letter-spacing: .12em; color: hsl(var(--muted-foreground)); }
+.logo { font: 700 28px/1 "Space Grotesk", sans-serif; letter-spacing: -.04em; }
+.logo span { color: hsl(var(--muted-foreground)); }
+header { padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid hsl(var(--border)); }
+header p { margin-top: 4px; letter-spacing: .2em; }
+/* En el chat ya se sabe de dónde viene: basta con el pie. */
+.chat header { display: none; }
+#subtitulo { margin-top: 4px; }
+#grafico { margin: 20px 0 12px; }
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid hsl(var(--border)); }
+footer .logo { font-size: 14px; font-weight: 600; letter-spacing: -.02em; }
+
+.linea { position: relative; height: 200px; margin: 0 4px 28px 44px; }
+.linea .guia { position: absolute; inset: auto 0 var(--valor); border-top: 1px dashed hsl(var(--chart-grid)); }
+.linea .cero { border-top: 1px solid hsl(var(--chart-axis)); }
+.linea .guia .eje { position: absolute; right: calc(100% + 8px); transform: translateY(-50%); white-space: nowrap; }
+.linea svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.linea path { fill: none; stroke: hsl(var(--color-blue)); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.linea ol { position: absolute; inset: 0; display: flex; }
+.linea li { position: relative; flex: 1; min-width: 0; outline: none; }
+.linea li i { position: absolute; left: 50%; bottom: var(--valor); width: clamp(5px, 60%, 9px); aspect-ratio: 1; transform: translate(-50%, 50%); border-radius: 50%; background: hsl(var(--color-blue)); box-shadow: 0 0 0 1.5px hsl(var(--background)); }
+.linea li:is(:hover, :focus-visible) i { scale: 1.3; }
+.linea li:is(:hover, :focus-visible)::before { content: ""; position: absolute; inset: 0 auto 0 50%; border-left: 1px solid hsl(var(--chart-axis)); }
+.linea li .eje { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.linea.extremos li:first-child .eje { left: 0; transform: none; }
+.linea.extremos li:last-child .eje { left: auto; right: 0; transform: none; }
+.aviso { position: absolute; z-index: 1; padding: 8px 12px; border: 1px solid hsl(var(--border)); border-radius: 4px; background: hsl(var(--popover)); box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1); pointer-events: none; }
+.aviso b { display: block; font-weight: 600; }
+
+.barras { position: relative; padding-bottom: 20px; }
+.fila { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 64px; gap: 12px; align-items: center; padding: 6px 0; }
+.fila small { display: block; }
+.fila b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.pista { grid-column: 2; position: relative; height: 16px; }
+.pista i { position: absolute; inset: 0 auto 0 var(--desde); width: var(--largo); border-radius: 0 2px 2px 0; background: hsl(var(--color-blue)); }
+.rejilla { position: absolute; inset: 0 0 20px; padding: 0; }
+.rejilla .pista { height: 100%; }
+.rejilla .guia { position: absolute; inset: 0 auto 0 var(--valor); border-left: 1px dashed hsl(var(--chart-grid)); }
+.rejilla .eje { position: absolute; top: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap; }
+/* En un móvil, la barra va debajo del nombre y ocupa todo el ancho. */
+@media (max-width: 480px) {
+  .barras { padding: 0; }
+  .fila { grid-template-columns: 1fr auto; row-gap: 6px; }
+  .fila .pista { grid-area: 2 / 1 / auto / span 2; }
+  .rejilla { display: none; }
+}
+
+summary { cursor: pointer; }
+table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+td { border-top: 1px solid hsl(var(--border)); padding: 6px 8px 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">open<span>tren</span></div>
+    <p>Puntualidad ferroviaria · Datos Renfe</p>
+  </header>
+  <h1 id="titulo">Preparando el gráfico…</h1>
+  <p id="subtitulo"></p>
+  <div id="grafico"></div>
+  <p id="nota"></p>
+  <footer>
+    <div class="logo">open<span>tren</span></div>
+    <p>Fuente: Renfe Data, vía Open Tren</p>
+  </footer>
+</main>
+<script>
+// La misma página sirve dentro de un chat (MCP Apps: el cliente le pasa los datos) y suelta en el
+// navegador, con la consulta en la dirección. Todo el texto entra con `textContent`.
+const $ = (id) => document.getElementById(id);
+// `negative` evita el «-0» del eje.
+const numero = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1, signDisplay: "negative" });
+
+// Los de `frontend/src/lib/service-colors.ts`.
+const TIPOS = {
+  AVE: "hsl(4 80% 52%)",
+  AVLO: "hsl(350 75% 42%)",
+  ALVIA: "hsl(207 70% 55%)",
+  INTERCITY: "hsl(38 65% 60%)",
+  "AVE INT": "hsl(270 50% 55%)",
+  "AVE EUROMED": "hsl(330 50% 50%)",
+  AVANT: "hsl(152 55% 50%)",
+  "AVANT EXP": "hsl(120 40% 45%)",
+  MD: "hsl(21 54% 50%)",
+  REGIONAL: "hsl(90 45% 50%)",
+  "REG.EXP.": "hsl(160 40% 45%)",
+  PROXIMDAD: "hsl(60 45% 50%)",
+  CHARTER: "hsl(300 35% 50%)",
+  TRENCELTA: "hsl(240 40% 55%)",
+};
+
+/** Claro u oscuro, como `next-themes` en la web. */
+function vestir(tema) {
+  const oscuro = tema === "dark" || (tema !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.classList.toggle("dark", oscuro);
+}
+
+function crear(etiqueta, clase, texto) {
+  const elemento = document.createElement(etiqueta);
+  if (clase) elemento.className = clase;
+  if (texto !== undefined) elemento.textContent = texto;
+  return elemento;
+}
+
+/** Principio del eje y sus marcas, en valores redondos y con el cero siempre dentro. */
+function escala(valores) {
+  const minimo = Math.min(0, ...valores), maximo = Math.max(0, ...valores);
+  const bruto = (maximo - minimo || 1) / 4;
+  const base = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1, 2, 5, 10].map((n) => n * base).find((n) => n >= bruto);
+  const marcas = [];
+  for (let n = Math.ceil(minimo / paso); n <= Math.ceil(maximo / paso); n++) marcas.push(n * paso);
+  // Si todo es cero, la línea de base tiene que quedar abajo igualmente.
+  if (marcas.length === 1) marcas.push(paso);
+  return [minimo, marcas];
+}
+
+function pintar({ titulo, subtitulo, unidad, forma, puntos, nota }) {
+  const [minimo, marcas] = escala(puntos.flatMap((p) => p.valor ?? []));
+  const porciento = (valor) => (100 * (valor - minimo)) / (marcas.at(-1) - minimo);
+  const medida = (valor) => numero.format(valor) + (unidad === "%" ? "%" : ` ${unidad}`);
+  const guias = marcas.map((valor) => {
+    const guia = crear("div", valor === 0 ? "guia cero" : "guia");
+    guia.style.setProperty("--valor", `${porciento(valor)}%`);
+    guia.append(crear("span", "eje", medida(valor)));
+    return guia;
+  });
+
+  document.title = `${titulo} · Open Tren`;
+  $("titulo").textContent = titulo;
+  $("subtitulo").textContent = subtitulo;
+  $("nota").textContent = nota;
+  const dibujar = forma === "linea" ? linea : barras;
+  $("grafico").replaceChildren(...dibujar(puntos, porciento, (p) => (p.valor === null ? "Sin datos" : medida(p.valor)), guias));
+}
+
+/** Evolución por días o por paradas. Donde no hay dato, la línea se corta. */
+function linea(puntos, porciento, medida, guias) {
+  const grafico = crear("div", "linea");
+  const aviso = crear("div", "aviso");
+  aviso.hidden = true;
+  const lista = crear("ol");
+  // Las estaciones no caben: solo la primera y la última. De las fechas, unas seis.
+  const extremos = puntos.some((p) => p.etiqueta.length > 6);
+  grafico.classList.toggle("extremos", extremos);
+  const salto = extremos ? puntos.length - 1 : Math.ceil(puntos.length / 6);
+  let trazo = "";
+  puntos.forEach((punto, i) => {
+    const x = (100 * (i + 0.5)) / puntos.length, y = porciento(punto.valor ?? 0);
+    const fila = crear("li");
+    fila.tabIndex = 0;
+    fila.setAttribute("aria-label", [punto.etiqueta, medida(punto), punto.detalle].filter(Boolean).join(" · "));
+    if (punto.valor !== null) {
+      trazo += `${i && puntos[i - 1].valor !== null ? "L" : "M"}${x} ${100 - y}`;
+      const marca = crear("i");
+      marca.style.setProperty("--valor", `${y}%`);
+      fila.append(marca);
+    }
+    if (i % salto === 0) {
+      const { etiqueta } = punto;
+      fila.append(crear("span", "eje", etiqueta.length > 24 ? `${etiqueta.slice(0, 23).trimEnd()}…` : etiqueta));
+    }
+    fila.onmouseenter = fila.onfocus = fila.onclick = () => {
+      aviso.replaceChildren(crear("b", "", medida(punto)), crear("small", "", [punto.etiqueta, punto.detalle].filter(Boolean).join(" · ")));
+      aviso.hidden = false;
+      // Por el lado con más sitio y sin salirse por los bordes.
+      const centro = (x / 100) * grafico.clientWidth - aviso.offsetWidth / 2;
+      aviso.style.left = `${Math.max(0, Math.min(centro, grafico.clientWidth - aviso.offsetWidth))}px`;
+      aviso.style.top = y > 50 ? `calc(${100 - y}% + 12px)` : "auto";
+      aviso.style.bottom = y > 50 ? "auto" : `calc(${y}% + 12px)`;
+    };
+    fila.onmouseleave = fila.onblur = () => (aviso.hidden = true);
+    lista.append(fila);
+  });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  const camino = document.createElementNS(svg.namespaceURI, "path");
+  camino.setAttribute("d", trazo);
+  svg.append(camino);
+  grafico.append(...guias, svg, lista, aviso);
+
+  const tabla = crear("table");
+  for (const punto of puntos) {
+    const fila = tabla.insertRow();
+    for (const texto of [punto.etiqueta, punto.detalle, medida(punto)]) fila.insertCell().textContent = texto;
+  }
+  const detalles = crear("details");
+  detalles.append(crear("summary", "", "Ver los datos"), tabla);
+  return [grafico, detalles];
+}
+
+/** Comparación entre tipos o trayectos. */
+function barras(puntos, porciento, medida, guias) {
+  const grafico = crear("div", "barras");
+  const rejilla = crear("div", "fila rejilla");
+  const fondo = crear("div", "pista");
+  fondo.append(...guias);
+  rejilla.append(fondo);
+  const lista = crear("ol");
+  for (const punto of puntos) {
+    const fila = crear("li", "fila");
+    const nombre = crear("div", "", punto.etiqueta);
+    nombre.append(crear("small", "", punto.detalle));
+    const marca = crear("i");
+    const [inicio, fin] = [0, punto.valor].map(porciento).sort((a, b) => a - b);
+    marca.style.setProperty("--desde", `${inicio}%`);
+    marca.style.setProperty("--largo", `${fin - inicio}%`);
+    // El extremo redondeado es el del dato, también si va adelantado.
+    if (punto.valor < 0) marca.style.scale = "-1 1";
+    if (TIPOS[punto.etiqueta]) marca.style.background = TIPOS[punto.etiqueta];
+    const pista = crear("div", "pista");
+    pista.append(marca);
+    fila.append(nombre, pista, crear("b", "", medida(punto)));
+    lista.append(fila);
+  }
+  grafico.append(rejilla, lista);
+  return [grafico];
+}
+
+/** Dibuja lo que devuelve una herramienta, o cuenta por qué no se puede. */
+function mostrar(resultado) {
+  if (resultado?.structuredContent && !resultado.isError) return pintar(resultado.structuredContent);
+  fallo(resultado?.content?.[0]?.text?.replace(/^Error executing tool \w+: /, ""));
+}
+function fallo(motivo) {
+  $("titulo").textContent = "No se ha podido hacer el gráfico";
+  $("subtitulo").textContent = motivo ?? "Vuelve a intentarlo dentro de un momento.";
+}
+
+/** En el navegador: pide los datos al servidor MCP con lo que diga la dirección. */
+async function suelta() {
+  // Misma dirección que la web: vale el tema que se haya elegido allí. Por defecto, oscuro.
+  let tema;
+  try { tema = localStorage.getItem("theme"); } catch { /* El navegador no deja guardar nada. */ }
+  vestir(tema ?? "dark");
+  const { grafico, ...argumentos } = Object.fromEntries(new URLSearchParams(location.search));
+  const respuesta = await fetch("/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: `grafico_${grafico}`, arguments: argumentos } }),
+  });
+  if (respuesta.status === 429) return fallo("Demasiadas consultas seguidas. Espera un momento y recarga.");
+  const { result, error } = await respuesta.json();
+  mostrar(result ?? { isError: true, content: [{ text: error?.message }] });
+}
+
+/** Dentro de un chat: se presenta al cliente y espera a que le pase el resultado. */
+function incrustada() {
+  const enviar = (mensaje) => parent.postMessage({ jsonrpc: "2.0", ...mensaje }, "*");
+  document.body.classList.add("chat");
+  vestir();
+  addEventListener("message", ({ source, data }) => {
+    if (source !== parent || data?.jsonrpc !== "2.0") return;
+    if (data.id === "inicio" && data.result) {
+      vestir(data.result.hostContext?.theme);
+      enviar({ method: "ui/notifications/initialized", params: {} });
+      new ResizeObserver(() => {
+        const { width, height } = document.documentElement.getBoundingClientRect();
+        enviar({ method: "ui/notifications/size-changed", params: { width: Math.ceil(width), height: Math.ceil(height) } });
+      }).observe(document.documentElement);
+    } else if (data.method === "ui/notifications/tool-result") mostrar(data.params);
+    else if (data.method === "ui/notifications/tool-cancelled") fallo("La consulta se ha cancelado.");
+    else if (data.method === "ui/notifications/host-context-changed" && data.params?.theme) vestir(data.params.theme);
+    else if (data.method === "ui/resource-teardown" || data.method === "ping") enviar({ id: data.id, result: {} });
+  });
+  enviar({
+    id: "inicio",
+    method: "ui/initialize",
+    params: { protocolVersion: "2026-01-26", appInfo: { name: "open-tren", version: "1" }, appCapabilities: {} },
+  });
+}
+
+if (parent === window) suelta().catch(() => fallo());
+else incrustada();
+</script>
+</body>
+</html>

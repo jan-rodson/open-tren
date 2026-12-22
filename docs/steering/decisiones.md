@@ -527,7 +527,7 @@ decir que no se sabe (ADR-016), y leería miles de filas para calcular una media
 
 **Decisión**:
 
-- Un servidor MCP en `/mcp`, sin cuenta ni clave, con cinco herramientas de solo lectura pensadas para
+- Un servidor MCP en `/mcp`, sin cuenta ni clave, con herramientas de solo lectura pensadas para
   preguntas, no para tablas. Las medias y los porcentajes los calcula el servidor.
 - Es un cliente más de la API pública: no lleva claves ni entra en la base. Reenvía la IP del visitante
   y nginx le aplica los mismos límites y la misma caché que a la web.
@@ -552,5 +552,46 @@ decir que no se sabe (ADR-016), y leería miles de filas para calcular una media
 - Los usuarios de Claude en la web llegan desde las mismas direcciones y comparten el límite. Si se queda
   corto, habrá que dar a `/mcp` uno propio.
 - No incluye los avisos de Renfe, que aún no se guardan en la base.
+
+**Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-020: Gráficos en el servidor MCP en lugar de informes en PDF
+
+**Contexto**: La web generaba un informe en PDF fijo, con dos librerías que eran un tercio de lo que
+descargaba cada visitante. Con el servidor MCP (ADR-019), un informe se le puede pedir a un asistente
+con las preguntas de cada uno; le faltaba poder enseñar gráficos.
+
+**Decisión**:
+
+- Se retira el PDF de la web, y también el menú de la cabecera, que solo tenía una página.
+- Dos herramientas nuevas: `grafico_puntualidad` y `grafico_tren`. Devuelven las cifras, ya resumidas, y
+  un enlace. No aceptan datos de quien llama: solo dibujan lo que hay en la base.
+- Una sola página, `grafico.html`, los dibuja en los dos sitios: dentro del chat, con la extensión oficial
+  MCP Apps, y en `/grafico`, para los clientes que no la tienen (Claude Code, entre otros).
+- `/grafico` es igual para todo el mundo: la página pide los datos a `/mcp` con lo que dice su dirección y
+  los escribe como texto. El servidor no guarda gráficos ni mete en el HTML nada que venga de fuera.
+- La misma apariencia que la web: colores, letra, tipo de gráfico y tema. Los colores van repetidos en la
+  página, porque el chat no puede cargar los estilos de la web, y un test comprueba que coinciden.
+- HTML, CSS y JavaScript sin dependencias. De fuera solo vienen las letras, las de Google Fonts que ya usa
+  la web; si el cliente las bloquea, se ve con la letra del sistema.
+- Cada tipo de servicio tiene un color fijo. Antes, la web se lo daba a algunos por orden de aparición y
+  cambiaba con los filtros.
+- Lo que no se sabe se ve: un día sin datos es un hueco con su explicación, y sin ningún dato hay un
+  error, no un gráfico vacío.
+
+**Alternativas**:
+
+- Devolver una imagen: muchos clientes no se la enseñan a la persona o la dejan plegada, no se puede leer
+  con un lector de pantalla y obliga a llevar una librería de dibujo en el servidor.
+- Enlazar al dashboard con los filtros puestos: no dibuja las comparaciones que se piden y no se ve dentro
+  del chat.
+
+**Consecuencias**:
+
+- La web baja de 525 a 327 kB comprimidos.
+- Quien quiera un documento tiene que imprimir la web o pedírselo a un asistente.
+- Abrir un enlace cuenta como una búsqueda en el límite del visitante.
 
 **Fecha**: 22 de diciembre de 2026

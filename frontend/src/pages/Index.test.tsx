@@ -9,7 +9,6 @@ const dobles = vi.hoisted(() => ({
   consulta: {} as Record<string, unknown>,
   /** Código de los trenes que recibe cada gráfico en su último render. */
   graficos: {} as Record<string, string[]>,
-  generarPdf: vi.fn(),
   /** Lo que recibe el mapa en su último render. */
   mapa: {} as { filters: Filters; circulaciones: CirculacionComputed[] },
 }));
@@ -32,7 +31,6 @@ vi.mock("@/components/mapa/SeccionMapa", () => ({
     return <p>Mapa en {useLocation().search || "/"}</p>;
   },
 }));
-vi.mock("@/lib/pdf-report", () => ({ generatePdfReport: dobles.generarPdf }));
 vi.mock("@/components/dashboard/charts/ScatterChart", () => ({ RouteScatterChart: grafico("rutas") }));
 vi.mock("@/components/dashboard/charts/BarChart", () => ({ ServiceBarChart: grafico("servicios") }));
 vi.mock("@/components/dashboard/charts/HistogramChart", () => ({ HistogramChart: grafico("histograma") }));
@@ -62,7 +60,6 @@ const kpi = (etiqueta: string) => screen.getByText(etiqueta).previousElementSibl
 describe("Index", () => {
   beforeEach(() => {
     dobles.graficos = {};
-    dobles.generarPdf.mockReset().mockResolvedValue(undefined);
     dobles.consulta = consultaA("2026-12-21T12:00:00Z");
   });
 
@@ -142,16 +139,6 @@ describe("Index", () => {
     fireEvent.click(screen.getByRole("heading", { name: "opentren" }));
     expect(dobles.mapa.filters.numero).toBeNull();
     expect(campo).toHaveValue("");
-  });
-
-  it("genera el PDF con los mismos trenes y los cancelados aparte", async () => {
-    render(<Index />, { wrapper: MemoryRouter });
-    fireEvent.click(screen.getByRole("button", { name: /pdf|informe/i }));
-
-    await waitFor(() => expect(dobles.generarPdf).toHaveBeenCalledOnce());
-    const [, datos, cancelados] = dobles.generarPdf.mock.calls[0];
-    expect(datos.map((c: CirculacionComputed) => c.codigo_tren)).toEqual(["retrasado", "puntual"]);
-    expect(cancelados).toBe(1);
   });
 
   it("cuenta un tren como salido al recargar después de su hora, aunque los datos no cambien", () => {

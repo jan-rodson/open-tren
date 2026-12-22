@@ -140,6 +140,56 @@ async def test_un_agente_consulta_por_la_puerta_publica(
     assert publica.get("/mcp").status_code == 405
 
 
+def test_un_grafico_enlaza_a_la_web_por_la_que_se_pide(
+    publica: httpx.Client, interna: httpx.Client
+):
+    """Given: un tren con retraso, tras Caddy. When: se dibuja. Then: el enlace abre la página."""
+    paradas = [{"parada_id": p, "nombre": p, "latitud": 40, "longitud": -3} for p in ("A", "B")]
+    interna.post("/paradas", json=paradas).raise_for_status()
+    horarios = [
+        {
+            "codigo_tren": "000011",
+            "fecha": "2026-02-20",
+            "orden": orden,
+            "parada_id": parada["parada_id"],
+            "llegada": f"2026-02-20T1{orden}:00:00Z",
+            "salida": f"2026-02-20T1{orden}:00:00Z",
+        }
+        for orden, parada in enumerate(paradas)
+    ]
+    interna.post("/horarios", json=horarios).raise_for_status()
+    interna.patch(
+        "/circulaciones",
+        params={"codigo_tren": "eq.000011"},
+        json={"con_datos": True, "delay_segundos": 300},
+    ).raise_for_status()
+    argumentos = {"desde": "2026-02-19", "hasta": "2026-02-20"}
+
+    respuesta = publica.post(
+        "/mcp",
+        headers={
+            "Accept": "application/json, text/event-stream",
+            "Host": "tren.example",
+            "X-Forwarded-Proto": "https",
+        },
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": "grafico_puntualidad", "arguments": argumentos},
+        },
+    ).raise_for_status()
+    resultado = respuesta.json()["result"]
+    assert not resultado.get("isError"), resultado["content"]
+    enlace = httpx.URL(resultado["structuredContent"]["enlace"])
+    pagina = publica.get(enlace.raw_path.decode()).raise_for_status()
+
+    assert (enlace.scheme, enlace.host) == ("https", "tren.example")
+    # Con la política de la web además de la suya, el navegador no ejecutaría la página.
+    [politica] = pagina.headers.get_list("Content-Security-Policy")
+    assert "script-src 'sha256-" in politica
+
+
 def test_la_busqueda_limita_las_peticiones_seguidas(publica: httpx.Client):
     """Given: un visitante. When: busca 30 veces seguidas. Then: unas pasan y otras no."""
     dias = {"p_desde": "2026-02-20", "p_hasta": "2026-02-20"}

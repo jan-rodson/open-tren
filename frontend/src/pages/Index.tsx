@@ -11,9 +11,7 @@ import { Footer } from "@/components/dashboard/Footer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBusqueda, useParadas, useRutas } from "@/hooks/use-train-data";
 import { clasificar, computeFields } from "@/lib/train-utils";
-import { generatePdfReport } from "@/lib/pdf-report";
 import { Filters, Parada, RetrasoTramo, Ruta, Viaje } from "@/types/train";
-import { toast } from "sonner";
 
 // Aparte del paquete principal: Leaflet pesa y el resto de la página no lo necesita.
 const SeccionMapa = lazy(() => import("@/components/mapa/SeccionMapa"));
@@ -44,7 +42,6 @@ function ChartSkeleton() {
 const Index = () => {
   const [filters, setFilters] = useState<Filters>(defaultFilters);
   const [, setParams] = useSearchParams();
-  const [pdfLoading, setPdfLoading] = useState(false);
 
   const { data: rutas = SIN_RUTAS, isLoading: cargandoRutas } = useRutas();
   const { data: paradas = SIN_PARADAS } = useParadas();
@@ -68,25 +65,9 @@ const Index = () => {
     [setParams],
   );
 
-  const handlePdf = useCallback(async () => {
-    setPdfLoading(true);
-    const toastId = toast.loading("Preparando informe…");
-    try {
-      await generatePdfReport(filters, medidos, cancelados.length, (status) => {
-        toast.loading(status, { id: toastId });
-      });
-      toast.success("Informe PDF generado", { id: toastId });
-    } catch (e) {
-      console.error(e);
-      toast.error("Error generando el PDF", { id: toastId });
-    } finally {
-      setPdfLoading(false);
-    }
-  }, [filters, medidos, cancelados]);
-
   return (
     <div className="min-h-screen bg-background">
-      <Header onGeneratePdf={handlePdf} pdfLoading={pdfLoading} onResetFilters={() => filtrar(defaultFilters)} />
+      <Header onResetFilters={() => filtrar(defaultFilters)} />
       <div className="h-px bg-border mx-6 md:mx-10" />
       <FiltersBar
         rutas={rutas}
@@ -112,7 +93,7 @@ const Index = () => {
         />
       </Suspense>
       <div className="h-px bg-border mx-6 md:mx-10" />
-      <div data-charts-grid className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
+      <div className="grid gap-px bg-border mx-6 md:mx-10 my-0 md:grid-cols-2">
         <div className="bg-background p-5">
           {isLoading ? <ChartSkeleton /> : <RouteScatterChart data={medidos} />}
         </div>

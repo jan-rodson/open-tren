@@ -15,7 +15,8 @@ En tu equipo, con el stack en marcha, la dirección es `http://localhost:8080/mc
 - **Otros clientes:** transporte «Streamable HTTP», sin autenticación.
 
 Preguntas de ejemplo: «¿Qué tal va hoy el AVE de Madrid a Barcelona?», «¿Cuánto se retrasó el 03162 la
-semana pasada?», «¿Qué tipo de tren fue el más puntual del 1 al 13 de marzo?».
+semana pasada?», «¿Qué tipo de tren fue el más puntual del 1 al 13 de marzo?», «Enséñame en un gráfico
+el retraso medio por trayecto de este mes».
 
 ## Herramientas
 
@@ -26,6 +27,23 @@ semana pasada?», «¿Qué tipo de tren fue el más puntual del 1 al 13 de marzo
 | `consultar_tren` | Recorrido de un tren un día: retraso en cada parada y dónde está. |
 | `estadisticas_puntualidad` | Porcentaje con retraso, media, mediana y cancelados, por día, tipo o trayecto. |
 | `trenes_en_circulacion` | Trenes que circulan ahora, primero los más retrasados. |
+| `grafico_puntualidad` | Gráfico del porcentaje con retraso o del retraso medio, por día, tipo o trayecto. |
+| `grafico_tren` | Gráfico del retraso de un tren en cada parada. |
+
+## Gráficos
+
+Cada gráfico se puede ver de dos formas, con la misma página:
+
+- **Dentro del chat**, en los clientes compatibles con
+  [MCP Apps](https://modelcontextprotocol.io/extensions/client-matrix): Claude (web y escritorio),
+  ChatGPT, VS Code, Cursor y otros.
+- **En el navegador**, con el enlace que acompaña siempre a la respuesta. Es la forma de verlos en Claude
+  Code y en los clientes de terminal. Se puede guardar o compartir: la dirección lleva la consulta, con
+  las fechas fijas, y los datos se leen al abrirla.
+
+Tienen la misma apariencia que la web: en el navegador usan el tema que hayas elegido en ella y en el
+chat, el del chat. Un día o una parada sin datos sale como un hueco, no como un 0. Los que comparan tipos o trayectos
+muestran los 10 con más trenes.
 
 ## Qué hay que saber
 

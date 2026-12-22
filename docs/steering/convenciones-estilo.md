@@ -174,5 +174,5 @@ async def test_mi_fetcher():
   `import.meta.env` en desarrollo). No hardcodear URLs ni claves.
 - **Dependencias**: usar `npm` y `package-lock.json` (no añadir otro lockfile).
 - **Funcionalidades retiradas**: no reintroducir chat con IA, importación CSV ni
-  resumen IA en el PDF sin actualizar antes este steering y las decisiones.
+  informes en PDF sin actualizar antes este steering y las decisiones.
 - **Tests**: vitest en `src/**/*.test.ts(x)` (`npm test`).
