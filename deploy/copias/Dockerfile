@@ -1,5 +1,5 @@
 # Copias de la base: pg_dump de la misma versión que el servidor y rclone para sacarlas fuera.
-FROM alpine:3.23
+FROM alpine:3.25
 RUN apk add --no-cache postgresql17-client rclone
 COPY copiar.sh /usr/local/bin/copiar
 COPY restaurar.sh /usr/local/bin/restaurar
