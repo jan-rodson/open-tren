@@ -2,11 +2,16 @@
 
 Es el proceso de fondo del contenedor `ingest`:
 
-- Tiempo real: cada `INTERVALO_TIEMPO_REAL_MINUTOS` (15 por defecto).
+- Tiempo real: cada `INTERVALO_TIEMPO_REAL_SEGUNDOS` (60 por defecto). Los retrasos se guardan
+  siempre en la base; la copia en JSON del feed, cada `INTERVALO_SNAPSHOT_MINUTOS` (15).
+- Posiciones: cada `INTERVALO_POSICIONES_SEGUNDOS` (30 por defecto).
+- Retrasos: cada 5 minutos calcula el retraso en cada parada, para el mapa y las búsquedas.
 - Avisos: cada `INTERVALO_AVISOS_MINUTOS` (60 por defecto).
+- Recuperación: cada hora aplica las capturas que GitHub Actions haya hecho mientras la ingesta
+  estaba parada, si se indica el repositorio en `CAPTURAS_REPO`.
 - GTFS estático: una vez al día a la hora `GTFS_HORA` (03:20 por defecto, hora de Madrid).
 
-Con `EJECUTAR_AL_ARRANCAR=true` las tres capturas se lanzan también nada más empezar.
+Con `EJECUTAR_AL_ARRANCAR=true` todas las capturas se lanzan también nada más empezar.
 Un fallo en una captura se registra y no detiene el resto: se reintenta en su siguiente
 ejecución.
 """
@@ -21,28 +26,39 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from src.config import load_env
+from src.config import ZONA_HORARIA, load_env
 from src.pipeline.avisos import capturar_avisos
 from src.pipeline.gtfs_estatico import actualizar_gtfs
+from src.pipeline.posiciones import capturar_posiciones
+from src.pipeline.recuperacion import calcular_dias, recuperar_huecos
 from src.pipeline.tiempo_real import capturar_tiempo_real
 from src.storage import Almacenamiento, SupabaseStorage
 
 logger = logging.getLogger(__name__)
 
-ZONA_HORARIA = ZoneInfo("Europe/Madrid")
-
 VALORES_VERDADEROS = ("1", "true", "sí", "si", "yes", "on")
+
+
+#: Renfe publica las posiciones cada 15 segundos: pedirlas más a menudo no aporta nada.
+MINIMO_SEGUNDOS = 15
+
+INTERVALO_RECUPERACION = timedelta(hours=1)
+INTERVALO_RETRASOS = timedelta(minutes=5)
 
 
 @dataclass(frozen=True)
 class Configuracion:
     """Intervalos de las capturas."""
 
-    intervalo_tiempo_real: timedelta = timedelta(minutes=15)
+    intervalo_tiempo_real: timedelta = timedelta(seconds=60)
+    intervalo_snapshot: timedelta = timedelta(minutes=15)
+    intervalo_posiciones: timedelta = timedelta(seconds=30)
     intervalo_avisos: timedelta = timedelta(minutes=60)
     hora_gtfs: time = time(3, 20)
     gtfs_dias_futuros: int = 7
     ejecutar_al_arrancar: bool = False
+    #: Repositorio de GitHub con la rama de capturas; vacío para no recuperar huecos.
+    capturas_repo: str = ""
 
     @classmethod
     def desde_entorno(cls, entorno: Mapping[str, str] | None = None) -> "Configuracion":
@@ -57,13 +73,18 @@ class Configuracion:
         origen = os.environ if entorno is None else entorno
         return cls(
             intervalo_tiempo_real=timedelta(
-                minutes=_entero(origen, "INTERVALO_TIEMPO_REAL_MINUTOS", 15)
+                seconds=_entero(origen, "INTERVALO_TIEMPO_REAL_SEGUNDOS", 60, MINIMO_SEGUNDOS)
+            ),
+            intervalo_snapshot=timedelta(minutes=_entero(origen, "INTERVALO_SNAPSHOT_MINUTOS", 15)),
+            intervalo_posiciones=timedelta(
+                seconds=_entero(origen, "INTERVALO_POSICIONES_SEGUNDOS", 30, MINIMO_SEGUNDOS)
             ),
             intervalo_avisos=timedelta(minutes=_entero(origen, "INTERVALO_AVISOS_MINUTOS", 60)),
             hora_gtfs=_hora(origen, "GTFS_HORA", time(3, 20)),
             gtfs_dias_futuros=_entero(origen, "GTFS_DIAS_FUTUROS", 7),
             ejecutar_al_arrancar=origen.get("EJECUTAR_AL_ARRANCAR", "").strip().lower()
             in VALORES_VERDADEROS,
+            capturas_repo=origen.get("CAPTURAS_REPO", "").strip(),
         )
 
 
@@ -225,7 +246,7 @@ class Programador:
 def construir_tareas(
     configuracion: Configuracion, storage: Almacenamiento | None, ahora: datetime
 ) -> list[Tarea]:
-    """Crea las tres capturas del programador con su primera ejecución.
+    """Crea las capturas del programador con su primera ejecución.
 
     Args:
         configuracion: Intervalos y hora del GTFS.
@@ -234,11 +255,32 @@ def construir_tareas(
     """
     al_arrancar = configuracion.ejecutar_al_arrancar
 
+    ultimo_snapshot: datetime | None = None
+
     async def tiempo_real() -> None:
-        await capturar_tiempo_real(storage)
+        nonlocal ultimo_snapshot
+        instante = datetime.now(UTC)
+        guardar = (
+            ultimo_snapshot is None
+            or instante - ultimo_snapshot >= configuracion.intervalo_snapshot
+        )
+        resultado = await capturar_tiempo_real(storage, guardar_snapshot=guardar)
+        if resultado.snapshot is not None:
+            ultimo_snapshot = instante
+
+    async def posiciones() -> None:
+        await capturar_posiciones(storage)
 
     async def avisos() -> None:
         await capturar_avisos()
+
+    async def retrasos() -> None:
+        assert storage is not None
+        calcular_dias([datetime.now(UTC)], storage)
+
+    async def recuperacion() -> None:
+        assert storage is not None
+        await recuperar_huecos(configuracion.capturas_repo, storage, datetime.now(UTC))
 
     async def gtfs() -> None:
         if storage is None:
@@ -268,12 +310,36 @@ def construir_tareas(
             proxima=ahora if al_arrancar else ahora + configuracion.intervalo_tiempo_real,
         ),
         TareaPeriodica(
+            nombre="posiciones",
+            funcion=posiciones,
+            intervalo=configuracion.intervalo_posiciones,
+            proxima=ahora if al_arrancar else ahora + configuracion.intervalo_posiciones,
+        ),
+        TareaPeriodica(
             nombre="avisos",
             funcion=avisos,
             intervalo=configuracion.intervalo_avisos,
             proxima=ahora if al_arrancar else ahora + configuracion.intervalo_avisos,
         ),
     ]
+    if storage is not None:
+        tareas.append(
+            TareaPeriodica(
+                nombre="retrasos",
+                funcion=retrasos,
+                intervalo=INTERVALO_RETRASOS,
+                proxima=ahora if al_arrancar else ahora + INTERVALO_RETRASOS,
+            )
+        )
+    if storage is not None and configuracion.capturas_repo:
+        tareas.append(
+            TareaPeriodica(
+                nombre="recuperacion",
+                funcion=recuperacion,
+                intervalo=INTERVALO_RECUPERACION,
+                proxima=ahora if al_arrancar else ahora + INTERVALO_RECUPERACION,
+            )
+        )
     return tareas
 
 

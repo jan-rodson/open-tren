@@ -5,7 +5,8 @@
 ## Contexto Rápido
 
 Open Tren captura datos de puntualidad ferroviaria de Renfe (GTFS-RT, avisos y
-GTFS estático), los guarda en PostgreSQL y los muestra en un dashboard React.
+GTFS estático), los guarda en PostgreSQL y los muestra en un dashboard React con
+un mapa de trenes en vivo.
 Todo el proyecto vive en este repo y se despliega con un solo
 `docker compose up`: frontend, ingesta programada y Supabase auto-alojado.
 
@@ -40,7 +41,11 @@ uv run python scripts/procesar_tiempo_real.py
 uv run python scripts/capturar_avisos.py
 uv run python scripts/procesar_gtfs_static.py
 uv run python scripts/ingestar.py        # Programador (contenedor ingest)
+uv run python scripts/importar_capturas.py data/rt --gtfs <zips>  # Cargar un histórico
 uv run python -m src.storage.migrations  # Aplicar migraciones
+
+# Regenerar los trazados del mapa (descarga 1,5 GB de OpenStreetMap)
+uv run --with osmium python scripts/generar_trazados.py --gtfs <zip o carpeta>
 ```
 
 ## Estructura Rápida
@@ -64,14 +69,17 @@ open-tren/
 │   ├── procesar_tiempo_real.py
 │   ├── capturar_avisos.py
 │   ├── procesar_gtfs_static.py
+│   ├── importar_capturas.py
+│   ├── capturar_en_nube.sh  # Lo ejecuta GitHub Actions (captura.yml)
+│   ├── generar_trazados.py
 │   └── analisis_patrones_trips.py
 ├── src/
 │   ├── config.py         # URLs, rutas y carga de .env
 │   ├── env.py            # Generación de .env con claves aleatorias
 │   ├── fetchers/         # Clientes HTTP async de Renfe
 │   ├── models/           # Modelos Pydantic
-│   ├── processors/       # Parseo y filtrado (GTFS-RT, GTFS, trip_id)
-│   ├── pipeline/         # Capturas y programador periódico
+│   ├── processors/       # Parseo (GTFS-RT, posiciones, GTFS, trip_id) y trazados
+│   ├── pipeline/         # Capturas, programador periódico y recuperación de huecos
 │   └── storage/          # Snapshots, migraciones y cliente Supabase
 ├── tests/                # pytest (fetchers, processors, pipeline, storage...)
 ├── docs/
@@ -89,13 +97,20 @@ open-tren/
   marcadores `cambiar` que `scripts/gen_env.py` rellena.
 - **Esquema solo con migraciones** en `supabase/migrations/`. No editar la base
   a mano para cambios que deban persistir.
-- **Seguridad de la base**: RLS activo; lectura pública con `anon` para `rutas`
-  y `circulaciones`; sin políticas de escritura. Solo `service_role` escribe y
-  ejecuta `actualizar_delays` y `reiniciar_delays_ausentes`.
-- **Ingesta**: descarta actualizaciones GTFS-RT de servicios ya finalizados
-  (`filtrar_vigentes`); ver `docs/investigacion/informe-gtfs-rt-renfe.md`.
+- **Seguridad de la base**: RLS activo; lectura pública con `anon` para todas
+  las tablas; sin políticas de escritura. Solo `service_role` escribe y ejecuta las
+  funciones de la ingesta (`cargar_dia`, `actualizar_delays`,
+  `reiniciar_delays_ausentes`, `actualizar_posiciones`, `agrupar_numeros` y
+  `calcular_retrasos`).
+- **Trenes sin datos**: Renfe no informa de un tercio de los viajes del GTFS. Un retraso 0 solo
+  significa puntual si `circulaciones.con_datos` es verdadero; ver ADR-016.
+- **Un tren, varios números**: el mismo tren se vende con varios. Para contarlo una vez hay que
+  filtrar `circulaciones.principal is null`; ver ADR-017.
+- **Identidad de un tren**: `(codigo_tren, fecha)`. La fecha que lleva el `trip_id`
+  **no es** la del servicio, sino el inicio de su calendario, y cambia con cada GTFS
+  publicado. El día de servicio lo decide la base (`servicio_en_curso`); ver ADR-011.
 - **Frontend**: sin chat con IA, sin importación CSV y sin resumen IA en el PDF.
-  La configuración se lee de `window.__ENV__` (devuelto por `/env.js` en el
+  El mapa va en la página principal y debe mantener la atribución a OpenStreetMap. La configuración se lee de `window.__ENV__` (devuelto por `/env.js` en el
   contenedor) o de Vite en desarrollo.
 
 ## Steering Files

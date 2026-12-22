@@ -38,34 +38,45 @@ con la clave `anon`; nunca escribe.
 Clientes HTTP async basados en `httpx` con reintentos (`tenacity`), timeout y
 `User-Agent` obligatorio.
 
-- `GtfsRtFetcher(BaseFetcher[dict[str, Any]])` → JSON parseado
+- `GtfsRtFetcher(BaseFetcher[dict[str, Any]])` → JSON parseado (retrasos o posiciones)
 - `AvisosFetcher(BaseFetcher[list[Any]])` → lista de avisos
 - `GtfsStaticFetcher(BaseFetcher[bytes])` → ZIP
+- `CapturasNubeFetcher(BaseFetcher[dict[str, Any]])` → archivos de la rama `capturas`
 
 Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 `status_code`.
 
 ### 3. Modelos y processors (`src/models/`, `src/processors/`)
 
-- `models/circulacion.py`: `Viaje` y `Ruta` (Pydantic).
-- `processors/trip_id.py`: extrae código de tren y fecha del `trip_id` de Renfe
-  (formato `<código><YYYY-MM-DD>`).
+- `models/circulacion.py`: `Viaje`, `Ruta`, `Parada`, `Horario`, `Actualizacion` y
+  `Posicion` (Pydantic).
+- `processors/trip_id.py`: extrae el código de tren del `trip_id` de Renfe (formato
+  `<código><YYYY-MM-DD>`). Esa fecha es el inicio del calendario, no el día de
+  servicio (ver ADR-011).
 - `processors/gtfs_rt.py`: `GtfsRtLoader.parsear_feed()` convierte el feed en
-  `Actualizacion(trip_id, delay_segundos, schedule_relationship)` y
-  `filtrar_vigentes()` descarta servicios ya finalizados (ver ADR-008).
-- `processors/gtfs_static.py`: carga `routes.txt` y `trips.txt` del GTFS.
+  `Actualizacion(trip_id, delay_segundos, schedule_relationship, proxima_parada)`.
+- `processors/posiciones.py`: convierte el feed VehiclePositions en `Posicion`.
+- `processors/gtfs_static.py`: carga rutas, paradas y los viajes de un día según
+  `calendar.txt` y `calendar_dates.txt`, con la hora de cada parada.
+- `processors/trazados.py`: camino más corto por la red de vías de OpenStreetMap
+  entre dos paradas (ver ADR-014). Solo lo usa `scripts/generar_trazados.py`.
 
 ### 4. Pipeline (`src/pipeline/`)
 
-- `tiempo_real.py`: descarga, guarda snapshot JSON, filtra vigentes y llama a
+- `tiempo_real.py`: descarga, guarda un snapshot JSON cada cierto tiempo y llama a
   `storage.update_delays()`.
+- `posiciones.py`: descarga las posiciones y llama a
+  `storage.actualizar_posiciones()`.
 - `avisos.py`: descarga y guarda snapshot JSON de avisos.
-- `gtfs_estatico.py`: descarga el ZIP, extrae el GTFS y hace upsert de rutas y
-  circulaciones de los próximos N días.
+- `gtfs_estatico.py`: descarga el ZIP, extrae el GTFS y carga rutas, paradas,
+  circulaciones y horarios de hoy y los próximos N días.
+- `recuperacion.py`: importa capturas antiguas, del disco o de la rama `capturas`, y elige
+  el GTFS que estaba publicado cada día (ver ADR-015).
 - `scheduler.py`: `TareaPeriodica`, `TareaDiaria` y `Programador` (asyncio).
-  Configuración por entorno: `INTERVALO_TIEMPO_REAL_MINUTOS`,
+  Configuración por entorno: `INTERVALO_TIEMPO_REAL_SEGUNDOS`,
+  `INTERVALO_POSICIONES_SEGUNDOS`, `INTERVALO_SNAPSHOT_MINUTOS`,
   `INTERVALO_AVISOS_MINUTOS`, `GTFS_HORA`, `GTFS_DIAS_FUTUROS`,
-  `EJECUTAR_AL_ARRANCAR`.
+  `EJECUTAR_AL_ARRANCAR` y `CAPTURAS_REPO`.
 
 ### 5. Storage (`src/storage/`)
 
@@ -73,10 +84,12 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 - `supabase_client.py`:
   - `Almacenamiento` (interfaz), `SupabaseStorage` (cliente real) y
     `DryRunStorage` (tests y simulación; registra operaciones sin escribir).
-  - `update_delays()` llama a la RPC `actualizar_delays` en lotes.
+  - `update_delays()` llama a la RPC `actualizar_delays` con todo el feed.
   - `reiniciar_ausentes()` llama a la RPC `reiniciar_delays_ausentes` con todos los
     viajes del feed (ver ADR-009 y ADR-010).
-  - `upsert_rutas()` / `upsert_circulaciones()` hacen upsert por lotes.
+  - `actualizar_posiciones()` y `calcular_retrasos()` llaman a la RPC del mismo nombre.
+  - `upsert_rutas()` / `upsert_paradas()` hacen upsert por lotes y
+    `cargar_circulaciones()` llama a la RPC `cargar_dia` una vez por día.
   - `obtener_por_filtros()` lee circulaciones con filtros de fecha, tipo de
     servicio, origen y destino.
 - `migrations.py`: aplica `supabase/migrations/*.sql` en orden, registra las
@@ -88,27 +101,65 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 - `ingestar.py`: programador de capturas (comando del contenedor `ingest`).
 - `procesar_tiempo_real.py`, `capturar_avisos.py`, `procesar_gtfs_static.py`:
   ejecución manual de cada captura.
+- `importar_capturas.py`: carga en la base un histórico de capturas guardado en disco.
+- `capturar_en_nube.sh`: guarda una captura en la rama `capturas`. Lo ejecuta
+  `.github/workflows/captura.yml`; no usa la base ni secretos.
 - `gen_env.py`: genera `.env`.
+- `generar_trazados.py`: crea `frontend/public/trazados.json`. Se ejecuta a mano
+  cuando aparecen paradas o líneas nuevas; el resultado se versiona.
 - `analisis_patrones_trips.py`: utilidad de análisis.
 
 ### 7. Base de datos (`supabase/migrations/`)
 
-Dos tablas en `public`:
+Tablas en `public`:
 
 - `rutas(route_id PK, tipo_servicio, origen_nombre, destino_nombre)`
-- `circulaciones(trip_id PK, codigo_tren, fecha, route_id FK, hora_salida,
-  hora_llegada, delay_segundos, cancelado, ausente_desde, updated_at)`
+- `paradas(parada_id PK, nombre, latitud, longitud)`
+- `circulaciones((codigo_tren, fecha) PK, trip_id, route_id FK, hora_salida,
+  hora_llegada, delay_segundos, proxima_parada, cancelado, ausente_desde, con_datos,
+  principal, updated_at)`
+- `horarios((codigo_tren, fecha, orden) PK, parada_id FK, llegada, salida, delay_segundos)`:
+  el retraso es el que tenía el tren al llegar a la parada, o null si no se sabe.
+- `observaciones((codigo_tren, fecha, capturado_en) PK, parada_id, delay_segundos)`:
+  una fila por cada cambio de retraso o de próxima parada (ver ADR-012).
+- `posiciones(vehiculo_id PK, codigo_tren, fecha, latitud, longitud, estado,
+  parada_id, capturado_en)`: solo la última de cada vehículo (ver ADR-013).
+
+`circulaciones.con_datos` dice si Renfe ha informado del tren alguna vez. Lo pone un
+trigger al insertar en `observaciones`.
+
+`circulaciones.principal` es null en los trenes y, en los demás números con los que se vende
+un mismo tren, el código de este (ver ADR-017). Para no contar un tren varias veces, toda
+consulta sobre `circulaciones` tiene que filtrar `principal is null`.
+
+Funciones que usa la ingesta, reservadas a `service_role`:
+
+- `cargar_dia(date, jsonb, jsonb)`: circulaciones y horarios de un día. Al terminar llama a
+  `agrupar_numeros(date)`, que rellena `principal`.
+- `actualizar_delays(jsonb, timestamptz)`: retrasos, cancelaciones e histórico. Solo
+  toca filas existentes y que cambian (`is distinct from`).
+- `reiniciar_delays_ausentes(text[], timestamptz)`: ver ADR-009 y ADR-010.
+
+  Ambas admiten capturas desordenadas: una antigua completa `observaciones` sin tocar el
+  estado de un tren del que ya se sabe algo posterior (ver ADR-015).
+- `actualizar_posiciones(jsonb, timestamptz)`: sustituye las posiciones.
+- `calcular_retrasos(date)`: rellena `horarios.delay_segundos` a partir de `observaciones`. El
+  programador la llama cada 5 minutos para hoy y ayer.
+
+Funciones de solo lectura, abiertas a `anon`:
+
+- `buscar_trenes(desde, hasta, origen, destino, tipo, numero)`: los trenes y los tramos que
+  enseña el dashboard, en un solo JSON (ver ADR-017).
+- `destinos_desde(origen, desde, hasta)`: paradas a las que se llega sin transbordo.
+
+`servicio_en_curso` y `servicio_cancelado` deciden a qué día corresponde un tren.
 
 Reglas:
 
-- **RLS activo** en ambas tablas. Única política: `SELECT` para `anon` y
+- **RLS activo** en todas las tablas. Única política: `SELECT` para `anon` y
   `authenticated`. No hay políticas de escritura.
-- La escritura y la RPC `actualizar_delays(jsonb)` y
-  `reiniciar_delays_ausentes(text[], timestamptz)` quedan reservadas a
-  `service_role` (usado solo por la ingesta).
-- `actualizar_delays` solo actualiza filas existentes y solo cuando el retraso
-  cambia (`is distinct from`).
-- Índices por `fecha`, `route_id` y parcial de retrasos > 120 s.
+- Índices por `fecha`, `route_id`, `(fecha, principal)`, `horarios(parada_id, fecha)` y
+  parcial de retrasos > 120 s.
 - Trigger `set_updated_at` en `circulaciones`.
 
 ### 8. Frontend (`frontend/`)
@@ -118,6 +169,12 @@ Reglas:
   escribe `/env.js` con `window.__ENV__` a partir de las variables del
   contenedor. `src/integrations/supabase/client.ts` lee primero `window.__ENV__`
   y, en desarrollo, cae a `import.meta.env.VITE_*`.
+- Una sola página, el dashboard (`/`): filtros, indicadores, mapa con la lista de trenes
+  (`SeccionMapa`, carga diferida) y gráficos. Todo sigue los mismos filtros. El mapa usa
+  Leaflet con teselas de OpenStreetMap; el tren elegido va en la URL (`?tren=…&fecha=…`) y
+  se quita al filtrar. Las consultas están en `src/hooks/` y la lógica, en `src/lib/`.
+- Los filtros de origen y destino son dos paradas cualesquiera del recorrido y se buscan
+  escribiendo parte del nombre; el de número admite cualquiera de los que tiene el tren.
 - Sin chat IA, sin importación CSV y sin resumen IA en el PDF; el PDF se genera
   localmente con los datos ya cargados.
 - nginx hace fallback a `index.html` para las rutas SPA y marca `env.js` como
@@ -140,7 +197,9 @@ Servicios:
 | Fuente        | URL                                                                                                                                                              | Formato |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | GTFS-RT       | `https://gtfsrt.renfe.com/trip_updates_LD.json`                                                                                                                  | JSON    |
+| Posiciones    | `https://gtfsrt.renfe.com/vehicle_positions_LD.json`                                                                                                             | JSON    |
 | Avisos        | `https://www.renfe.com/content/renfe/es/es/grupo-renfe/comunicacion/renfe-al-dia/avisos/jcr:content/root/responsivegrid/rfincidentreports_co.noticeresults.json` | JSON    |
 | GTFS Estático | `https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip`                                                                                                | ZIP     |
 
-**Nota**: GTFS-RT solo contiene trenes con retrasos, no los puntuales.
+**Nota**: el GTFS-RT no contiene todos los trenes, sobre todo faltan puntuales. Desde
+algún momento posterior a marzo de 2026 indica también la próxima parada de cada uno.

@@ -4,17 +4,12 @@ import App from "./App";
 
 vi.mock("@/hooks/use-train-data", () => ({
   useRutas: () => ({ data: [] }),
-  useCirculaciones: () => ({ data: [], isLoading: true, isError: false, dataUpdatedAt: 0 }),
+  useParadas: () => ({ data: [] }),
+  useDestinos: () => ({ data: undefined }),
+  useBusqueda: () => ({ data: undefined, isLoading: true, isError: false, dataUpdatedAt: 0 }),
 }));
 
-vi.stubGlobal(
-  "ResizeObserver",
-  class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-);
+vi.mock("@/components/mapa/SeccionMapa", () => ({ default: () => null }));
 
 describe("App", () => {
   afterEach(() => window.history.pushState({}, "", "/"));
@@ -22,7 +17,7 @@ describe("App", () => {
   it("sirve el dashboard en la raíz", () => {
     render(<App />);
 
-    expect(screen.getByText("Trenes ya salidos")).toBeInTheDocument();
+    expect(screen.getByText("Trenes con datos")).toBeInTheDocument();
   });
 
   it("sirve la página 404 en una ruta desconocida", () => {

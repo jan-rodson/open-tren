@@ -1,5 +1,7 @@
+import { DIAS_POR_DEFECTO } from "@/lib/fechas";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import { numeroComercial } from "@/lib/train-utils";
 import { CirculacionComputed, Filters } from "@/types/train";
 
 
@@ -78,7 +80,7 @@ export function buildNarrative(data: CirculacionComputed[], cancelados: number):
       ? [`Trenes cancelados: ${cancelados.toLocaleString("es-ES")}. No cuentan en las cifras de puntualidad.`]
       : [];
   if (total === 0) {
-    return ["No hay trenes que ya hayan salido con los filtros actuales.", ...fraseCancelados].join("\n");
+    return ["No hay trenes con datos para los filtros actuales.", ...fraseCancelados].join("\n");
   }
 
   const conRetraso = data.filter((d) => (d.delay_segundos ?? 0) > 120).length;
@@ -99,11 +101,11 @@ export function buildNarrative(data: CirculacionComputed[], cancelados: number):
   const peores = [...data]
     .sort((a, b) => b.delay_minutos - a.delay_minutos)
     .slice(0, 5)
-    .map((d) => `${d.codigo_tren} ${d.rutas?.origen_nombre}-${d.rutas?.destino_nombre} (${d.delay_minutos} min)`)
+    .map((d) => `${numeroComercial(d.numero)} ${d.rutas?.origen_nombre}-${d.rutas?.destino_nombre} (${d.delay_minutos} min)`)
     .join("; ");
 
   return [
-    `De las ${total.toLocaleString("es-ES")} circulaciones que ya han salido, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) registran más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
+    `De las ${total.toLocaleString("es-ES")} circulaciones con datos, ${conRetraso.toLocaleString("es-ES")} (${pctRetraso}%) registran más de 2 minutos de retraso, con un retraso medio de ${retrasoMedio} minutos.`,
     `Por tipo de servicio: ${servicios}.`,
     `Los cinco trenes con mayor retraso fueron: ${peores}.`,
     ...fraseCancelados,
@@ -188,25 +190,21 @@ function buildCoverPage(pdf: jsPDF, filters: Filters) {
 
   // Filters summary
   const filterParts: string[] = [];
-  if (filters.origen) filterParts.push(`Origen: ${filters.origen}`);
-  if (filters.destino) filterParts.push(`Destino: ${filters.destino}`);
+  if (filters.numero) filterParts.push(`Tren: ${filters.numero}`);
+  if (filters.origen) filterParts.push(`Origen: ${filters.origen.nombre}`);
+  if (filters.destino) filterParts.push(`Destino: ${filters.destino.nombre}`);
   if (filters.tipoServicio) filterParts.push(`Servicio: ${filters.tipoServicio}`);
   if (filters.fechaDesde) filterParts.push(`Desde: ${formatDate(filters.fechaDesde)}`);
   if (filters.fechaHasta) filterParts.push(`Hasta: ${formatDate(filters.fechaHasta)}`);
+  if (!filters.fechaDesde) filterParts.push(`Últimos ${DIAS_POR_DEFECTO} días`);
 
-  if (filterParts.length > 0) {
-    pdf.setFontSize(8);
-    setColor(pdf, GRAY);
-    pdf.setCharSpace(0.8);
-    pdf.text("FILTROS APLICADOS", cx, h * 0.53, { align: "center" });
-    pdf.setCharSpace(0);
-    pdf.setFontSize(9);
-    pdf.text(filterParts.join("  ·  "), cx, h * 0.53 + 7, { align: "center" });
-  } else {
-    pdf.setFontSize(8);
-    setColor(pdf, GRAY);
-    pdf.text("Sin filtros aplicados - Todos los trenes que ya han salido", cx, h * 0.53, { align: "center" });
-  }
+  pdf.setFontSize(8);
+  setColor(pdf, GRAY);
+  pdf.setCharSpace(0.8);
+  pdf.text("FILTROS APLICADOS", cx, h * 0.53, { align: "center" });
+  pdf.setCharSpace(0);
+  pdf.setFontSize(9);
+  pdf.text(filterParts.join("  ·  "), cx, h * 0.53 + 7, { align: "center" });
 
   // Bottom accent line
   drawLine(pdf, 25, h - 30, w - 50);
@@ -428,11 +426,11 @@ function buildTablePage(pdf: jsPDF, data: CirculacionComputed[]) {
 
     setColor(pdf, DARK);
     const values = [
-      sanitize(d.codigo_tren ?? "-"),
+      sanitize(numeroComercial(d.numero)),
       sanitize(d.rutas?.origen_nombre ?? "-"),
       sanitize(d.rutas?.destino_nombre ?? "-"),
       sanitize(d.rutas?.tipo_servicio ?? "-"),
-      sanitize(d.fecha ? d.fecha.split("-").reverse().join("-") : "-"),
+      sanitize(d.fecha.split("-").reverse().join("-")),
       `${d.delay_minutos} min`,
     ];
 

@@ -1,7 +1,7 @@
 """Tests de la captura de avisos y de la carga del GTFS estático (pipeline)."""
 
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -90,7 +90,8 @@ def test_cargar_gtfs_incremental_filtra_por_fecha(gtfs_static_files: Path):
     assert (rutas, viajes) == (2, 3)
     assert [op["operation"] for op in storage.operaciones] == [
         "upsert_rutas",
-        "upsert_circulaciones",
+        "upsert_paradas",
+        "cargar_circulaciones",
     ]
 
 
@@ -105,11 +106,35 @@ def test_cargar_gtfs_incremental_fuera_de_rango_no_carga_viajes(gtfs_static_file
     assert (rutas, viajes) == (2, 0)
 
 
-def test_cargar_gtfs_completo_carga_todo(gtfs_static_files: Path):
-    """Given: un feed. When: carga completa. Then: 2 rutas y 3 viajes."""
+def test_cargar_gtfs_incremental_incluye_viajes_con_trip_id_anterior(gtfs_static_files: Path):
+    """Given: trip_id del 19 que también circulan el 20. When: se carga el 20. Then: están."""
     storage = DryRunStorage()
 
-    assert modulo.cargar_gtfs_completo(gtfs_static_files, storage) == (2, 3)
+    _rutas, viajes = modulo.cargar_gtfs_incremental(
+        gtfs_static_files, storage, fecha_inicio=date(2026, 2, 20), dias_futuros=7
+    )
+
+    assert viajes == 3
+
+
+def test_cargar_gtfs_incremental_empieza_hoy(gtfs_static_files: Path):
+    """Given: sin fecha de inicio y un servicio de hoy. When: se carga. Then: lo incluye."""
+    hoy = datetime.now(modulo.ZONA_HORARIA).date()
+    fechas = [hoy - timedelta(days=1), hoy]
+    (gtfs_static_files / "calendar_dates.txt").write_text(
+        "service_id,date,exception_type\n" + "".join(f"1,{f:%Y%m%d},1\n" for f in fechas)
+    )
+
+    _rutas, viajes = modulo.cargar_gtfs_incremental(gtfs_static_files, DryRunStorage())
+
+    assert viajes == 3
+
+
+def test_cargar_gtfs_completo_carga_todo(gtfs_static_files: Path):
+    """Given: 3 viajes que circulan 2 días. When: carga completa. Then: 6 circulaciones."""
+    storage = DryRunStorage()
+
+    assert modulo.cargar_gtfs_completo(gtfs_static_files, storage) == (2, 6)
 
 
 def test_loader_acepta_un_zip(gtfs_static_files: Path, tmp_path: Path):
@@ -118,7 +143,7 @@ def test_loader_acepta_un_zip(gtfs_static_files: Path, tmp_path: Path):
 
     zip_path = _zip_gtfs(tmp_path / "feed.zip", gtfs_static_files)
 
-    assert len(GtfsStaticLoader(zip_path).cargar_viajes()) == 3
+    assert len(GtfsStaticLoader(zip_path).cargar_viajes()) == 6
 
 
 # endregion

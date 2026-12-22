@@ -10,8 +10,8 @@ Todo el proyecto —dashboard, ingesta y Supabase— se despliega con un solo
 ## Qué incluye
 
 - **`frontend/`**: dashboard React + Vite + Tailwind servido por nginx.
-- **`src/` + `scripts/`**: ingesta en Python que descarga Renfe cada pocos
-  minutos, filtra servicios finalizados y escribe en la base.
+- **`src/` + `scripts/`**: ingesta en Python que descarga Renfe cada
+  minuto, asigna cada tren a su día de servicio y escribe en la base.
 - **`supabase/` + `deploy/`**: esquema versionado y configuración de Supabase
   auto-alojado (PostgreSQL, Kong, Auth, REST, Realtime, Storage, Studio...).
 - **`compose.yaml`**: front, ingesta programada, migraciones automáticas y
@@ -36,8 +36,8 @@ docker compose up -d
 
 La primera vez `migrate` aplica el esquema y termina; `ingest` arranca y hace
 una captura inicial (si `EJECUTAR_AL_ARRANCAR=true`, por defecto) antes de
-seguir con su calendario: tiempo real cada 15 min, avisos cada 60 min y GTFS
-estático a las 03:20 (hora de Madrid).
+seguir con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cada
+60 min y GTFS estático a las 03:20 (hora de Madrid).
 
 - **Front:** <http://localhost:8080> (configurable con `FRONTEND_PORT`).
 - **API de Supabase (Kong):** <http://localhost:8000> (configurable con
@@ -78,21 +78,35 @@ Dashboard React (nginx) ◀── REST con ANON_KEY (solo lectura) ◀───�
 ```
 
 - **Ingesta programada** (`src/pipeline/scheduler.py`, contenedor `ingest`):
-  - **Tiempo real:** descarga GTFS-RT, descarta actualizaciones de servicios ya
-    finalizados (el feed de Renfe los publica tarde y crearían retrasos falsos)
-    y actualiza `circulaciones.delay_segundos` con la función SQL
-    `actualizar_delays` (solo toca viajes existentes y cambios reales). Si un tren
-    falta del feed en dos capturas seguidas antes de llegar, su retraso vuelve a 0.
-    Las cancelaciones se guardan aparte y no cuentan como trenes puntuales.
+  - **Tiempo real:** descarga GTFS-RT y llama a la función SQL
+    `actualizar_delays`, que decide a qué día de servicio corresponde cada tren,
+    actualiza su retraso y guarda cada cambio en `observaciones`. Si un tren
+    desaparece del feed antes de llegar y sigue sin aparecer 10 minutos después, su
+    retraso vuelve a 0. Las cancelaciones se guardan aparte y no cuentan como trenes
+    puntuales.
+  - **Posiciones:** guarda la última posición de cada tren en circulación.
   - **Avisos:** descarga las incidencias de Renfe y guarda snapshots.
-  - **GTFS estático:** descarga el ZIP, carga rutas y circulaciones de los
-    próximos `GTFS_DIAS_FUTUROS` días (7 por defecto).
-- **Base de datos:** dos tablas, `rutas` y `circulaciones`, con RLS activo.
+  - **GTFS estático:** descarga el ZIP y carga rutas, paradas, circulaciones y
+    horarios de hoy y los próximos `GTFS_DIAS_FUTUROS` días (7 por defecto).
+  - **Recuperación de huecos:** si la ingesta ha estado parada, aplica las capturas
+    que GitHub Actions guarda en la rama `capturas` (ver más abajo).
+- **Base de datos:** `rutas`, `paradas`, `circulaciones`, `horarios`,
+  `observaciones` (histórico de retrasos) y `posiciones`, con RLS activo.
   `anon` solo puede leer; la escritura queda reservada a `service_role`, que
   únicamente usa la ingesta.
 - **Frontend:** lee de la API REST con la clave pública. En el contenedor la
   configuración se inyecta al arrancar en `/env.js`
   (`window.__ENV__`), así que la misma imagen sirve para cualquier dominio.
+- **Indicadores y gráficos:** solo cuentan los trenes de los que Renfe informa
+  ([por qué faltan algunos](docs/investigacion/trenes-sin-datos.md)).
+- **Búsqueda:** por número de tren (cualquiera de los que se venden para el mismo tren), por
+  tipo o por dos estaciones cualesquiera del recorrido, aunque no sean la primera y la
+  última. Las horas, el retraso y el mapa son los de ese trayecto.
+- **Mapa:** sigue los mismos filtros. Las líneas son el retraso medio de cada tramo en el
+  periodo elegido y los puntos, los trenes que circulan ahora. Al lado está la lista de
+  trenes; al elegir uno se ve su recorrido por la vía real, con el retraso en cada tramo y
+  en cada parada. Los trazados (`frontend/public/trazados.json`) se calculan con
+  `scripts/generar_trazados.py` a partir de OpenStreetMap.
 - **PDF:** el informe se genera en el navegador con los datos ya cargados, sin
   servicios externos ni resumen con IA.
 
@@ -108,13 +122,36 @@ Dashboard React (nginx) ◀── REST con ANON_KEY (solo lectura) ◀───�
 | `SITE_URL` | URL pública del dashboard. |
 | `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | Generadas por `scripts/gen_env.py`. |
 | `EJECUTAR_AL_ARRANCAR` | Si la ingesta hace una captura completa al arrancar (`true`). |
-| `INTERVALO_TIEMPO_REAL_MINUTOS` | Frecuencia de captura GTFS-RT (15). |
+| `INTERVALO_TIEMPO_REAL_SEGUNDOS` | Frecuencia de captura de retrasos (60). |
+| `INTERVALO_POSICIONES_SEGUNDOS` | Frecuencia de captura de posiciones (30). |
+| `INTERVALO_SNAPSHOT_MINUTOS` | Cada cuánto se guarda en disco una copia del GTFS-RT (15). |
 | `INTERVALO_AVISOS_MINUTOS` | Frecuencia de captura de avisos (60). |
 | `GTFS_HORA`, `GTFS_DIAS_FUTUROS` | Hora local de Madrid de la carga GTFS (03:20) y días a cargar (7). |
+| `CAPTURAS_REPO` | Repositorio con la rama `capturas` para rellenar huecos; vacío, no se usa. |
 
 Para publicar en un servidor con dominio, cambia los puertos, las URLs
 (`SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`) y pon delante un proxy
 con TLS.
+
+## Captura continua
+
+El feed de Renfe no tiene histórico: lo que no se captura en el momento se pierde. Lo
+ideal es que el stack corra en un equipo siempre encendido. Mientras no sea así:
+
+- **Al reiniciar el equipo** Docker vuelve a arrancar los contenedores solo. Con Podman
+  sin root hay que activarlo una vez: `systemctl --user enable podman-restart.service`
+  (arranca al iniciar sesión; con `loginctl enable-linger`, al encender).
+- **Con el equipo suspendido o apagado**, el workflow
+  [`captura.yml`](.github/workflows/captura.yml) guarda los retrasos en la rama
+  `capturas`. Al volver, la ingesta los aplica (hasta 7 días atrás). Tienen menos detalle:
+  GitHub ejecuta las tareas programadas cuando puede, a menudo cada 30-60 minutos.
+
+Para huecos más largos o para cargar un histórico propio, con el `.env` listo:
+
+```bash
+git clone --branch capturas --single-branch https://github.com/jan-rodson/open-tren capturas
+uv run python scripts/importar_capturas.py capturas --gtfs capturas/gtfs/*.zip
+```
 
 ## Base de datos y migraciones
 
@@ -137,6 +174,8 @@ una migración nueva; no edites la base a mano.
 
 - Código: [MIT](./LICENSE)
 - Datos: CC-BY-4.0 (Renfe)
+- Trazados y mapa base: © colaboradores de OpenStreetMap
+  ([ODbL](https://www.openstreetmap.org/copyright))
 
 ---
 

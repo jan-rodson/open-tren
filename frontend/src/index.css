@@ -131,3 +131,39 @@
     -moz-osx-font-smoothing: grayscale;
   }
 }
+
+/* Mapa: teselas de OpenStreetMap en gris para que destaquen los trenes. */
+.mapa.leaflet-container {
+  background: hsl(var(--muted));
+  font-family: inherit;
+}
+
+.mapa-teselas {
+  filter: grayscale(1) contrast(0.85) brightness(1.08);
+}
+
+.dark .mapa-teselas {
+  filter: grayscale(1) invert(1) contrast(0.8) brightness(0.75);
+}
+
+.mapa .leaflet-tooltip {
+  background: hsl(var(--popover));
+  border-color: hsl(var(--border));
+  color: hsl(var(--popover-foreground));
+  font-size: 12px;
+}
+
+.mapa .leaflet-tooltip::before {
+  display: none;
+}
+
+.mapa.leaflet-container .leaflet-control-attribution,
+.mapa .leaflet-bar a {
+  background: hsl(var(--background) / 0.85);
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.mapa.leaflet-container .leaflet-control-attribution a {
+  color: inherit;
+}

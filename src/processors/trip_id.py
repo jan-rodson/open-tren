@@ -1,51 +1,32 @@
 """Interpretación del `trip_id` de Renfe.
 
-Renfe identifica cada viaje como `[codigo_tren]YYYY-MM-DD`, donde la fecha es el día de
-servicio. Por ejemplo, `0019012026-02-19` es el tren `00190` del 19 de febrero de 2026.
+Renfe identifica cada viaje como `[codigo][YYYY-MM-DD]`. El código son las cinco cifras del tren
+más una de variante (recorrido parcial o rama). La fecha **no es el día de servicio**: es el
+inicio del calendario del viaje en el GTFS vigente. `0440512026-12-20` circula cada día del 20 al
+23 de diciembre, y en el siguiente GTFS el mismo tren lleva otra fecha.
+
+El día en que circula solo se sabe con `calendar.txt` y `calendar_dates.txt`, así que una
+circulación se identifica por su código y su fecha de servicio.
 """
 
 import re
-from datetime import date
 
-PATTERN_TRIP_ID = re.compile(r"^(.+)(\d{4})-(\d{2})-(\d{2})$")
+PATTERN_TRIP_ID = re.compile(r"^(.+)\d{4}-\d{2}-\d{2}$")
 
 
-def extraer_codigo_y_fecha(trip_id: str) -> tuple[str, date]:
-    """Extrae el código del tren y la fecha de servicio de un `trip_id`.
+def extraer_codigo(trip_id: str) -> str:
+    """Extrae el código del tren (con su variante) de un `trip_id`.
 
     Args:
         trip_id: Identificador de viaje, con formato `[codigo]YYYY-MM-DD`.
 
     Returns:
-        Tupla `(codigo_tren, fecha)`.
+        Código del tren.
 
     Raises:
-        ValueError: Si el `trip_id` no tiene el formato esperado o la fecha no es válida.
+        ValueError: Si el `trip_id` no tiene el formato esperado.
     """
     match = PATTERN_TRIP_ID.match(trip_id)
     if not match:
         raise ValueError(f"trip_id '{trip_id}' no tiene formato esperado [codigo]YYYY-MM-DD")
-
-    codigo = match.group(1)
-    anio, mes, dia = int(match.group(2)), int(match.group(3)), int(match.group(4))
-    try:
-        return codigo, date(anio, mes, dia)
-    except ValueError:
-        raise ValueError(
-            f"trip_id '{trip_id}' con fecha inválida: {anio:04d}-{mes:02d}-{dia:02d}"
-        ) from None
-
-
-def extraer_fecha(trip_id: str) -> date | None:
-    """Fecha de servicio del `trip_id`, o `None` si no se puede interpretar.
-
-    Args:
-        trip_id: Identificador de viaje.
-
-    Returns:
-        Fecha de servicio, o `None` cuando el formato o la fecha no son válidos.
-    """
-    try:
-        return extraer_codigo_y_fecha(trip_id)[1]
-    except ValueError:
-        return None
+    return match.group(1)

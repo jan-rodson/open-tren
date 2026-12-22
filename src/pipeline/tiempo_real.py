@@ -8,7 +8,7 @@ from typing import Any
 
 from src.config import DEFAULT_USER_AGENT, RAW_DATA_DIR
 from src.fetchers import GtfsRtFetcher
-from src.processors.gtfs_rt import GtfsRtLoader, filtrar_vigentes, trip_ids_presentes
+from src.processors.gtfs_rt import GtfsRtLoader, trip_ids_presentes
 from src.storage import Almacenamiento, save_snapshot
 
 logger = logging.getLogger(__name__)
@@ -24,11 +24,9 @@ class ResultadoTiempoReal:
     snapshot: Path | None
     #: Actualizaciones que trae el feed.
     total: int
-    #: Actualizaciones de servicios que pueden seguir en curso.
-    vigentes: int
-    #: Viajes modificados en la base (retraso o cancelación).
+    #: Circulaciones modificadas en la base (retraso, próxima parada o cancelación).
     actualizados: int
-    #: Retrasos puestos a cero tras faltar el viaje del feed dos capturas seguidas.
+    #: Retrasos puestos a cero tras faltar el viaje del feed un rato seguido.
     reiniciados: int = 0
 
 
@@ -55,9 +53,12 @@ def procesar_tiempo_real(
     *,
     guardar_snapshot: bool = True,
     reiniciar_ausentes: bool = True,
-    base_path: Path = RAW_DATA_DIR,
+    base_path: Path | None = None,
 ) -> ResultadoTiempoReal:
-    """Guarda el feed, descarta los servicios finalizados y actualiza los retrasos.
+    """Guarda el feed y actualiza los retrasos.
+
+    El feed no dice de qué día es cada viaje: lo decide la base, que conoce los horarios, a partir
+    del instante de la captura.
 
     Args:
         datos: Feed GTFS-RT ya parseado a diccionario.
@@ -65,22 +66,20 @@ def procesar_tiempo_real(
         storage: Almacenamiento donde escribir; con `None` no se toca la base.
         guardar_snapshot: Si se guarda una copia del feed en `base_path`.
         reiniciar_ausentes: Si se tienen en cuenta los viajes que faltan del feed (ver
-            `reiniciar_ausentes` del almacenamiento). Debe ser False al reprocesar un snapshot antiguo, que
-            borraría retrasos posteriores a él.
-        base_path: Directorio base de los snapshots.
+            `reiniciar_ausentes` del almacenamiento). Debe ser False al reprocesar un snapshot
+            antiguo, que borraría retrasos posteriores a él.
+        base_path: Directorio base de los snapshots. Por defecto, `RAW_DATA_DIR`.
 
     Returns:
         Resultado con los contadores de la captura.
     """
     snapshot: Path | None = None
     if guardar_snapshot:
-        snapshot = save_snapshot(datos, timestamp, "tiempo_real", base_path)
+        snapshot = save_snapshot(datos, timestamp, "tiempo_real", base_path or RAW_DATA_DIR)
         logger.info("Snapshot guardado en %s", snapshot)
 
     actualizaciones = GtfsRtLoader.parsear_feed(datos)
-    vigentes, obsoletas = filtrar_vigentes(actualizaciones, timestamp)
-
-    actualizados = storage.update_delays(vigentes) if storage is not None else 0
+    actualizados = storage.update_delays(actualizaciones, timestamp) if storage is not None else 0
     if storage is None:
         logger.info("Modo dry-run: no se escribe en la base")
 
@@ -91,10 +90,9 @@ def procesar_tiempo_real(
         reiniciados = storage.reiniciar_ausentes(presentes, timestamp)
 
     logger.info(
-        "Tiempo real: %d actualizaciones, %d obsoletas descartadas, %d viajes modificados, "
+        "Tiempo real: %d actualizaciones, %d circulaciones modificadas, "
         "%d retrasos reiniciados por ausencia",
-        len(vigentes),
-        len(obsoletas),
+        len(actualizaciones),
         actualizados,
         reiniciados,
     )
@@ -102,7 +100,6 @@ def procesar_tiempo_real(
         timestamp=timestamp,
         snapshot=snapshot,
         total=len(actualizaciones),
-        vigentes=len(vigentes),
         actualizados=actualizados,
         reiniciados=reiniciados,
     )

@@ -1,42 +1,63 @@
 import { describe, expect, it } from "vitest";
-import { circulacion } from "@/test/datos";
-import { computeFields, haSalido } from "./train-utils";
+import { circulacion, SIN_FILTROS, viaje } from "@/test/datos";
+import { clasificar, computeFields, esBusqueda, hayFiltros } from "./train-utils";
 
-const AHORA = new Date("2026-12-21T12:00:00Z"); // 13:00 en Madrid
+const AHORA = new Date("2026-12-21T12:00:00Z");
+const { rutas } = circulacion();
 
 describe("computeFields", () => {
-  it("calcula la duración de un trayecto que cruza la medianoche", () => {
-    const c = computeFields(
-      circulacion({ hora_salida: "23:50:00", hora_llegada: "00:52:00", delay_segundos: 600 }),
-      AHORA,
-    );
+  it.each([
+    ["en un trayecto de dos horas", {}, 10],
+    ["que cruza la medianoche", { salida: "2026-12-21T22:50:00Z", llegada: "2026-12-21T23:52:00Z" }, 19.4],
+    ["sin dividir por cero", { llegada: "2026-12-21T09:00:00+00:00" }, 0],
+  ])("calcula el retraso %s", (_caso, horas, porcentaje) => {
+    const c = computeFields(viaje({ delay_segundos: 720, ...horas }), rutas, AHORA);
 
-    expect(c.tiempo_trayecto_minutos).toBe(62);
-    expect(c.delay_pct_trayecto).toBe(16.1);
-  });
-
-  it("calcula un trayecto diurno", () => {
-    const c = computeFields(circulacion({ delay_segundos: 720 }), AHORA);
-
-    expect(c.tiempo_trayecto_minutos).toBe(120);
     expect(c.delay_minutos).toBe(12);
-    expect(c.delay_pct_trayecto).toBe(10);
+    expect(c.delay_pct_trayecto).toBe(porcentaje);
   });
 
-  it("no divide por cero si salida y llegada coinciden", () => {
-    const c = computeFields(circulacion({ hora_llegada: "10:00:00", delay_segundos: 600 }), AHORA);
-
-    expect(c.delay_pct_trayecto).toBe(0);
+  it.each([
+    ["2026-12-21T12:00:00+00:00", true],
+    ["2026-12-21T12:01:00+00:00", false],
+  ])("con salida %s, ha salido: %s", (salida, esperado) => {
+    expect(computeFields(viaje({ salida }), rutas, AHORA).ha_salido).toBe(esperado);
   });
 });
 
-describe("haSalido", () => {
+describe("ha_llegado", () => {
   it.each([
-    ["2026-12-21", "13:00:00", true],
-    ["2026-12-21", "13:01:00", false],
-    ["2026-12-20", "23:00:00", true],
-    ["2026-12-22", "08:00:00", false],
-  ])("%s %s -> %s", (fecha, hora_salida, esperado) => {
-    expect(haSalido({ fecha, hora_salida }, AHORA)).toBe(esperado);
+    [0, true],
+    [3600, false], // iba a llegar a las 11:00 y ahora son las 11:30
+  ])("con %s segundos de retraso: %s", (delay_segundos, esperado) => {
+    const ahora = new Date("2026-12-21T11:30:00Z");
+
+    expect(computeFields(viaje({ delay_segundos }), rutas, ahora).ha_llegado).toBe(esperado);
+  });
+});
+
+describe("clasificar", () => {
+  it("solo mide los trenes con datos que ya han salido", () => {
+    const trenes = [
+      viaje({ codigo_tren: "medido" }),
+      viaje({ codigo_tren: "sin-datos", delay_segundos: null }),
+      viaje({ codigo_tren: "sale-luego", salida: "2026-12-21T22:00:00Z" }),
+      viaje({ codigo_tren: "cancelado", cancelado: true, delay_segundos: null }),
+    ].map((v) => computeFields(v, rutas, AHORA));
+
+    const { medidos, cancelados } = clasificar(trenes);
+
+    expect(medidos.map((c) => c.codigo_tren)).toEqual(["medido"]);
+    expect(cancelados.map((c) => c.codigo_tren)).toEqual(["cancelado"]);
+  });
+});
+
+describe("filtros", () => {
+  it("el tipo filtra, pero no busca un tren concreto", () => {
+    const porTipo = { ...SIN_FILTROS, tipoServicio: "AVE" };
+    const porNumero = { ...SIN_FILTROS, numero: "3162" };
+
+    expect([SIN_FILTROS, porTipo, porNumero].map(hayFiltros)).toEqual([false, true, true]);
+    expect([SIN_FILTROS, porTipo, porNumero].map(esBusqueda)).toEqual([false, false, true]);
   });
 });

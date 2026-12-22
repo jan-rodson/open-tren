@@ -1,38 +1,40 @@
-import { useMemo } from "react";
-import { format } from "date-fns";
-import { es } from "date-fns/locale";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarIcon } from "lucide-react";
 import { DateRange } from "react-day-picker";
+import { SelectorParada } from "@/components/dashboard/SelectorParada";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { Input } from "@/components/ui/input";
+import { useDestinos } from "@/hooks/use-train-data";
+import { limpiarNumero } from "@/lib/busqueda";
+import { textoPeriodo } from "@/lib/fechas";
 import { cn } from "@/lib/utils";
-import { Filters, Ruta } from "@/types/train";
+import { Filters, Parada, Ruta } from "@/types/train";
 
 interface FiltersBarProps {
   rutas: Ruta[];
+  paradas: Parada[];
   filters: Filters;
   onFiltersChange: (f: Filters) => void;
 }
 
-export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps) {
-  const origenes = useMemo(
-    () => ([...new Set(rutas.map((r) => r.origen_nombre).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es")),
-    [rutas]
+export function FiltersBar({ rutas, paradas, filters, onFiltersChange }: FiltersBarProps) {
+  const { data: destinos } = useDestinos(filters);
+  const alcanzables = useMemo(
+    () => (destinos ? paradas.filter((p) => destinos.has(p.parada_id)) : paradas),
+    [paradas, destinos],
   );
 
-  const destinos = useMemo(() => {
-    const filtered = filters.origen
-      ? rutas.filter((r) => r.origen_nombre === filters.origen)
-      : rutas;
-    return ([...new Set(filtered.map((r) => r.destino_nombre).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es"));
-  }, [rutas, filters.origen]);
-
-  const tiposServicio = useMemo(
-    () => ([...new Set(rutas.map((r) => r.tipo_servicio).filter(Boolean))] as string[]).sort((a, b) => a.localeCompare(b, "es")),
-    [rutas]
-  );
+  const tiposServicio = useMemo(() => {
+    const ordenados = rutas
+      .map((r) => r.tipo_servicio)
+      .filter((tipo): tipo is string => Boolean(tipo))
+      .sort((a, b) => a.localeCompare(b, "es"));
+    // Renfe escribe el mismo tipo de varias formas: «Regional» y «REGIONAL».
+    return ordenados.filter((tipo, i) => tipo.toUpperCase() !== ordenados[i - 1]?.toUpperCase());
+  }, [rutas]);
 
   const update = (partial: Partial<Filters>) =>
     onFiltersChange({ ...filters, ...partial });
@@ -46,25 +48,20 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
     update({ fechaDesde: range?.from, fechaHasta: range?.to });
   };
 
-  const formatDateRange = () => {
-    if (!dateRange?.from) return "Periodo";
-    if (!dateRange.to) return format(dateRange.from, "dd MMM yyyy", { locale: es });
-    return `${format(dateRange.from, "dd MMM", { locale: es })} – ${format(dateRange.to, "dd MMM yyyy", { locale: es })}`;
-  };
-
   return (
-    <div className="grid grid-cols-2 gap-2 px-6 py-3 md:px-10 md:grid-cols-4">
-      <FilterSelect
-        value={filters.origen ?? "all"}
-        onChange={(v) => update({ origen: v === "all" ? null : v, destino: null })}
-        options={origenes}
-        placeholder="Origen"
+    <div className="grid grid-cols-2 gap-2 px-6 py-3 md:px-10 md:grid-cols-5">
+      <CampoNumero valor={filters.numero} onCambio={(numero) => update({ numero })} />
+      <SelectorParada
+        etiqueta="Origen"
+        valor={filters.origen}
+        paradas={paradas}
+        onCambio={(origen) => update({ origen })}
       />
-      <FilterSelect
-        value={filters.destino ?? "all"}
-        onChange={(v) => update({ destino: v === "all" ? null : v })}
-        options={destinos}
-        placeholder="Destino"
+      <SelectorParada
+        etiqueta="Destino"
+        valor={filters.destino}
+        paradas={alcanzables}
+        onCambio={(destino) => update({ destino })}
       />
 
       <Popover>
@@ -78,7 +75,7 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
             )}
           >
             <CalendarIcon className="mr-1.5 h-3 w-3" />
-            {formatDateRange()}
+            {textoPeriodo(filters)}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
@@ -96,9 +93,34 @@ export function FiltersBar({ rutas, filters, onFiltersChange }: FiltersBarProps)
         value={filters.tipoServicio ?? "all"}
         onChange={(v) => update({ tipoServicio: v === "all" ? null : v })}
         options={tiposServicio}
-        placeholder="Tipo servicio"
+        placeholder="Tipo de servicio"
       />
     </div>
+  );
+}
+
+/** Espera antes de buscar el número que se está escribiendo. */
+const ESPERA_MS = 500;
+
+function CampoNumero({ valor, onCambio }: { valor: string | null; onCambio: (numero: string | null) => void }) {
+  const [texto, setTexto] = useState(valor ?? "");
+  useEffect(() => setTexto(valor ?? ""), [valor]);
+  useEffect(() => {
+    if (texto === (valor ?? "")) return;
+    const espera = setTimeout(() => onCambio(texto || null), ESPERA_MS);
+    return () => clearTimeout(espera);
+  }, [texto, valor, onCambio]);
+
+  return (
+    <Input
+      type="search"
+      inputMode="numeric"
+      aria-label="Número de tren"
+      placeholder="Nº de tren"
+      value={texto}
+      onChange={(e) => setTexto(limpiarNumero(e.target.value))}
+      className="col-span-2 h-8 border-border bg-transparent px-3 text-[11px] uppercase tracking-[0.05em] md:col-span-1 md:text-[11px]"
+    />
   );
 }
 
@@ -107,7 +129,9 @@ function FilterSelect({
 }: { value: string; onChange: (v: string) => void; options: string[]; placeholder: string }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-8 w-full bg-transparent text-[11px] uppercase tracking-[0.05em] border-border">
+      <SelectTrigger
+        aria-label={placeholder}
+        className="h-8 w-full bg-transparent text-[11px] uppercase tracking-[0.05em] border-border">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

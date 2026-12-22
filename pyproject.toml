@@ -13,6 +13,7 @@ dependencies = [
     "supabase>=2.3.0",
     "psycopg[binary]>=3.2",
     "tzdata>=2024.1",
+    "pandas>=2.0",
 ]
 
 [build-system]

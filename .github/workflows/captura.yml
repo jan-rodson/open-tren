@@ -1,0 +1,44 @@
+# Captura de respaldo: guarda los retrasos de Renfe en la rama `capturas` aunque el equipo que
+# ejecuta la ingesta esté apagado. La ingesta rellena después sus huecos con ella (ADR-015).
+name: Captura de respaldo
+
+on:
+  schedule:
+    # GitHub retrasa u omite ejecuciones, sobre todo a en punto: en la práctica salen menos.
+    - cron: "7,17,27,37,47,57 * * * *"
+  workflow_dispatch:
+  # En un PR que cambie la captura se prueba entera, pero sin escribir en la rama.
+  pull_request:
+    paths:
+      - .github/workflows/captura.yml
+      - scripts/capturar_en_nube.sh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: captura-${{ github.event_name }}
+
+jobs:
+  captura:
+    name: Capturar retrasos
+    # Un fork no tiene permiso de escritura ni debe acumular su propia copia.
+    if: >-
+      github.repository == 'jan-rodson/open-tren' &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Guardar la captura
+        env:
+          TOKEN: ${{ github.token }}
+          OPCIONES: ${{ github.event_name == 'pull_request' && '--dry-run' || '--quiet' }}
+        run: |
+          scripts/capturar_en_nube.sh \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$OPCIONES"

@@ -31,7 +31,7 @@ services:
     restart: "no"
 
   ingest:
-    # Captura programada: tiempo real, avisos y GTFS estático.
+    # Captura programada: retrasos, posiciones, avisos y GTFS estático.
     build: .
     image: open-tren/ingest:local
     command: ["python", "scripts/ingestar.py"]
@@ -39,10 +39,13 @@ services:
       SUPABASE_URL: http://kong:8000
       SUPABASE_KEY: ${SERVICE_ROLE_KEY}
       EJECUTAR_AL_ARRANCAR: ${EJECUTAR_AL_ARRANCAR:-true}
-      INTERVALO_TIEMPO_REAL_MINUTOS: ${INTERVALO_TIEMPO_REAL_MINUTOS:-15}
+      INTERVALO_TIEMPO_REAL_SEGUNDOS: ${INTERVALO_TIEMPO_REAL_SEGUNDOS:-60}
+      INTERVALO_SNAPSHOT_MINUTOS: ${INTERVALO_SNAPSHOT_MINUTOS:-15}
+      INTERVALO_POSICIONES_SEGUNDOS: ${INTERVALO_POSICIONES_SEGUNDOS:-30}
       INTERVALO_AVISOS_MINUTOS: ${INTERVALO_AVISOS_MINUTOS:-60}
       GTFS_HORA: ${GTFS_HORA:-03:20}
       GTFS_DIAS_FUTUROS: ${GTFS_DIAS_FUTUROS:-7}
+      CAPTURAS_REPO: ${CAPTURAS_REPO-jan-rodson/open-tren}
     volumes:
       - ingest-data:/app/data
     depends_on:

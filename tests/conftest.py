@@ -62,6 +62,12 @@ def gtfs_static_files(tmp_path: Path) -> Path:
         "T0019022026-02-19,1,R1\n"
     )
 
+    # La fecha del trip_id es solo el inicio del calendario: circulan el 19 y el 20.
+    (gtfs_dir / "calendar.txt").write_text(
+        "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+        "1,1,1,1,1,1,0,0,20260219,20260222\n"
+    )
+
     (gtfs_dir / "stops.txt").write_text(
         "stop_id,stop_name,stop_lat,stop_lon\n"
         "17000,Madrid Atocha,40.398,-3.693\n"

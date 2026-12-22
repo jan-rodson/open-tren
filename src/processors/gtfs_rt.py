@@ -2,20 +2,12 @@
 
 import json
 import logging
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
-from zoneinfo import ZoneInfo
 
 from src.models import Actualizacion
-from src.processors.trip_id import extraer_fecha
 
 logger = logging.getLogger(__name__)
-
-ZONA_HORARIA = ZoneInfo("Europe/Madrid")
-
-#: Hora local (Madrid) a partir de la cual los viajes del día anterior ya han terminado.
-HORA_FIN_SERVICIO = 6
 
 
 class GtfsRtLoader:
@@ -126,7 +118,18 @@ class GtfsRtLoader:
             trip_id=trip_id,
             delay_segundos=delay,
             schedule_relationship=schedule_relationship,
+            proxima_parada=_proxima_parada(trip_update),
         )
+
+
+def _proxima_parada(trip_update: dict[str, Any]) -> str | None:
+    """Primera parada de `stopTimeUpdate` que el tren no se salta."""
+    paradas = cast(list[dict[str, Any]], trip_update.get("stopTimeUpdate") or [])
+    for parada in paradas:
+        parada_id = parada.get("stopId")
+        if parada_id and parada.get("scheduleRelationship") != "SKIPPED":
+            return str(parada_id)
+    return None
 
 
 def trip_ids_presentes(data: dict[str, Any]) -> set[str]:
@@ -146,52 +149,3 @@ def trip_ids_presentes(data: dict[str, Any]) -> set[str]:
         if trip_id := trip.get("tripId"):
             presentes.add(str(trip_id))
     return presentes
-
-
-def es_vigente(actualizacion: Actualizacion, ahora: datetime) -> bool:
-    """Comprueba si una actualización corresponde a un servicio que puede seguir en curso.
-
-    Args:
-        actualizacion: Actualización de un viaje.
-        ahora: Instante de la captura, con zona horaria.
-
-    Returns:
-        True si el viaje es de hoy o, siendo de ayer, aún puede circular después de
-        medianoche. Las que no tienen fecha interpretable se conservan.
-    """
-    fecha = extraer_fecha(actualizacion.trip_id)
-    if fecha is None:
-        return True
-
-    local = ahora.astimezone(ZONA_HORARIA)
-    if fecha == local.date():
-        return True
-    return fecha == local.date() - timedelta(days=1) and local.hour < HORA_FIN_SERVICIO
-
-
-def filtrar_vigentes(
-    actualizaciones: list[Actualizacion], ahora: datetime
-) -> tuple[list[Actualizacion], list[Actualizacion]]:
-    """Separa las actualizaciones de servicios que pueden seguir en curso.
-
-    El feed de Renfe sigue publicando viajes terminados durante uno o dos días (ver
-    `docs/investigacion/informe-gtfs-rt-renfe.md`). Aplicar esos retrasos reescribe el
-    resultado final de viajes pasados, así que se descartan.
-
-    Args:
-        actualizaciones: Actualizaciones parseadas del feed.
-        ahora: Instante de la captura, con zona horaria.
-
-    Returns:
-        Tupla `(vigentes, obsoletas)`.
-    """
-    vigentes = [a for a in actualizaciones if es_vigente(a, ahora)]
-    obsoletas = [a for a in actualizaciones if not es_vigente(a, ahora)]
-
-    if obsoletas:
-        logger.info(
-            "Descartadas %d actualizaciones de servicios finalizados (%d vigentes)",
-            len(obsoletas),
-            len(vigentes),
-        )
-    return vigentes, obsoletas

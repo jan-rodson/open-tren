@@ -2,6 +2,7 @@
 
 from os import PathLike
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
@@ -14,16 +15,17 @@ GTFS_DIR: Path = DATA_DIR / "gtfs"
 
 # Endpoints de Renfe
 GTFS_RT_URL: str = "https://gtfsrt.renfe.com/trip_updates_LD.json"
+POSICIONES_URL: str = "https://gtfsrt.renfe.com/vehicle_positions_LD.json"
 GTFS_STATIC_URL: str = "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip"
 AVISOS_URL: str = "https://www.renfe.com/content/renfe/es/es/grupo-renfe/comunicacion/renfe-al-dia/avisos/jcr:content/root/responsivegrid/rfincidentreports_co.noticeresults.json"
+
+#: Zona de los horarios de Renfe.
+ZONA_HORARIA: ZoneInfo = ZoneInfo("Europe/Madrid")
 
 # User agent por defecto
 DEFAULT_USER_AGENT: str = (
     "Mozilla/5.0 (compatible; OpenTren/0.1.0; +https://github.com/jan-rodson/open-tren)"
 )
-
-# Frecuencia de captura (segundos)
-CAPTURE_INTERVAL_SECONDS: int = 300  # 5 minutos
 
 # Umbrales de retraso (minutos)
 DELAY_THRESHOLD_PUNTUAL: int = 5

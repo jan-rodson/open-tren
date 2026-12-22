@@ -56,6 +56,7 @@ data/raw/*
 data/processed/*
 !data/processed/.gitkeep
 data/gtfs/*
+data/osm/
 !data/gtfs/.gitkeep
 
 # Temporary files

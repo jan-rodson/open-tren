@@ -2,10 +2,11 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from src.processors.gtfs_rt import GtfsRtLoader
+from src.processors.gtfs_rt import GtfsRtLoader, trip_ids_presentes
 
 
 def test_cargar_vacio(tmp_path: Path):
@@ -226,3 +227,33 @@ def test_parsear_feed_cancelacion_con_delay_nulo():
     assert actualizacion.trip_id == "a"
     assert actualizacion.cancelado
     assert actualizacion.delay_segundos == 0
+
+
+@pytest.mark.parametrize(
+    ("paradas", "esperada"),
+    [
+        ([{"stopId": "17000", "arrival": {"delay": 60}}], "17000"),
+        ([{"stopId": "1", "scheduleRelationship": "SKIPPED"}, {"stopId": "2"}], "2"),
+        ([{"stopId": "1", "scheduleRelationship": "SKIPPED"}], None),
+        ([{"arrival": {"delay": 60}}], None),
+        ([], None),
+        (None, None),
+    ],
+)
+def test_parsear_feed_proxima_parada(paradas: list[dict[str, Any]] | None, esperada: str | None):
+    """Given: stopTimeUpdate. When: se parsea. Then: la primera parada que no se salta."""
+    entidad = {"trip": {"tripId": "0019012026-02-19"}, "delay": 60, "stopTimeUpdate": paradas}
+
+    (actualizacion,) = GtfsRtLoader.parsear_feed({"entity": [{"tripUpdate": entidad}]})
+
+    assert actualizacion.proxima_parada == esperada
+
+
+def test_trip_ids_presentes_incluye_los_que_no_traen_retraso():
+    """Given: un viaje con delay nulo y una alerta. When: se listan. Then: solo el viaje."""
+    feed = {
+        "entity": [{"tripUpdate": {"trip": {"tripId": "a"}, "delay": None}}, {"alert": {"x": 1}}]
+    }
+
+    assert trip_ids_presentes(feed) == {"a"}
+    assert trip_ids_presentes({}) == set()

@@ -11,8 +11,9 @@ import httpx
 import pytest
 import respx
 
-from src.config import AVISOS_URL, GTFS_RT_URL, GTFS_STATIC_URL
+from src.config import AVISOS_URL, GTFS_RT_URL, GTFS_STATIC_URL, POSICIONES_URL
 from src.pipeline import scheduler as modulo
+from src.pipeline.tiempo_real import ResultadoTiempoReal
 from src.storage import DryRunStorage
 
 T0 = datetime(2026, 2, 20, 10, 0, tzinfo=UTC)  # 11:00 en Madrid (invierno)
@@ -69,7 +70,9 @@ def test_configuracion_por_defecto_con_entorno_vacio():
     """Given: ninguna variable. When: se lee la configuración. Then: los valores por defecto."""
     config = modulo.Configuracion.desde_entorno({})
 
-    assert config.intervalo_tiempo_real == timedelta(minutes=15)
+    assert config.intervalo_tiempo_real == timedelta(seconds=60)
+    assert config.intervalo_snapshot == timedelta(minutes=15)
+    assert config.intervalo_posiciones == timedelta(seconds=30)
     assert config.intervalo_avisos == timedelta(minutes=60)
     assert config.hora_gtfs == time(3, 20)
     assert config.gtfs_dias_futuros == 7
@@ -80,7 +83,9 @@ def test_configuracion_lee_las_variables():
     """Given: variables definidas. When: se lee la configuración. Then: usa sus valores."""
     config = modulo.Configuracion.desde_entorno(
         {
-            "INTERVALO_TIEMPO_REAL_MINUTOS": "5",
+            "INTERVALO_TIEMPO_REAL_SEGUNDOS": "90",
+            "INTERVALO_SNAPSHOT_MINUTOS": "5",
+            "INTERVALO_POSICIONES_SEGUNDOS": "15",
             "INTERVALO_AVISOS_MINUTOS": "120",
             "GTFS_HORA": "04:05",
             "GTFS_DIAS_FUTUROS": "3",
@@ -88,7 +93,9 @@ def test_configuracion_lee_las_variables():
         }
     )
 
-    assert config.intervalo_tiempo_real == timedelta(minutes=5)
+    assert config.intervalo_tiempo_real == timedelta(seconds=90)
+    assert config.intervalo_snapshot == timedelta(minutes=5)
+    assert config.intervalo_posiciones == timedelta(seconds=15)
     assert config.intervalo_avisos == timedelta(minutes=120)
     assert config.hora_gtfs == time(4, 5)
     assert config.gtfs_dias_futuros == 3
@@ -98,8 +105,10 @@ def test_configuracion_lee_las_variables():
 @pytest.mark.parametrize(
     ("variable", "valor"),
     [
-        ("INTERVALO_TIEMPO_REAL_MINUTOS", "abc"),
-        ("INTERVALO_TIEMPO_REAL_MINUTOS", "0"),
+        ("INTERVALO_TIEMPO_REAL_SEGUNDOS", "abc"),
+        ("INTERVALO_TIEMPO_REAL_SEGUNDOS", "14"),
+        ("INTERVALO_POSICIONES_SEGUNDOS", "1"),
+        ("INTERVALO_SNAPSHOT_MINUTOS", "0"),
         ("INTERVALO_AVISOS_MINUTOS", "-5"),
         ("GTFS_HORA", "25:00"),
         ("GTFS_HORA", "tarde"),
@@ -115,10 +124,10 @@ def test_configuracion_valor_invalido_lanza_error(variable: str, valor: str):
 def test_configuracion_valor_vacio_usa_el_defecto():
     """Given: variables vacías. When: se lee. Then: valores por defecto."""
     config = modulo.Configuracion.desde_entorno(
-        {"INTERVALO_TIEMPO_REAL_MINUTOS": "  ", "GTFS_HORA": ""}
+        {"INTERVALO_TIEMPO_REAL_SEGUNDOS": "  ", "GTFS_HORA": ""}
     )
 
-    assert config.intervalo_tiempo_real == timedelta(minutes=15)
+    assert config.intervalo_tiempo_real == timedelta(seconds=60)
     assert config.hora_gtfs == time(3, 20)
 
 
@@ -276,25 +285,38 @@ def _nombres(tareas: list[modulo.Tarea]) -> dict[str, datetime]:
     return {t.nombre: t.proxima for t in tareas}
 
 
-def test_construir_tareas_con_storage_crea_tres():
-    """Given: configuración por defecto y storage. When: se construyen. Then: 3 tareas programadas."""
+def test_construir_tareas_con_storage_crea_todas():
+    """Given: configuración por defecto y storage. When: se construyen. Then: 5 tareas programadas."""
     config = modulo.Configuracion()
 
     tareas = modulo.construir_tareas(config, DryRunStorage(), T0)
 
     proximas = _nombres(tareas)
     assert proximas == {
-        "tiempo_real": T0 + timedelta(minutes=15),
+        "tiempo_real": T0 + timedelta(seconds=60),
+        "posiciones": T0 + timedelta(seconds=30),
         "avisos": T0 + timedelta(minutes=60),
+        "retrasos": T0 + timedelta(minutes=5),
         "gtfs": datetime(2026, 2, 21, 2, 20, tzinfo=UTC),
     }
 
 
 def test_construir_tareas_sin_storage_omite_el_gtfs():
-    """Given: storage None (dry-run). When: se construyen. Then: solo tiempo real y avisos."""
+    """Given: storage None (dry-run). When: se construyen. Then: todo menos el GTFS."""
     nombres = list(_nombres(modulo.construir_tareas(modulo.Configuracion(), None, T0)))
 
-    assert nombres == ["tiempo_real", "avisos"]
+    assert nombres == ["tiempo_real", "posiciones", "avisos"]
+
+
+def test_construir_tareas_recupera_huecos_solo_con_repositorio():
+    """Given: un repositorio de capturas. When: se crean las tareas. Then: hay recuperación."""
+    config = modulo.Configuracion.desde_entorno({"CAPTURAS_REPO": "o/r"})
+
+    con_repo = _nombres(modulo.construir_tareas(config, DryRunStorage(), T0))
+    sin_repo = _nombres(modulo.construir_tareas(modulo.Configuracion(), DryRunStorage(), T0))
+
+    assert "recuperacion" in con_repo
+    assert "recuperacion" not in sin_repo
 
 
 def test_construir_tareas_ejecutar_al_arrancar_programa_todo_para_ahora():
@@ -308,9 +330,10 @@ def test_construir_tareas_ejecutar_al_arrancar_programa_todo_para_ahora():
 async def test_las_tareas_ejecutan_contra_la_api(
     tmp_path: Path, gtfs_static_files: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    """Given: las tres tareas y la API simulada. When: se ejecutan. Then: escriben sin errores."""
+    """Given: todas las tareas y la API simulada. When: se ejecutan. Then: escriben sin errores."""
     monkeypatch.setattr("src.pipeline.tiempo_real.RAW_DATA_DIR", tmp_path)
     monkeypatch.setattr("src.pipeline.avisos.RAW_DATA_DIR", tmp_path)
+    monkeypatch.setattr("src.pipeline.gtfs_estatico.GTFS_DIR", tmp_path)
 
     zip_path = tmp_path / "feed.zip"
     with zipfile.ZipFile(zip_path, "w") as zip_ref:
@@ -325,6 +348,7 @@ async def test_las_tareas_ejecutan_contra_la_api(
 
     with respx.mock:
         respx.get(GTFS_RT_URL).mock(return_value=httpx.Response(200, json=feed_rt))
+        respx.get(POSICIONES_URL).mock(return_value=httpx.Response(200, json={"entity": []}))
         respx.get(AVISOS_URL).mock(return_value=httpx.Response(200, json=[]))
         respx.get(GTFS_STATIC_URL).mock(
             return_value=httpx.Response(200, content=zip_path.read_bytes())
@@ -337,10 +361,35 @@ async def test_las_tareas_ejecutan_contra_la_api(
     # Los viajes se cargan antes que los retrasos: si no, la primera captura no toca nada.
     assert [op["operation"] for op in storage.operaciones] == [
         "upsert_rutas",
-        "upsert_circulaciones",
+        "upsert_paradas",
+        "cargar_circulaciones",
         "update_delays",
         "reiniciar_ausentes",
+        "actualizar_posiciones",
+        "calcular_retrasos",
+        "calcular_retrasos",
     ]
+
+
+@pytest.mark.asyncio
+async def test_tiempo_real_guarda_el_snapshot_cada_cierto_tiempo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Given: una captura por minuto. When: se repite antes de tiempo. Then: un solo snapshot."""
+    guardados: list[bool] = []
+
+    async def capturar(_storage: object, *, guardar_snapshot: bool) -> ResultadoTiempoReal:
+        guardados.append(guardar_snapshot)
+        return ResultadoTiempoReal(T0, tmp_path if guardar_snapshot else None, 0, 0)
+
+    monkeypatch.setattr(modulo, "capturar_tiempo_real", capturar)
+    tareas = modulo.construir_tareas(modulo.Configuracion(), DryRunStorage(), T0)
+    tarea = next(t for t in tareas if t.nombre == "tiempo_real")
+
+    await tarea.funcion()
+    await tarea.funcion()
+
+    assert guardados == [True, False]
 
 
 # endregion
