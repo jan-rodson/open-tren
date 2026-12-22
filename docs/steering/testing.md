@@ -19,6 +19,7 @@ tests/
 ├── models/                     # Modelos Pydantic
 ├── processors/                 # trip_id, GTFS-RT, posiciones, GTFS y trazados
 ├── pipeline/                   # tiempo_real, avisos/GTFS y scheduler
+├── servidor_mcp/               # herramientas MCP, con cliente en memoria
 ├── storage/                    # cliente Supabase, migraciones y snapshots
 └── despliegue/                 # stack levantado: puertos, permisos, límites y copias
 frontend/src/**/*.test.ts(x)    # Tests de vitest
@@ -81,6 +82,11 @@ y reintentan según `tenacity`. Tests de 404/timeout usan `respx` con
   recuperación ante fallos y parada.
 - Los tests de capturas simulan la API con `respx` y usan `DryRunStorage` o
   `tmp_path` para los snapshots.
+
+### Servidor MCP
+
+- `tests/servidor_mcp/` conecta el `Client` del SDK directamente al servidor, sin red, y simula la API
+  con `respx`. Se comprueba lo que lee el agente, también en los errores.
 
 ### Frontend
 

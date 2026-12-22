@@ -4,7 +4,6 @@
 
 - [ ] **Publicar en un servidor** siguiendo [`docs/despliegue.md`](docs/despliegue.md): dominio,
       copias externas y avisos.
-- [ ] **Servidor MCP** público y de solo lectura, para consultar los datos desde agentes.
 
 ## Mejoras de datos
 

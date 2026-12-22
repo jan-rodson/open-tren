@@ -516,3 +516,41 @@ podía escribir desde internet, y nada limitaba las consultas caras.
   solo se publica en IPv4.
 
 **Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-019: Servidor MCP público sobre la misma API que la web
+
+**Contexto**: Los datos tienen que poder consultarse desde agentes. La API REST ya es pública, pero un
+agente tendría que conocer las tablas, los trenes repetidos (ADR-017) y que un retraso 0 puede querer
+decir que no se sabe (ADR-016), y leería miles de filas para calcular una media.
+
+**Decisión**:
+
+- Un servidor MCP en `/mcp`, sin cuenta ni clave, con cinco herramientas de solo lectura pensadas para
+  preguntas, no para tablas. Las medias y los porcentajes los calcula el servidor.
+- Es un cliente más de la API pública: no lleva claves ni entra en la base. Reenvía la IP del visitante
+  y nginx le aplica los mismos límites y la misma caché que a la web.
+- Un retraso desconocido es `null`, los trenes sin datos se cuentan aparte y `dias_sin_datos` dice
+  cuándo estuvo parada la ingesta. Para esto último se añade la función `cobertura`.
+- Un argumento ambiguo o fuera de rango da un error que explica cómo corregirlo, con las opciones.
+- SDK oficial (`mcp`), sin sesiones ni conexiones abiertas: cada petición se atiende y se olvida.
+- No se comprueba la cabecera `Origin`, aunque la especificación lo pide. Protege servidores locales con
+  datos privados; aquí todo es público, no hay sesión, y Claude avisa de que una comprobación estricta
+  rechaza sus conexiones.
+
+**Alternativas**:
+
+- Dar al servidor acceso directo a PostgreSQL y una herramienta de SQL libre: más flexible, pero
+  cualquiera podría lanzar consultas muy caras, y las respuestas ignorarían las reglas de los datos.
+- Un repositorio aparte: tendría que seguir los cambios del esquema desde fuera.
+
+**Consecuencias**:
+
+- Un contenedor más, de unos 100 MB, con la misma imagen que la ingesta.
+- Los criterios de puntualidad están en Python y en TypeScript, y deben cambiar a la vez.
+- Los usuarios de Claude en la web llegan desde las mismas direcciones y comparten el límite. Si se queda
+  corto, habrá que dar a `/mcp` uno propio.
+- No incluye los avisos de Renfe, que aún no se guardan en la base.
+
+**Fecha**: 22 de diciembre de 2026

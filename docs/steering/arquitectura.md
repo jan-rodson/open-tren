@@ -152,6 +152,8 @@ Funciones de solo lectura, abiertas a `anon`:
 - `buscar_trenes(desde, hasta, origen, destino, tipo, numero)`: los trenes y los tramos que
   enseña el dashboard, en un solo JSON (ver ADR-017).
 - `destinos_desde(origen, desde, hasta)`: paradas a las que se llega sin transbordo.
+- `cobertura(desde, hasta)`: trenes que ya han debido salir cada día y de cuántos hay datos. La usa el
+  servidor MCP para distinguir un día sin ingesta de un día sin trenes.
 
 `servicio_en_curso` y `servicio_cancelado` deciden a qué día corresponde un tren.
 
@@ -184,13 +186,25 @@ Reglas:
   `no-store` y pone las cabeceras de seguridad. Un recurso externo nuevo (teselas, fuentes) hay que
   permitirlo en la `Content-Security-Policy` de `frontend/nginx.conf`.
 
-### 9. Despliegue (`compose.yaml`, `deploy/`)
+### 9. Servidor MCP (`src/servidor_mcp/`)
+
+Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.md)).
+
+- `api.py`: `ApiPublica` lee de la API pública, como el dashboard, y guarda en memoria 10 minutos las
+  estaciones y las rutas. Reenvía la IP del visitante en `X-Forwarded-For`.
+- `servidor.py`: las cinco herramientas, sus respuestas (modelos Pydantic) y el arranque por HTTP, sin
+  sesiones. Los errores que puede corregir el agente se lanzan como `ToolError`, con la solución.
+- Los criterios de estado y de retraso son los de `frontend/src/lib/train-utils.ts` y `KpiCards.tsx`:
+  si cambian en un sitio, hay que cambiarlos en el otro.
+
+### 10. Despliegue (`compose.yaml`, `deploy/`)
 
 | Servicio | Qué hace | Puerto publicado |
 | --- | --- | --- |
 | `caddy` | HTTPS con certificado automático. Solo con el perfil `produccion` | 80 y 443 |
 | `front` | nginx con la web y la API pública (80) y la API interna (8000) | 8080 y 8000, en `127.0.0.1` |
 | `ingest` | Programador de capturas | — |
+| `mcp` | Servidor MCP. nginx lo publica en `/mcp` | — |
 | `migrate` | Aplica las migraciones una vez y termina | — |
 | `rest` | PostgREST | — |
 | `db` | PostgreSQL de Supabase, que trae los roles `anon` y `service_role` | — |

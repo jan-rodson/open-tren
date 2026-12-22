@@ -6,7 +6,7 @@ omiten. Cada ejecución crea su propia base y la borra al terminar.
 
 import os
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from uuid import uuid4
 
@@ -901,6 +901,23 @@ def test_destinos_desde_una_parada_intermedia(conn: Conexion):
     consulta = "select destinos_desde(%s, '2026-12-21', '2026-12-21')"
     assert conn.execute(consulta, ("B",)).fetchone() == (["C", "D"],)
     assert conn.execute(consulta, ("D",)).fetchone() == ([],)
+
+
+def test_cobertura_cuenta_los_que_debieron_salir(conn: Conexion):
+    """Given: dos días guardados. When: lo consulta anon. Then: ni cancelados, ni repetidos, ni futuros."""
+    _insertar(conn, "visto", "2026-02-20", "12:00", "14:00", 0)
+    _insertar(conn, "no_visto", "2026-02-20", "12:00", "14:00", 0)
+    _insertar(conn, "cancelado", "2026-02-20", "12:00", "14:00", 0)
+    _insertar(conn, "repetido", "2026-02-20", "12:00", "14:00", 0)
+    _insertar(conn, "futuro", "2100-02-20", "12:00", "14:00", 0)
+    conn.execute("update circulaciones set con_datos = true where codigo_tren = 'visto'")
+    conn.execute("update circulaciones set cancelado = true where codigo_tren = 'cancelado'")
+    conn.execute("update circulaciones set principal = 'visto' where codigo_tren = 'repetido'")
+    conn.execute("set local role anon")
+
+    dias = conn.execute("select * from cobertura('2026-02-19', '2100-12-31')").fetchall()
+
+    assert dias == [(date(2026, 2, 20), 2, 1)]
 
 
 # endregion
