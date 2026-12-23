@@ -598,7 +598,7 @@ con las preguntas de cada uno; le faltaba poder enseñar gráficos.
 
 ---
 
-## ADR-021: La recogida de datos corre en Railway
+## ADR-021: Open Tren corre en Railway
 
 **Contexto**: Renfe no publica histórico: lo que no se captura se pierde. La ingesta corría en un equipo
 que se apaga, y el respaldo de GitHub Actions (ADR-015), previsto cada 10 minutos, se ejecutó 4 veces
@@ -607,8 +607,11 @@ se ve el 98 % de los trenes; con una cada 5 horas, el 31 %.
 
 **Decisión**:
 
-- La base, PostgREST, nginx y la ingesta corren siempre en Railway, sin dominio ni puertos públicos.
-  La web y el servidor MCP irán después al mismo sitio.
+- La base, PostgREST, nginx, la ingesta y el servidor MCP corren siempre en Railway. Solo nginx puede
+  tener una dirección pública, a su puerto 80.
+- La IP del visitante viaja en `X-Real-IP`. El proxy de Railway lo escribe siempre él; en
+  `X-Forwarded-For` añade la suya al final, y nginx habría aplicado un mismo límite a todos. Caddy y el
+  servidor MCP usan ya la misma cabecera.
 - Se usan las mismas imágenes que en local. Solo la base tiene un Dockerfile propio, porque Railway no
   monta archivos, su volumen no está vacío y mide 0,5 GB: el WAL se limita a 96 MB.
 - La configuración está en `.railway/railway.ts`, el formato que sustituye a `railway.json`. Un test

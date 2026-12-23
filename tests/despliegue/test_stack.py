@@ -202,6 +202,18 @@ def test_la_busqueda_limita_las_peticiones_seguidas(publica: httpx.Client):
     assert set(codigos) == {200, 429}
 
 
+def test_cada_visitante_tiene_su_limite(publica: httpx.Client):
+    """Given: un visitante que ha gastado su límite. When: busca otro. Then: el otro sí pasa."""
+    dias = {"p_desde": "2026-02-21", "p_hasta": "2026-02-21"}
+
+    def buscar(ip: str) -> int:
+        cabeceras = {"X-Real-IP": ip}
+        return publica.get("/rest/v1/rpc/buscar_trenes", params=dias, headers=cabeceras).status_code
+
+    assert 429 in [buscar("203.0.113.1") for _ in range(30)]
+    assert buscar("203.0.113.2") == 200
+
+
 def test_una_copia_se_puede_restaurar(interna: httpx.Client, copia_de_hoy: Path):
     """Given: una copia. When: se pierden los datos y se restaura. Then: vuelven y se escribe."""
     _ejecutar("docker", "compose", "exec", "-T", "copias", "copiar")

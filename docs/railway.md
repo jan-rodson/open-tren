@@ -1,17 +1,31 @@
-# La recogida en Railway
+# Open Tren en Railway
 
-La ingesta corre siempre en [Railway](https://railway.com), para no perder lo que pasa con los equipos
-apagados. De momento está solo la recogida: la web y el servidor MCP aún no son públicos. El porqué
-está en el ADR-021; para un servidor propio, la guía es [`despliegue.md`](despliegue.md).
+La recogida, la web y el servidor MCP corren siempre en [Railway](https://railway.com), para no perder
+lo que pasa con los equipos apagados. El porqué está en el ADR-021; para un servidor propio, la guía es
+[`despliegue.md`](despliegue.md).
 
 | Servicio | Qué es | De dónde sale |
 | --- | --- | --- |
 | `db` | PostgreSQL, con el único volumen | `deploy/supabase/Dockerfile` |
 | `rest` | PostgREST | Imagen oficial |
-| `front` | nginx. La ingesta escribe por su puerto interno 8000 | `frontend/` |
+| `front` | nginx, con la web y la API. La ingesta escribe por su puerto interno 8000 | `frontend/` |
 | `ingest` | Programador de capturas. Antes de cada despliegue aplica las migraciones | `Dockerfile` |
+| `mcp` | Servidor MCP | `Dockerfile` |
 
-Ninguno tiene dominio ni puerto público: se hablan por la red privada, `<servicio>.railway.internal`.
+Solo `front` puede tener dominio. Los demás se hablan por la red privada, `<servicio>.railway.internal`.
+
+## La dirección pública
+
+```bash
+railway domain --service front --port 80   # crea una dirección *.up.railway.app
+railway domain list --service front
+railway domain delete <dirección> --service front   # deja de ser pública al momento
+```
+
+El puerto es **siempre el 80**. El 8000 es la API completa, sin límites por visitante.
+
+Si alguien la satura, `railway waf under-attack enable --service front --duration 1h` pide a cada
+visitante que demuestre que usa un navegador. Mientras dura, el servidor MCP no funciona.
 
 ## Cambiar algo
 
