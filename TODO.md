@@ -2,9 +2,9 @@
 
 ## Siguiente
 
-- [ ] **Publicar en un servidor** siguiendo [`docs/despliegue.md`](docs/despliegue.md): dominio,
-      copias externas y avisos. Hasta entonces se pierde lo que pasa con el equipo apagado: la
-      captura de respaldo de GitHub solo se ejecuta unas pocas veces al día.
+- [ ] **Publicar la web** en Railway, donde ya corre la recogida ([`docs/railway.md`](docs/railway.md)):
+      dominio, servidor MCP y límites por visitante detrás de su proxy.
+- [ ] **Copias fuera de Railway** y aviso si la ingesta se para (`PING_INGESTA_URL`).
 
 ## Datos
 

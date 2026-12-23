@@ -595,3 +595,38 @@ con las preguntas de cada uno; le faltaba poder enseñar gráficos.
 - Abrir un enlace cuenta como una búsqueda en el límite del visitante.
 
 **Fecha**: 22 de diciembre de 2026
+
+---
+
+## ADR-021: La recogida de datos corre en Railway
+
+**Contexto**: Renfe no publica histórico: lo que no se captura se pierde. La ingesta corría en un equipo
+que se apaga, y el respaldo de GitHub Actions (ADR-015), previsto cada 10 minutos, se ejecutó 4 veces
+en 18 horas. Medido con las capturas de cada minuto del 22 y 23 de diciembre, con una cada 10 minutos
+se ve el 98 % de los trenes; con una cada 5 horas, el 31 %.
+
+**Decisión**:
+
+- La base, PostgREST, nginx y la ingesta corren siempre en Railway, sin dominio ni puertos públicos.
+  La web y el servidor MCP irán después al mismo sitio.
+- Se usan las mismas imágenes que en local. Solo la base tiene un Dockerfile propio, porque Railway no
+  monta archivos, su volumen no está vacío y mide 0,5 GB: el WAL se limita a 96 MB.
+- La configuración está en `.railway/railway.ts`, el formato que sustituye a `railway.json`. Un test
+  comprueba que las versiones de las imágenes coinciden con las de `compose.yaml`.
+- `compose.yaml` no cambia: sigue sirviendo para desarrollar y para un servidor propio.
+- La captura de GitHub se queda como respaldo.
+
+**Alternativas**:
+
+- Forzar GitHub Actions con un reloj externo: sus condiciones lo reservan para producir, probar y
+  publicar el software del repositorio.
+- Un VPS: más memoria y disco por un precio parecido, a cambio de mantener el sistema.
+
+**Consecuencias**:
+
+- La ingesta de cada equipo es independiente: lo que se captura en local no llega a Railway ni al revés.
+- El proceso de la ingesta lleva en Railway la contraseña de la base, que en local solo tiene `migrate`:
+  allí las migraciones son un paso previo del mismo servicio.
+- La prueba gratuita dura 30 días o 5 $. Después hace falta el plan Hobby, 5 $ al mes.
+
+**Fecha**: 23 de diciembre de 2026
