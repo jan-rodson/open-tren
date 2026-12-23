@@ -10,8 +10,8 @@ Todo el proyecto —dashboard, ingesta y base de datos— se despliega con un so
 ## Qué incluye
 
 - **`frontend/`**: dashboard React + Vite + Tailwind servido por nginx.
-- **`src/` + `scripts/`**: ingesta en Python que descarga Renfe cada
-  minuto, asigna cada tren a su día de servicio y escribe en la base.
+- **`src/`**: ingesta en Python que descarga los datos de Renfe cada minuto y los
+  escribe en la base.
 - **`supabase/` + `deploy/`**: esquema versionado y configuración de la base
   (el PostgreSQL de Supabase), de las copias y de HTTPS.
 - **Servidor MCP** (`src/servidor_mcp/`): consulta de los datos, con gráficos, desde asistentes como
@@ -36,26 +36,21 @@ make up
 #    http://localhost:8080
 ```
 
-La base empieza vacía y se va llenando con los trenes de hoy. Para probarlo ya con algo de histórico,
-`make ejemplo` carga una semana de datos ([qué son](./CONTRIBUTING.md#datos-de-ejemplo)). No lo uses si
-vas a guardar datos de verdad.
+La base empieza vacía y se va llenando con los trenes de hoy. `make historico` carga los días
+anteriores, que se publican en las [releases](https://github.com/jan-rodson/open-tren/releases).
 
-La primera vez `migrate` aplica el esquema y termina; `ingest` arranca y hace
-una captura inicial (si `EJECUTAR_AL_ARRANCAR=true`, por defecto) antes de
-seguir con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cada
+La primera vez `migrate` aplica el esquema y termina; `ingest` lo captura todo al arrancar y
+sigue con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cada
 60 min y GTFS estático a las 03:20 (hora de Madrid).
 
 - **Front:** <http://localhost:8080> (configurable con `FRONTEND_PORT`).
 - **Agentes (MCP):** <http://localhost:8080/mcp>. Con Claude Code:
   `claude mcp add --transport http open-tren http://localhost:8080/mcp`.
-- **API completa**, para desarrollo y cargas manuales: <http://localhost:8000> (configurable
-  con `API_PORT`). Solo se ve desde el propio equipo.
+- **API completa**, para desarrollo: <http://localhost:8000> (configurable con `API_PORT`).
+  Solo se ve desde el propio equipo.
 - **Consola SQL:** `make psql`.
 - **Copias:** una al día en `./copias`; `make copia` la hace en el momento y
   `make restaurar COPIA=copias/<fichero>` la recupera.
-- **Histórico:** cada día se publica en las
-  [releases](https://github.com/jan-rodson/open-tren/releases), en CSV. `make historico` carga los días que
-  le falten a tu base; no lo mezcles con los datos de ejemplo.
 
 Para parar sin perder datos: `docker compose down`. Para borrar también los
 volúmenes (¡se pierden los datos!): `docker compose down -v`.
@@ -83,9 +78,9 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<valor de ANON_KEY en .env>
 ## Cómo funciona
 
 ```
-Renfe (GTFS-RT, avisos, GTFS) ──▶ fetchers ──▶ processors ──▶ PostgreSQL + PostgREST
-                                                                          │
-Navegador ◀── nginx: dashboard y API de solo lectura, con límite y caché ◀┘
+Renfe (GTFS-RT, avisos, GTFS) ──▶ ingesta ──▶ PostgreSQL ──▶ PostgREST
+                                                                 │
+Navegador ◀── nginx: web y API de solo lectura, con límite y caché ◀┘
 ```
 
 - **Ingesta programada** (`src/pipeline/scheduler.py`, contenedor `ingest`):
@@ -98,13 +93,12 @@ Navegador ◀── nginx: dashboard y API de solo lectura, con límite y caché
   - **Posiciones:** guarda la última posición de cada tren en circulación.
   - **Avisos:** descarga las incidencias de Renfe y guarda snapshots.
   - **GTFS estático:** descarga el ZIP y carga rutas, paradas, circulaciones y
-    horarios de hoy y los próximos `GTFS_DIAS_FUTUROS` días (7 por defecto).
+    horarios de hoy y los próximos 7 días.
   - **Recuperación de huecos:** si la ingesta ha estado parada, aplica las capturas
     que GitHub Actions guarda en la rama `capturas` (ver más abajo).
 - **Base de datos:** `rutas`, `paradas`, `circulaciones`, `horarios`,
   `observaciones` (histórico de retrasos) y `posiciones`, con RLS activo.
-  `anon` solo puede leer; la escritura queda reservada a `service_role`, que
-  únicamente usa la ingesta.
+  Por la API solo se puede leer; la ingesta escribe directamente en la base.
 - **Frontend:** lee de la API REST con la clave pública, en la misma dirección que la web, así
   que la misma imagen sirve para cualquier dominio. La clave se inyecta al arrancar en
   `/env.js` (`window.__ENV__`).
@@ -136,12 +130,6 @@ Navegador ◀── nginx: dashboard y API de solo lectura, con límite y caché
 | `COPIAS_DESTINO` | Dónde guardar las copias fuera del equipo, en formato de rclone. |
 | `PING_INGESTA_URL`, `PING_COPIAS_URL` | Direcciones a las que se llama mientras todo funciona. |
 | `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | Generadas por `make gen-env`. |
-| `EJECUTAR_AL_ARRANCAR` | Si la ingesta hace una captura completa al arrancar (`true`). |
-| `INTERVALO_TIEMPO_REAL_SEGUNDOS` | Frecuencia de captura de retrasos (60). |
-| `INTERVALO_POSICIONES_SEGUNDOS` | Frecuencia de captura de posiciones (30). |
-| `INTERVALO_SNAPSHOT_MINUTOS` | Cada cuánto se guarda en disco una copia del GTFS-RT (15). |
-| `INTERVALO_AVISOS_MINUTOS` | Frecuencia de captura de avisos (60). |
-| `GTFS_HORA`, `GTFS_DIAS_FUTUROS` | Hora local de Madrid de la carga GTFS (03:20) y días a cargar (7). |
 | `CAPTURAS_REPO` | Repositorio con la rama `capturas` para rellenar huecos; vacío, no se usa. |
 
 Para publicarlo en un servidor con dominio, HTTPS, copias externas y avisos:
@@ -160,11 +148,12 @@ ideal es que el stack corra en un equipo siempre encendido. Mientras no sea así
   `capturas`. Al volver, la ingesta los aplica (hasta 7 días atrás). Tienen menos detalle:
   GitHub ejecuta las tareas programadas cuando puede, a menudo cada 30-60 minutos.
 
-Para huecos más largos o para cargar un histórico propio, con el `.env` listo:
+Para huecos más largos:
 
 ```bash
-git clone --branch capturas --single-branch https://github.com/jan-rodson/open-tren capturas
-uv run python scripts/importar_capturas.py capturas --gtfs capturas/gtfs/*.zip
+git clone --branch capturas --single-branch https://github.com/jan-rodson/open-tren data/capturas
+docker compose run --rm -v ./data:/app/data:ro,z migrate \
+    python -m src.pipeline.recuperacion data/capturas --gtfs data/capturas/gtfs/*.zip
 ```
 
 ## Base de datos y migraciones

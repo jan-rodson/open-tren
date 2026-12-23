@@ -93,7 +93,6 @@ async def _error(herramienta: str, **argumentos: object) -> str:
 # region Qué ve el agente
 
 
-@pytest.mark.asyncio
 async def test_todas_las_herramientas_se_declaran_de_solo_lectura():
     """Given: el servidor. When: se listan. Then: son siete, con título y de solo lectura."""
     async with Client(servidor.mcp) as cliente:
@@ -116,7 +115,6 @@ async def test_todas_las_herramientas_se_declaran_de_solo_lectura():
 # region Estaciones y filtros
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("texto", "esperadas"),
     [
@@ -135,7 +133,6 @@ async def test_buscar_estaciones_ignora_tildes_y_orden(
     assert [estacion["nombre"] for estacion in datos["result"]] == esperadas
 
 
-@pytest.mark.asyncio
 async def test_buscar_trenes_traduce_los_filtros(api: respx.MockRouter):
     """Given: nombres y un número como en el billete. When: se busca. Then: la API los entiende."""
     ruta = _con_trenes(api, _tren("031621", "2026-12-22T08:00", 600))
@@ -167,7 +164,6 @@ async def test_buscar_trenes_traduce_los_filtros(api: respx.MockRouter):
     ]
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("argumentos", "pista"),
     [
@@ -195,7 +191,6 @@ async def test_un_argumento_malo_explica_como_corregirlo(
 # region No saber no es ser puntual
 
 
-@pytest.mark.asyncio
 async def test_el_estado_distingue_lo_que_no_se_sabe(api: respx.MockRouter):
     """Given: trenes de todo tipo. When: se listan. Then: sin datos no es 0 ni «llegado»."""
     _con_trenes(
@@ -218,7 +213,6 @@ async def test_el_estado_distingue_lo_que_no_se_sabe(api: respx.MockRouter):
     ]
 
 
-@pytest.mark.asyncio
 async def test_por_retraso_van_primero_los_peores_y_al_final_los_desconocidos(
     api: respx.MockRouter,
 ):
@@ -236,7 +230,6 @@ async def test_por_retraso_van_primero_los_peores_y_al_final_los_desconocidos(
     assert datos["total"] == 3
 
 
-@pytest.mark.asyncio
 async def test_estadisticas_solo_cuentan_los_medidos(api: respx.MockRouter):
     """Given: trenes sin datos, cancelados y por salir. When: se resume. Then: no son puntuales."""
     _con_trenes(
@@ -266,7 +259,6 @@ async def test_estadisticas_solo_cuentan_los_medidos(api: respx.MockRouter):
     ]
 
 
-@pytest.mark.asyncio
 async def test_avisa_de_los_dias_sin_registrar(api: respx.MockRouter):
     """Given: dos días sin ingesta. When: se piden cifras. Then: null y los días, no un 0 %."""
     api.get("/rpc/cobertura").respond(
@@ -289,7 +281,6 @@ async def test_avisa_de_los_dias_sin_registrar(api: respx.MockRouter):
 # region Un tren y los que circulan
 
 
-@pytest.mark.asyncio
 async def test_consultar_tren_da_el_recorrido_y_sus_otros_numeros(api: respx.MockRouter):
     """Given: un número secundario. When: se consulta. Then: sale el tren entero y el principal."""
     _con_trenes(api, _tren("031621", "2026-12-22T08:00", 600) | {"numero": "342621"})
@@ -318,13 +309,11 @@ async def test_consultar_tren_da_el_recorrido_y_sus_otros_numeros(api: respx.Moc
     assert [p["retraso_min"] for p in tren["paradas"]] == [5.0, None]
 
 
-@pytest.mark.asyncio
 async def test_consultar_un_tren_que_no_consta(api: respx.MockRouter):
     """Given: un número sin trenes. When: se consulta. Then: no afirma que no exista."""
     assert "Puede que ese día no circule" in await _error("consultar_tren", numero="99999")
 
 
-@pytest.mark.asyncio
 async def test_trenes_en_circulacion_no_inventa_el_retraso(api: respx.MockRouter):
     """Given: trenes sin datos o fuera del horario. When: se listan. Then: van al final, en null."""
 
@@ -366,9 +355,8 @@ async def test_trenes_en_circulacion_no_inventa_el_retraso(api: respx.MockRouter
 # region Gráficos
 
 
-@pytest.mark.asyncio
 async def test_los_graficos_llevan_su_pagina(api: respx.MockRouter):
-    """Given: un cliente con MCP Apps. When: lista. Then: los gráficos dicen qué página los pinta."""
+    """Given: un cliente con MCP Apps. When: lista. Then: los gráficos dicen su página."""
     async with Client(servidor.mcp) as cliente:
         herramientas = (await cliente.list_tools()).tools
         [pagina] = (await cliente.read_resource(servidor.VISTA)).contents
@@ -394,7 +382,6 @@ def test_los_graficos_llevan_los_colores_de_la_web():
     assert tipos and re.findall(por_tipo, servidor.PAGINA) == tipos
 
 
-@pytest.mark.asyncio
 async def test_el_grafico_por_dias_deja_ver_los_huecos(api: respx.MockRouter):
     """Given: un día sin datos. When: se dibuja. Then: sale vacío, no a cero, y se explica."""
     _con_trenes(
@@ -423,7 +410,6 @@ async def test_el_grafico_por_dias_deja_ver_los_huecos(api: respx.MockRouter):
     )
 
 
-@pytest.mark.asyncio
 async def test_el_grafico_compara_solo_los_que_mas_trenes_tienen(
     api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch
 ):
@@ -465,9 +451,8 @@ def _con_paradas(api: respx.MockRouter, codigo: str, *retrasos: int | None) -> N
     api.get("/circulaciones", params={"principal": f"eq.{codigo}"}).respond(json=[])
 
 
-@pytest.mark.asyncio
 async def test_grafico_de_un_tren_elige_la_variante_con_mas_datos(api: respx.MockRouter):
-    """Given: un número con dos variantes. When: se dibuja. Then: la que tiene más paradas medidas."""
+    """Given: un número con dos variantes. When: se dibuja. Then: la que tiene más medidas."""
     _con_trenes(api, _tren("031621", "2026-12-22T08:00", 0), _tren("031622", "2026-12-22T08:00", 0))
     _con_paradas(api, "031621", None, 60)
     _con_paradas(api, "031622", 300, None, -120)
@@ -482,7 +467,6 @@ async def test_grafico_de_un_tren_elige_la_variante_con_mas_datos(api: respx.Moc
     assert datos["enlace"].endswith("/grafico?grafico=tren&numero=03162&fecha=2026-12-22")
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("herramienta", "argumentos"),
     [("grafico_puntualidad", {}), ("grafico_tren", {"numero": "03162"})],
@@ -490,14 +474,13 @@ async def test_grafico_de_un_tren_elige_la_variante_con_mas_datos(api: respx.Moc
 async def test_sin_datos_no_hay_grafico_vacio(
     api: respx.MockRouter, herramienta: str, argumentos: dict[str, str]
 ):
-    """Given: un tren del que no se sabe nada. When: se dibuja. Then: lo dice, sin dar a entender 0."""
+    """Given: un tren del que no se sabe nada. When: se dibuja. Then: lo dice, y no con un 0."""
     _con_trenes(api, _tren("031621", "2026-12-22T08:00", None))
     _con_paradas(api, "031621", None, None)
 
     assert "No significa que" in await _error(herramienta, **argumentos)
 
 
-@pytest.mark.asyncio
 async def test_la_pagina_y_su_enlace_salen_por_la_web_que_llama():
     """Given: la petición que reenvía nginx. When: se pide. Then: enlace a esa web y CSP propia."""
     app = servidor.mcp.streamable_http_app(stateless_http=True, json_response=True)
@@ -516,7 +499,6 @@ async def test_la_pagina_y_su_enlace_salen_por_la_web_que_llama():
 # region API
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("respuesta", "pista"),
     [
@@ -537,7 +519,6 @@ async def test_un_fallo_de_la_api_no_enseña_detalles(
     assert "secreto" not in mensaje and "front" not in mensaje
 
 
-@pytest.mark.asyncio
 async def test_el_catalogo_se_lee_entero(api: respx.MockRouter, monkeypatch: pytest.MonkeyPatch):
     """Given: más estaciones que una página. When: se busca una de la última. Then: aparece."""
     monkeypatch.setattr("src.servidor_mcp.api.FILAS_POR_PAGINA", 3)

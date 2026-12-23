@@ -1,7 +1,7 @@
 """Histórico publicado en las releases de GitHub: la copia de los datos fuera de Railway (ADR-022).
 
-Cada día de servicio es un archivo con un CSV por tabla, leído de la API pública. Se publica una vez,
-cuando ha terminado, y no se vuelve a tocar: una base dañada no puede estropear lo ya guardado.
+Cada día de servicio es un archivo con un CSV por tabla, leído de la API pública. Se publica una
+vez, cuando ha terminado, y no se vuelve a tocar: una base dañada no puede estropear lo ya guardado.
 
 Uso::
 
@@ -12,29 +12,32 @@ Uso::
 """
 
 import argparse
-import asyncio
 import io
 import logging
 import os
 import sys
 import tarfile
+from collections.abc import Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import psycopg
 from psycopg import sql
 
-from src.config import DEFAULT_USER_AGENT, ZONA_HORARIA
-from src.fetchers.base import FetcherError
-from src.fetchers.historico import EXTENSION, HistoricoFetcher
+from src.config import FILAS_POR_PAGINA, ZONA_HORARIA
+from src.descargas import descargar
 
 logger = logging.getLogger(__name__)
 
 Conexion = psycopg.Connection[tuple[object, ...]]
 
-#: Qué se guarda de cada tabla en un día, en el orden en que hay que cargarlas. Falta `posiciones`, que
-#: solo tiene dónde está cada tren ahora.
-TABLAS: dict[str, str] = {
+#: Un día publicado: `2026-12-23.tar.xz`.
+EXTENSION = ".tar.xz"
+
+#: Qué se guarda de cada tabla en un día, en el orden en que hay que cargarlas. Falta `posiciones`,
+#: que solo tiene dónde está cada tren ahora.
+TABLAS = {
     "rutas": "order=route_id",
     "paradas": "order=parada_id",
     "circulaciones": "fecha=eq.{dia}&order=codigo_tren",
@@ -43,17 +46,78 @@ TABLAS: dict[str, str] = {
 }
 
 
-async def guardar_pendientes(
-    fetcher: HistoricoFetcher, api: str, carpeta: Path, ahora: datetime
+def dias_publicados(repo: str, token: str = "") -> dict[date, str]:
+    """Dirección de descarga de cada día publicado.
+
+    Args:
+        repo: Repositorio de GitHub, `propietario/nombre`.
+        token: Credencial de GitHub. No hace falta, pero sin ella hay menos consultas por hora.
+
+    Raises:
+        httpx.HTTPError: Si no se pueden leer las releases.
+    """
+    # atajo: 100 releases, una por mes; en 2035 habrá que pedir la segunda página.
+    respuesta = descargar(
+        f"https://api.github.com/repos/{repo}/releases?per_page=100",
+        cabeceras={"Authorization": f"Bearer {token}"} if token else None,
+    )
+    return {
+        date.fromisoformat(archivo["name"].removesuffix(EXTENSION)): archivo["browser_download_url"]
+        for release in respuesta.json()
+        if release["tag_name"].startswith("datos-")
+        for archivo in release["assets"]
+        # Una subida cortada deja un archivo inservible en otro estado.
+        if archivo["name"].endswith(EXTENSION) and archivo["state"] == "uploaded"
+    }
+
+
+def leer_csv(consulta: str) -> bytes:
+    """Lee entera una consulta a la API pública, página a página.
+
+    Args:
+        consulta: Dirección completa con al menos un parámetro. Debe llevar un orden único: si no,
+            las páginas podrían repetir filas y saltarse otras.
+
+    Returns:
+        Las filas en CSV, con los nombres de las columnas en la primera línea; vacío si no hay.
+
+    Raises:
+        httpx.HTTPError: Si no se puede leer la API.
+        ValueError: Si las filas cambian mientras se leen.
+    """
+    lineas: list[bytes] = []
+    leidas, total = 0, None
+    while total is None or leidas < total:
+        # atajo: sin índice por fecha, cada página recorre la tabla: 0,4 s con un año de datos.
+        # Si la base corta la consulta, basta `create index … using brin (fecha)`.
+        respuesta = descargar(
+            f"{consulta}&limit={FILAS_POR_PAGINA}&offset={leidas}",
+            cabeceras={"Accept": "text/csv", "Prefer": "count=exact"},
+        )
+        # `0-999/1545`, o `*/0` si no hay filas.
+        rango, _, cuantas = respuesta.headers["Content-Range"].partition("/")
+        if total is not None and int(cuantas) != total:
+            raise ValueError(f"los datos han cambiado mientras se leían: {consulta}")
+        total = int(cuantas)
+        if total == 0:
+            return b""
+        leidas = int(rango.partition("-")[2]) + 1
+        columnas, _, filas = respuesta.content.partition(b"\n")
+        lineas += [filas] if lineas else [columnas, filas]
+    return b"\n".join(lineas) + b"\n"
+
+
+def guardar_pendientes(
+    api: str, publicados: Collection[date], carpeta: Path, ahora: datetime
 ) -> int:
     """Guarda en `carpeta/<mes>/<día>.tar.xz` los días terminados que no están publicados.
 
-    Si la recogida está parada no guarda nada: al volver rellena sus huecos (ADR-015), y el último día
-    se publicaría sin ellos.
+    Si la recogida está parada no guarda nada: al volver rellena sus huecos (ADR-015), y el último
+    día se publicaría sin ellos.
 
     Args:
-        fetcher: Acceso a la API pública y a las releases.
         api: Dirección de la API pública, sin barra final.
+        publicados: Días que ya están en las releases.
         carpeta: Dónde se dejan.
         ahora: Instante actual, con zona horaria.
 
@@ -61,18 +125,18 @@ async def guardar_pendientes(
         Número de días guardados.
 
     Raises:
-        FetcherError: Si no se puede leer la API o las releases.
+        httpx.HTTPError: Si no se puede leer la API.
         ValueError: Si la recogida está parada o a un día le falta una tabla.
     """
     hace_una_hora = f"{(ahora - timedelta(hours=1)).astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}"
-    if not await fetcher.leer_csv(
+    if not leer_csv(
         f"{api}/observaciones?select=codigo_tren&capturado_en=gte.{hace_una_hora}"
         + "&order=codigo_tren,capturado_en"
     ):
         raise ValueError("la recogida está parada: no hay datos de la última hora")
 
     ayer = ahora.astimezone(ZONA_HORARIA).date() - timedelta(days=1)
-    filas = await fetcher.leer_csv(
+    filas = leer_csv(
         f"{api}/rpc/cobertura?p_desde=2026-01-01&p_hasta={ayer}"
         + "&select=fecha&con_datos=gt.0&order=fecha"
     )
@@ -80,14 +144,13 @@ async def guardar_pendientes(
     if ayer not in con_datos:
         raise ValueError(f"no hay datos de ayer, {ayer}")
 
-    publicados = await fetcher.publicados()
     pendientes = [dia for dia in con_datos if dia not in publicados]
     for dia in pendientes:
         ruta = carpeta / f"{dia:%Y-%m}" / f"{dia}{EXTENSION}"
         ruta.parent.mkdir(parents=True, exist_ok=True)
         with tarfile.open(ruta, "w:xz") as archivo:
             for tabla, consulta in TABLAS.items():
-                contenido = await fetcher.leer_csv(f"{api}/{tabla}?{consulta.format(dia=dia)}")
+                contenido = leer_csv(f"{api}/{tabla}?{consulta.format(dia=dia)}")
                 if not contenido:
                     raise ValueError(f"no hay {tabla} del {dia}")
                 ficha = tarfile.TarInfo(f"{tabla}.csv")
@@ -97,25 +160,25 @@ async def guardar_pendientes(
     return len(pendientes)
 
 
-async def cargar_pendientes(fetcher: HistoricoFetcher, conn: Conexion) -> int:
+def cargar_pendientes(publicados: Mapping[date, str], conn: Conexion) -> int:
     """Carga los días publicados de los que la base no tiene ningún tren.
 
     Args:
-        fetcher: Acceso a las releases.
+        publicados: Dirección de cada día en las releases.
         conn: Conexión a la base con permisos de administrador, en modo `autocommit`.
 
     Returns:
         Número de días cargados.
 
     Raises:
-        FetcherError: Si no se pueden leer las releases.
+        httpx.HTTPError: Si no se puede descargar un día.
     """
     cargados = 0
     # Del más reciente al más antiguo: valen los últimos nombres de cada ruta y parada.
-    for dia, url in sorted((await fetcher.publicados()).items(), reverse=True):
+    for dia, url in sorted(publicados.items(), reverse=True):
         if conn.execute("select 1 from circulaciones where fecha = %s limit 1", (dia,)).fetchone():
             continue
-        cargar_dia(conn, await fetcher.descargar(url))
+        cargar_dia(conn, descargar(url).content)
         logger.info("Cargado %s", dia)
         cargados += 1
     return cargados
@@ -132,7 +195,7 @@ def cargar_dia(conn: Conexion, contenido: bytes) -> None:
         for tabla in TABLAS:
             fichero = archivo.extractfile(f"{tabla}.csv")
             assert fichero is not None
-            # Con las columnas del archivo, uno antiguo se carga aunque la tabla tenga ya otras nuevas.
+            # Con las columnas del archivo, uno antiguo se carga aunque la tabla tenga otras nuevas.
             nombres = fichero.readline().decode().strip().split(",")
             columnas = sql.SQL(", ").join(map(sql.Identifier, nombres))
             destino, temporal = sql.Identifier(tabla), sql.Identifier(f"historico_{tabla}")
@@ -153,26 +216,8 @@ def cargar_dia(conn: Conexion, contenido: bytes) -> None:
             conn.execute(sql.SQL("drop table {}").format(temporal))
 
 
-async def _ejecutar(carpeta: Path | None) -> None:
+def main() -> None:
     """Guarda los días pendientes en una carpeta o, sin ella, carga los que falten en la base."""
-    repo = os.environ.get("GITHUB_REPOSITORY", "jan-rodson/open-tren")
-    token = os.environ.get("GITHUB_TOKEN", "")
-    async with HistoricoFetcher(DEFAULT_USER_AGENT, repo, token) as fetcher:
-        if carpeta:
-            api = os.environ["API_URL"].rstrip("/")
-            dias = await guardar_pendientes(fetcher, api, carpeta, datetime.now(UTC))
-            logger.info("Días guardados en %s: %d", carpeta, dias)
-        else:
-            with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
-                logger.info("Días cargados: %d", await cargar_pendientes(fetcher, conn))
-
-
-def main(argv: list[str] | None = None) -> int:
-    """Punto de entrada del comando.
-
-    Returns:
-        Código de salida: 0 si todo fue bien, 1 si algo falla, 2 si falta una variable de entorno.
-    """
     parser = argparse.ArgumentParser(description="Guarda o carga el histórico publicado en GitHub")
     parser.add_argument(
         "--guardar",
@@ -180,21 +225,23 @@ def main(argv: list[str] | None = None) -> int:
         metavar="CARPETA",
         help="Guardar ahí los días sin publicar, en lugar de cargar los publicados en la base",
     )
-    args: argparse.Namespace = parser.parse_args(argv)
+    carpeta: Path | None = parser.parse_args().guardar
     logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
-    variable = "API_URL" if args.guardar else "DATABASE_URL"
-    if not os.environ.get(variable):
-        print(f"ERROR: falta la variable {variable}", file=sys.stderr)
-        return 2
+    repo = os.environ.get("GITHUB_REPOSITORY", "jan-rodson/open-tren")
     try:
-        asyncio.run(_ejecutar(args.guardar))
-    except (FetcherError, ValueError, psycopg.Error) as error:
-        print(f"ERROR: {error}", file=sys.stderr)
-        return 1
-    return 0
+        publicados = dias_publicados(repo, os.environ.get("GITHUB_TOKEN", ""))
+        if carpeta:
+            api = os.environ["API_URL"].rstrip("/")
+            dias = guardar_pendientes(api, publicados, carpeta, datetime.now(UTC))
+            logger.info("Días guardados en %s: %d", carpeta, dias)
+        else:
+            with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
+                logger.info("Días cargados: %d", cargar_pendientes(publicados, conn))
+    except (httpx.HTTPError, ValueError, psycopg.Error) as error:
+        sys.exit(f"ERROR: {error}")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

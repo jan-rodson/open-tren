@@ -6,17 +6,18 @@ import os
 import subprocess
 import time
 import zipfile
-from collections.abc import Sequence
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
+from unittest.mock import create_autospec
 
 import httpx
 import pytest
 import respx
 
-from src.config import BASE_DIR
-from src.fetchers import FetcherError
-from src.models import Actualizacion
+from src.config import RAIZ
+from src.pipeline import recuperacion
 from src.pipeline.recuperacion import (
     buscar_capturas,
     cargar_programacion,
@@ -26,15 +27,21 @@ from src.pipeline.recuperacion import (
     leer_captura,
     recuperar_huecos,
 )
-from src.storage import DryRunStorage
+from src.storage.almacen import Almacen
 
 FEED = {
     "entity": [{"id": "1", "tripUpdate": {"trip": {"tripId": "0019012026-02-18"}, "delay": 60}}]
 }
 AHORA = datetime(2026, 2, 20, 12, 0, tzinfo=UTC)
-SCRIPT_NUBE = BASE_DIR / "scripts" / "capturar_en_nube.sh"
+SCRIPT_NUBE = RAIZ / "scripts" / "capturar_en_nube.sh"
 ARBOL = "https://api.github.com/repos/o/r/git/trees/capturas"
 ARCHIVO = "https://raw.githubusercontent.com/o/r/capturas/"
+
+
+@pytest.fixture
+def almacen() -> Any:
+    """Base de mentira que solo admite las llamadas de la de verdad."""
+    return create_autospec(Almacen, instance=True)
 
 
 def _guardar(base: Path, ruta: str, contenido: bytes | None = None) -> Path:
@@ -44,21 +51,13 @@ def _guardar(base: Path, ruta: str, contenido: bytes | None = None) -> Path:
     return archivo
 
 
-class Registro(DryRunStorage):
-    """Apunta el instante con el que se aplica cada captura."""
+def _aplicadas(almacen: Any) -> list[datetime]:
+    """Instantes con los que se han aplicado las capturas."""
+    return [llamada.args[1] for llamada in almacen.actualizar_retrasos.call_args_list]
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.instantes: list[datetime] = []
-        self.dias_resumidos: list[date] = []
 
-    def update_delays(self, actualizaciones: Sequence[Actualizacion], ahora: datetime) -> int:
-        self.instantes.append(ahora)
-        return super().update_delays(actualizaciones, ahora)
-
-    def calcular_retrasos(self, fecha: date) -> int:
-        self.dias_resumidos.append(fecha)
-        return super().calcular_retrasos(fecha)
+def _dias_calculados(almacen: Any) -> list[int]:
+    return [llamada.args[0].day for llamada in almacen.calcular_retrasos.call_args_list]
 
 
 # region Capturas en disco
@@ -79,7 +78,7 @@ def test_instante_captura(ruta: str, esperado: datetime | None):
 
 
 def test_buscar_capturas_las_ordena_y_filtra(tmp_path: Path):
-    """Given: capturas en dos directorios. When: se buscan. Then: en orden y desde el día dado."""
+    """Given: capturas en dos carpetas. When: se buscan. Then: en orden y desde el día dado."""
     for ruta in ("a/2026-02-19/08-00-00.json", "b/2026-02-18/09-00-00.json.gz", "a/otro.json"):
         _guardar(tmp_path, ruta)
     _guardar(tmp_path, "a/2026-02-17/08-00-00.json")
@@ -97,20 +96,16 @@ def test_leer_captura_comprimida_o_no(comprimir: bool):
     assert leer_captura(gzip.compress(contenido) if comprimir else contenido) == FEED
 
 
-def test_importar_capturas_salta_las_ilegibles(tmp_path: Path):
+def test_importar_capturas_salta_las_ilegibles(tmp_path: Path, almacen: Any):
     """Given: tres capturas, una rota. When: se importan. Then: dos, con su propio instante."""
     _guardar(tmp_path, "2026-02-18/09-00-00.json")
     _guardar(tmp_path, "2026-02-18/08-00-00.json")
     _guardar(tmp_path, "2026-02-18/08-30-00.json", b"[]")
-    storage = Registro()
 
-    assert importar_capturas(buscar_capturas([tmp_path]), storage) == 2
+    assert importar_capturas(buscar_capturas([tmp_path]), almacen) == 2
 
-    assert storage.instantes == [
-        datetime(2026, 2, 18, 8, tzinfo=UTC),
-        datetime(2026, 2, 18, 9, tzinfo=UTC),
-    ]
-    assert storage.dias_resumidos == [date(2026, 2, 17), date(2026, 2, 18)]
+    assert _aplicadas(almacen) == [datetime(2026, 2, 18, hora, tzinfo=UTC) for hora in (8, 9)]
+    assert _dias_calculados(almacen) == [17, 18]
 
 
 # endregion
@@ -127,31 +122,24 @@ def test_elegir_gtfs_usa_el_publicado_entonces():
     assert elegir_gtfs([segundo, primero], date(2026, 2, 1)) == primero
 
 
-def test_elegir_gtfs_sin_fecha_o_sin_archivos():
-    """Given: un nombre sin fecha o ningún archivo. When: se elige. Then: ValueError."""
+def test_elegir_gtfs_sin_fecha_en_el_nombre():
+    """Given: un archivo que no dice de cuándo es. When: se elige. Then: ValueError."""
     with pytest.raises(ValueError, match="no lleva fecha"):
         elegir_gtfs([Path("latest.zip")], date(2026, 2, 21))
-    with pytest.raises(ValueError, match="No hay ningún GTFS"):
-        elegir_gtfs([], date(2026, 2, 21))
 
 
-def test_cargar_programacion_solo_de_los_dias_con_capturas(tmp_path: Path, gtfs_static_files: Path):
-    """Given: capturas de un día. When: se carga la programación. Then: solo ese día."""
-    ruta_zip = tmp_path / "google_transit_20260217_000000.zip"
-    with zipfile.ZipFile(ruta_zip, "w") as zip_ref:
-        for fichero in gtfs_static_files.glob("*.txt"):
-            zip_ref.write(fichero, fichero.name)
-    _guardar(tmp_path, "2026-02-19/09-00-00.json")
-    storage = DryRunStorage()
+def test_cargar_programacion_solo_de_los_dias_con_capturas(
+    tmp_path: Path, crear_gtfs: Callable[..., Path], almacen: Any
+):
+    """Given: dos días y un GTFS para cada uno. When: se carga. Then: a cada día, el suyo."""
+    gtfs = [crear_gtfs(f"google_transit_{dia}_010000.zip") for dia in (20260217, 20260220)]
+    for dia in ("2026-02-19", "2026-02-20"):
+        _guardar(tmp_path, f"{dia}/09-00-00.json")
 
-    total = cargar_programacion(buscar_capturas([tmp_path]), [ruta_zip], storage)
+    cargar_programacion(buscar_capturas([tmp_path]), gtfs, almacen)
 
-    assert total == 3
-    assert [op["operation"] for op in storage.operaciones] == [
-        "upsert_rutas",
-        "upsert_paradas",
-        "cargar_circulaciones",
-    ]
+    cargados = [llamada.args[0].viajes for llamada in almacen.cargar_gtfs.call_args_list]
+    assert [{viaje.fecha.day for viaje in viajes} for viajes in cargados] == [{19}, {20}]
 
 
 # endregion
@@ -159,71 +147,78 @@ def test_cargar_programacion_solo_de_los_dias_con_capturas(tmp_path: Path, gtfs_
 # region Capturas de la nube
 
 
-def _simular_nube(nube: respx.MockRouter, *rutas: str) -> None:
-    nube.get(ARBOL).mock(
-        return_value=httpx.Response(200, json={"tree": [{"path": ruta} for ruta in rutas]})
-    )
+@pytest.fixture
+def carpeta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Carpeta donde se apuntan las capturas ya aplicadas."""
+    monkeypatch.setattr(recuperacion, "RAW_DATA_DIR", tmp_path)
+    return tmp_path
+
+
+def _simular_nube(*rutas: str, ajenas: tuple[str, ...] = ()) -> None:
+    """Rama con unas capturas. Pedir una de las rutas `ajenas` hace fallar el test."""
+    respx.get(ARBOL).respond(json={"tree": [{"path": ruta} for ruta in (*ajenas, *rutas)]})
     for ruta in rutas:
-        nube.get(ARCHIVO + ruta).mock(
-            return_value=httpx.Response(200, content=gzip.compress(json.dumps(FEED).encode()))
-        )
+        respx.get(ARCHIVO + ruta).respond(content=gzip.compress(json.dumps(FEED).encode()))
 
 
-@pytest.mark.asyncio
-async def test_recuperar_huecos_aplica_cada_captura_una_vez(tmp_path: Path):
+@pytest.mark.usefixtures("carpeta")
+@respx.mock
+def test_recuperar_huecos_aplica_cada_captura_una_vez(almacen: Any):
     """Given: capturas nuevas y una de hace meses. When: se recupera dos veces. Then: una sola."""
-    storage = Registro()
-    with respx.mock(assert_all_called=False) as nube:
-        _simular_nube(
-            nube,
-            "README.md",
-            "2025-12-01/08-00-00.json.gz",
-            "2026-02-20/08-00-00.json.gz",
-            "2026-02-19/08-00-00.json.gz",
-        )
+    _simular_nube(
+        "2026-02-20/08-00-00.json.gz",
+        "2026-02-19/08-00-00.json.gz",
+        ajenas=("README.md", "2025-12-01/08-00-00.json.gz"),
+    )
 
-        assert await recuperar_huecos("o/r", storage, AHORA, base_path=tmp_path) == 2
-        assert await recuperar_huecos("o/r", storage, AHORA, base_path=tmp_path) == 0
+    assert recuperar_huecos("o/r", almacen, AHORA) == 2
+    assert recuperar_huecos("o/r", almacen, AHORA) == 0
 
-    assert storage.instantes == [
-        datetime(2026, 2, 19, 8, tzinfo=UTC),
-        datetime(2026, 2, 20, 8, tzinfo=UTC),
-    ]
-    assert storage.dias_resumidos == [date(2026, 2, 18), date(2026, 2, 19), date(2026, 2, 20)]
+    assert _aplicadas(almacen) == [datetime(2026, 2, dia, 8, tzinfo=UTC) for dia in (19, 20)]
+    assert _dias_calculados(almacen) == [18, 19, 20]
 
 
-@pytest.mark.asyncio
-async def test_recuperar_huecos_resume_lo_aplicado_aunque_falle_despues(tmp_path: Path):
-    """Given: dos capturas y la segunda falla. When: se recupera. Then: resume la primera."""
-    storage = Registro()
+@pytest.mark.usefixtures("carpeta")
+@respx.mock
+def test_recuperar_huecos_calcula_lo_aplicado_aunque_falle_despues(almacen: Any):
+    """Given: dos capturas y la segunda falla. When: se recupera. Then: calcula la primera."""
     rutas = ["2026-02-18/08-00-00.json.gz", "2026-02-20/08-00-00.json.gz"]
-    with respx.mock as nube:
-        _simular_nube(nube, *rutas)
-        nube.get(ARCHIVO + rutas[1]).mock(return_value=httpx.Response(404))
+    _simular_nube(*rutas)
+    respx.get(ARCHIVO + rutas[1]).respond(404)
 
-        with pytest.raises(FetcherError):
-            await recuperar_huecos("o/r", storage, AHORA, base_path=tmp_path)
+    with pytest.raises(httpx.HTTPStatusError):
+        recuperar_huecos("o/r", almacen, AHORA)
 
-    assert storage.dias_resumidos == [date(2026, 2, 17), date(2026, 2, 18)]
+    assert _dias_calculados(almacen) == [17, 18]
 
 
-@pytest.mark.asyncio
-async def test_recuperar_huecos_sin_rama_no_es_un_error(tmp_path: Path):
+@pytest.mark.usefixtures("carpeta")
+@respx.mock
+def test_recuperar_huecos_una_captura_ilegible_no_bloquea(almacen: Any):
+    """Given: una captura rota y otra buena. When: se recupera dos veces. Then: una y ninguna."""
+    rutas = ["2026-02-18/08-00-00.json.gz", "2026-02-20/08-00-00.json.gz"]
+    _simular_nube(*rutas)
+    respx.get(ARCHIVO + rutas[0]).respond(content=b"<html>")
+
+    assert recuperar_huecos("o/r", almacen, AHORA) == 1
+    assert recuperar_huecos("o/r", almacen, AHORA) == 0
+
+
+@respx.mock
+def test_recuperar_huecos_sin_rama_no_es_un_error(almacen: Any):
     """Given: un repositorio sin capturas. When: se recupera. Then: cero."""
-    with respx.mock:
-        respx.get(ARBOL).mock(return_value=httpx.Response(404))
+    respx.get(ARBOL).respond(404)
 
-        assert await recuperar_huecos("o/r", DryRunStorage(), AHORA, base_path=tmp_path) == 0
+    assert recuperar_huecos("o/r", almacen, AHORA) == 0
 
 
-@pytest.mark.asyncio
-async def test_recuperar_huecos_propaga_otros_errores(tmp_path: Path):
-    """Given: GitHub rechaza la petición. When: se recupera. Then: FetcherError."""
-    with respx.mock:
-        respx.get(ARBOL).mock(return_value=httpx.Response(403))
+@respx.mock
+def test_recuperar_huecos_propaga_otros_errores(almacen: Any):
+    """Given: GitHub rechaza la petición. When: se recupera. Then: falla."""
+    respx.get(ARBOL).respond(403)
 
-        with pytest.raises(FetcherError):
-            await recuperar_huecos("o/r", DryRunStorage(), AHORA, base_path=tmp_path)
+    with pytest.raises(httpx.HTTPStatusError):
+        recuperar_huecos("o/r", almacen, AHORA)
 
 
 # endregion

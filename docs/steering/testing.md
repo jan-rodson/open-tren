@@ -1,149 +1,61 @@
-# Steering: Testing
-
-Guía para escribir tests en Open Tren.
-
-## Framework
-
-- **pytest**: Framework principal (Python)
-- **pytest-asyncio**: Soporte para async/await
-- **respx**: Mock de httpx
-- **vitest**: Tests del frontend
-
-## Estructura de Tests
-
-```
-tests/
-├── conftest.py                 # Fixtures compartidos (GTFS de ejemplo, etc.)
-├── test_env.py                 # Generación de .env y JWT
-├── fetchers/                   # Fetchers (respx)
-├── models/                     # Modelos Pydantic
-├── processors/                 # trip_id, GTFS-RT, posiciones, GTFS y trazados
-├── pipeline/                   # tiempo_real, avisos/GTFS y scheduler
-├── servidor_mcp/               # herramientas MCP, con cliente en memoria
-├── storage/                    # cliente Supabase, migraciones y snapshots
-└── despliegue/                 # stack levantado: puertos, permisos, límites y copias
-frontend/src/**/*.test.ts(x)    # Tests de vitest
-```
-
-## Comandos
+# Tests
 
 ```bash
-make test                          # pytest -v
-make test-frontend                 # vitest
-make lint                          # ruff + format + basedpyright
-make lint-frontend                 # tsc + eslint
-make check                         # todo
-
-uv run pytest tests/ -v
-uv run pytest tests/ --cov=src
-uv run pytest tests/pipeline/test_scheduler.py -q
-uv run pytest tests/ --lf          # solo los que fallaron
+make check                                  # todo: tests, estilo y tipos, de Python y del frontend
+uv run pytest                               # los de Python que no necesitan nada más
+uv run pytest tests/pipeline -k huecos      # solo algunos
 cd frontend && npm test
 ```
 
-## Patrones de Testing
+La CI los ejecuta todos en cada PR, también los que en local se omiten.
 
-### Fetcher con respx
+## Qué se prueba y dónde
 
-```python
-@pytest.mark.asyncio
-async def test_fetch_success():
-    """Given: una respuesta válida. When: se hace fetch. Then: devuelve los datos."""
-    url = "https://gtfsrt.renfe.com/trip_updates_LD.json"
+| Carpeta | Qué prueba | Qué necesita |
+| --- | --- | --- |
+| `tests/processors/` | Lectura de los feeds, del GTFS y de los trazados | — |
+| `tests/pipeline/` | Capturas, programador y recuperación de huecos | — |
+| `tests/servidor_mcp/` | Lo que lee un agente, también en los errores | — |
+| `tests/storage/` | Migraciones, funciones SQL, permisos, escritura e histórico | Un PostgreSQL desechable |
+| `tests/despliegue/` | El stack en marcha: puertos, permisos, límites y copias | El stack levantado |
+| `frontend/src/**/*.test.ts(x)` | Componentes, consultas y cálculos de la web | — |
 
-    with respx.mock:
-        respx.get(url).mock(return_value=httpx.Response(200, json={"entity": []}))
+### Con una base de datos
 
-        async with GtfsRtFetcher(url=url, user_agent="test") as fetcher:
-            result = await fetcher.fetch()
-            assert result.data == {"entity": []}
-            assert result.status_code == 200
+```bash
+docker run -d --rm --name ot-test-pg -e POSTGRES_PASSWORD=test \
+    -p 127.0.0.1:55432:5432 postgres:17-alpine
+TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/postgres uv run pytest tests/storage
+docker stop ot-test-pg
 ```
 
-### Errores y reintentos
+### Con el stack entero
 
-Los fetchers convierten errores HTTP, timeout y JSON inválido en `FetcherError`
-y reintentan según `tenacity`. Tests de 404/timeout usan `respx` con
-`side_effect`.
+Escriben en la base y la restauran, así que usa siempre un proyecto aparte, con su `.env` y otros puertos. Si
+encuentran datos, se niegan a seguir.
 
-### Storage sin red ni base real
+```bash
+python3 -m src.env --salida /tmp/prueba.env
+sed -i 's/^FRONTEND_PORT=.*/FRONTEND_PORT=18080/; s/^API_PORT=.*/API_PORT=18000/' /tmp/prueba.env
+export COMPOSE_PROJECT_NAME=ot-prueba COMPOSE_ENV_FILES=/tmp/prueba.env \
+    EJECUTAR_AL_ARRANCAR=false CAPTURAS_REPO=
+docker compose up -d --build
+TEST_STACK_ENV=/tmp/prueba.env uv run pytest tests/despliegue
+docker compose down -v
+```
 
-- `DryRunStorage` registra cada operación en `operaciones` para tests de
-  pipeline y programador.
-- Los tests de `SupabaseStorage` sustituyen `create_client` por un doble y
-  verifican las llamadas (lotes, `on_conflict`, RPC).
-- Los tests de migraciones sustituyen `psycopg.connect` por una conexión falsa
-  que registra las sentencias ejecutadas.
+La carpeta `./copias` es la misma que usa el stack real: el test falla si ya hay copia de hoy y borra las que
+hace.
 
-### Pipeline y programador
+## Normas
 
-- `tests/pipeline/test_scheduler.py` usa un reloj falso y un `dormir` inyectado
-  para avanzar el tiempo sin esperas reales, y comprueba orden de tareas,
-  recuperación ante fallos y parada.
-- Los tests de capturas simulan la API con `respx` y usan `DryRunStorage` o
-  `tmp_path` para los snapshots.
-
-### Servidor MCP
-
-- `tests/servidor_mcp/` conecta el `Client` del SDK directamente al servidor, sin red, y simula la API
-  con `respx`. Se comprueba lo que lee el agente, también en los errores.
-
-### Frontend
-
-- Tests con vitest y Testing Library; evitar `any` para que eslint y tsc pasen.
-
-## Reglas
-
-### Nomenclatura
-
-- `test_<funcionalidad>_<escenario>`
-- Docstring en español con formato **Given / When / Then**:
-  `"""Given: ... When: ... Then: ..."""`
-
-### Organización
-
-- 1 archivo de test por módulo (`tests/storage/test_supabase_client.py`).
-- Grupos con `# region` / `# endregion`.
-- Tests independientes: no depender del orden ni compartir estado.
-
-### Cobertura
-
-- **Código nuevo**: mínimo 80%.
-- **Código modificado**: mínimo 60%.
-- Ejecutar `uv run pytest tests/ --cov=src`.
-
-### Casos obligatorios
-
-- Validar inputs límite, vacíos y malformados.
-- Errores de red (404, timeout, JSON inválido) y reintentos.
-- No hacer peticiones reales en tests: todo el I/O (httpx, Supabase, PostgreSQL)
-  va mockeado. Hay dos excepciones, que se omiten sin su variable de entorno y la CI siempre
-  ejecuta. `tests/storage/` prueba las migraciones (funciones, RLS y privilegios) y los datos de
-  ejemplo contra un PostgreSQL desechable:
-
-  ```bash
-  docker run -d --rm --name ot-test-pg -e POSTGRES_PASSWORD=test \
-      -p 127.0.0.1:55432:5432 postgres:17-alpine
-  TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/postgres \
-      uv run pytest tests/storage
-  ```
-
-  `tests/despliegue/` prueba el stack de `compose.yaml` ya levantado. Escribe y restaura la base:
-  usa siempre un proyecto aparte, con su propio `.env` y otros puertos. Con datos se niega a
-  ejecutarse.
-
-  ```bash
-  python3 -m src.env --salida /tmp/prueba.env
-  sed -i 's/^FRONTEND_PORT=.*/FRONTEND_PORT=18080/; s/^API_PORT=.*/API_PORT=18000/' /tmp/prueba.env
-  export COMPOSE_PROJECT_NAME=ot-prueba COMPOSE_ENV_FILES=/tmp/prueba.env \
-      EJECUTAR_AL_ARRANCAR=false CAPTURAS_REPO=
-  docker compose up -d --build
-  TEST_STACK_ENV=/tmp/prueba.env uv run pytest tests/despliegue
-  docker compose down -v
-  ```
-
-  La carpeta `./copias` es la misma que usa el stack real: el test falla si ya hay copia de hoy y
-  borra las que hace.
-- Fechas del frontend: vitest corre en `Europe/Madrid`; en UTC los errores de
-  conversión de zona no se ven.
-- Usar `tmp_path` para ficheros y nunca escribir en `data/`.
+- El nombre dice qué se comprueba y la docstring, en qué caso:
+  `"""Given: un feed vacío. When: se aplica. Then: no cambia ningún retraso."""`
+- Se prueba el resultado que ve alguien (lo que queda en la base, lo que lee un agente, lo que sale en la
+  página), no qué función llama a cuál.
+- Un fallo corregido deja un test que lo habría visto.
+- Nada sale a internet. `respx` hace de Renfe y de GitHub, y `create_autospec(Almacen)`, de la base cuando lo
+  que se prueba es otra cosa.
+- Los archivos, en `tmp_path`; nunca en `data/`.
+- Sin esperas: los reintentos no aguardan y el tiempo se simula.
+- Los del frontend corren en `Europe/Madrid`: en UTC no se verían los errores al convertir fechas.

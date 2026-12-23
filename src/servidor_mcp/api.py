@@ -17,12 +17,10 @@ import httpx
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel
 
+from src.config import FILAS_POR_PAGINA
 from src.models import Parada, Ruta
 
 logger = logging.getLogger(__name__)
-
-#: Filas que da PostgREST como mucho en cada respuesta (`PGRST_DB_MAX_ROWS`).
-FILAS_POR_PAGINA = 1000
 
 #: Las rutas solo cambian al cargar el GTFS, una vez al día.
 SEGUNDOS_CATALOGO = 600
@@ -151,6 +149,11 @@ class ApiPublica:
     """
 
     def __init__(self, http: httpx.AsyncClient) -> None:
+        """Prepara las consultas.
+
+        Args:
+            http: Cliente con la dirección de la API pública.
+        """
         self._http: httpx.AsyncClient = http
         self._catalogo: Catalogo | None = None
         self._catalogo_leido: float = 0
@@ -159,7 +162,7 @@ class ApiPublica:
         """Hace un GET.
 
         Raises:
-            ToolError: Si se ha pasado del límite o la API no responde, con qué puede hacer el agente.
+            ToolError: Si se ha pasado del límite o la API no responde, con lo que puede hacer.
         """
         cabeceras = {"X-Real-IP": visitante} if visitante else None
         try:
@@ -170,8 +173,8 @@ class ApiPublica:
         except httpx.HTTPError as error:
             logger.exception("Fallo al leer %s", ruta)
             raise ToolError(
-                "Open Tren no ha podido leer los datos. Prueba con un periodo más corto o dentro de "
-                + "un minuto."
+                "Open Tren no ha podido leer los datos. Prueba con un periodo más corto o dentro "
+                + "de un minuto."
             ) from error
         return respuesta.content
 

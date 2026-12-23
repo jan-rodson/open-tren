@@ -1,1 +1,1 @@
-"""Tests básicos para el proyecto."""
+"""Tests de Open Tren."""

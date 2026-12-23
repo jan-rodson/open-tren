@@ -124,7 +124,6 @@ def test_desde_fuera_solo_se_lee_aunque_se_tenga_la_clave(
     assert publica.get("/rest/v1/rutas?route_id=eq.prueba").json()[0]["route_id"] == "prueba"
 
 
-@pytest.mark.asyncio
 async def test_un_agente_consulta_por_la_puerta_publica(
     publica: httpx.Client, interna: httpx.Client
 ):

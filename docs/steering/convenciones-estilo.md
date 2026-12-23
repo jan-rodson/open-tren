@@ -1,178 +1,66 @@
-# Steering: Convenciones de Código
+# Convenciones de código
 
-Guía detallada de convenciones y estilo para Open Tren.
+Lo que ya comprueban las herramientas no se repite aquí. `make check` pasa ruff (formato, imports, nombres y
+docstrings), basedpyright en modo estricto, tsc y eslint; sus reglas están en `pyproject.toml` y en
+`frontend/`.
 
 ## Idioma
 
-- **Todo en español**: código, docstrings, comentarios, nombres de variables
-- Ejemplos de commits: `"feat(fetchers): add retry logic"`, `"fix(tests): correct timeout"`
+Todo en español: código, comentarios, docstrings, textos de la web, commits, PR y documentación. Se quedan
+como son los nombres que pone otro: los campos del GTFS (`trip_id`, `route_id`), los de una librería
+(`useQuery`) y los prefijos de [Conventional Commits](https://www.conventionalcommits.org/es/).
 
-## Estilo
-
-- **Line length**: 100 caracteres
-- **Python target**: 3.12+ (usar sintaxis moderna: `str | None`, match/case)
-- **Linter**: ruff
-- **Type checker**: basedpyright (modo estricto para `src/`)
-
-## Nomenclatura
-
-```python
-# Clases: PascalCase
-class BaseFetcher(ABC, Generic[T]):
-class GtfsRtFetcher(BaseFetcher[dict[str, Any]]):
-
-# Funciones/variables: snake_case
-async def fetch(self) -> FetcherResult[dict[str, Any]]:
-    timestamp_captura = datetime.now(UTC)
-
-# Constantes: UPPER_SNAKE_CASE
-GTFS_RT_URL: str = "https://..."
-DEFAULT_TIMEOUT: float = 30.0
+```
+feat(mapa): enseñar la próxima parada
+fix(ingesta): no perder el último tren del día
 ```
 
-## Type Hints (Obligatorios)
+## En general
+
+- El código dice **qué** hace; un comentario solo dice **por qué**, si no se ve.
+- Nada «por si acaso»: ni opciones que nadie cambia, ni capas con una sola implementación, ni código que no
+  se usa.
+- Un atajo con un límite conocido se marca: `atajo: <el límite>, <cuándo cambiarlo>`.
+- **Lo que no se sabe es nulo, nunca 0.** Un retraso 0 quiere decir puntual (ADR-016).
+
+## Python
+
+- Funciones antes que clases. Una clase, solo si guarda algo entre llamadas (`Almacen`, `ApiPublica`).
+- Lo que llega de fuera se valida al leerlo, con los modelos de `src/models.py`. A partir de ahí ya se da por
+  bueno.
+- Toda descarga, con `descargar()`: pone la espera máxima, los reintentos y el `User-Agent`.
+- Un ajuste solo es una variable de entorno si cambia de una instalación a otra. Si no, es una constante, en su
+  módulo o en `src/config.py` si la comparten varios.
+- Las variables de entorno se leen en `main()` y se pasan como argumentos.
+- La ingesta es síncrona: sus tareas van de una en una. El servidor MCP usa `async` porque atiende a varios
+  visitantes a la vez.
+- Un error se captura donde se puede hacer algo con él. En el resto, se deja pasar.
 
 ```python
-# Genéricos explícitos
-async def fetch(self) -> FetcherResult[dict[str, Any]]:
+def elegir_gtfs(archivos: Iterable[Path], dia: date) -> Path:
+    """GTFS vigente un día: el último publicado hasta entonces o, si no hay, el más antiguo.
 
-# TypeVars bien definidos
-T = TypeVar("T", bytes, dict[str, Any], list[Any])
+    Args:
+        archivos: ZIP con la fecha de descarga en el nombre (`google_transit_20260217_….zip`).
+        dia: Día de servicio.
 
-# Evitar Any cuando sea posible
-def save_snapshot(
-    data: dict[str, Any] | list[Any],  # ✅ Bien
-) -> Path:
-
-# No usar
-def save_snapshot(data: dict | list) -> Path:  # ❌ Muy genérico
+    Raises:
+        ValueError: Si alguno no lleva la fecha en el nombre.
+    """
 ```
 
-## Decoradores
+## SQL
 
-### @override
+- El esquema solo cambia con una migración nueva en `supabase/migrations/`. Las aplicadas no se tocan.
+- Toda función que escriba lleva `revoke execute … from public, anon, authenticated`.
+- Una tabla nueva necesita RLS, su política de lectura y entrar en la copia diaria
+  (`src/storage/historico.py`); un test avisa si falta.
 
-Usar `@override` para marcar métodos que sobrescriben métodos de clases base:
+## Frontend
 
-```python
-from typing import override
-
-@override
-async def fetch(self) -> FetcherResult[dict[str, Any]]:
-    return await self._http_get(self.url)
-```
-
-Mejora legibilidad y permite verificación estática con type checkers.
-
-## Type Assertions
-
-Usar `cast()` cuando el type checker no puede inferir el tipo correcto:
-
-```python
-from typing import cast
-
-# En fetchers donde response.json() retorna dict[str, Any]
-data = cast(dict[str, Any], response.json())
-```
-
-**Preferible:** Definir tipos específicos (TypedDict, type aliases) en lugar de depender de `cast()` frecuentemente.
-
-## Docstrings
-
-Obligatorias para módulos, clases y métodos públicos:
-
-```python
-"""Fetcher para datos de tiempo real GTFS-RT de Renfe."""
-
-class GtfsRtFetcher(BaseFetcher[dict[str, Any]]):
-    """Fetcher para el feed GTFS-RT de Renfe."""
-
-    async def fetch(self) -> FetcherResult[dict[str, Any]]:
-        """
-        Obtiene el feed GTFS-RT de Renfe.
-
-        Returns:
-            FetcherResult con el JSON parseado y timestamp de captura.
-
-        Raises:
-            FetcherError: Si hay error al obtener los datos.
-        """
-```
-
-## Async/Await
-
-- Usar `async/await` para todas las operaciones I/O
-- Los fetchers deben ser context managers: `async with GtfsRtFetcher() as fetcher:`
-- Cerrar recursos en `__aexit__`
-
-## Imports
-
-```python
-# Orden: stdlib, third-party, local
-import json
-from datetime import UTC, datetime
-
-import httpx
-from tenacity import retry
-
-from src.config import GTFS_RT_URL
-from src.fetchers.base import BaseFetcher
-```
-
-## Patrones a Seguir
-
-### Fetcher nuevo
-
-```python
-class MiFetcher(BaseFetcher[TipoDato]):
-    """Docstring obligatoria."""
-
-    async def fetch(self) -> FetcherResult[TipoDato]:
-        """Docstring obligatoria."""
-        response = await self._http_get(self.url)
-        data = self._procesar(response)
-        return FetcherResult(
-            data=data,
-            timestamp=datetime.now(UTC),
-            url=str(response.url),
-            status_code=response.status_code,
-        )
-```
-
-### Testing
-
-```python
-@pytest.mark.asyncio
-async def test_mi_fetcher():
-    """Test descriptivo."""
-    with respx.mock:
-        respx.get(URL).mock(return_value=httpx.Response(200, json={}))
-        async with MiFetcher() as fetcher:
-            result = await fetcher.fetch()
-            assert result.data == {}
-```
-
-## Anti-patrones
-
-❌ No hacer:
-
-- Usar `requests` en lugar de `httpx`
-- Síncrono en lugar de async
-- Ignorar type hints
-- Mutar objetos `frozen=True`
-- Hardcodear URLs (usar `src/config.py`)
-
-
-## Frontend (TypeScript / React)
-
-- **Idioma**: textos de interfaz, comentarios y nombres de tests en español.
-- **Tipos**: evitar `any`; usar los tipos de `src/integrations/supabase/types.ts`
-  o interfaces locales. `npm run typecheck` (tsc) y `npm run lint` (eslint)
-  deben pasar sin errores.
-- **Configuración**: leer Supabase solo a través de
-  `src/integrations/supabase/client.ts` (soporta `window.__ENV__` en runtime y
-  `import.meta.env` en desarrollo). No hardcodear URLs ni claves.
-- **Dependencias**: usar `npm` y `package-lock.json` (no añadir otro lockfile).
-- **Funcionalidades retiradas**: no reintroducir chat con IA, importación CSV ni
-  informes en PDF sin actualizar antes este steering y las decisiones.
-- **Tests**: vitest en `src/**/*.test.ts(x)` (`npm test`).
+- Sin `any`: los tipos de los datos están en `src/integrations/supabase/types.ts`.
+- La API se consulta solo a través de `src/integrations/supabase/client.ts`. Ni direcciones ni claves en el
+  código. Las funciones se piden con `{ get: true }`, para que nginx pueda guardar la respuesta.
+- Dependencias con `npm` y `package-lock.json`.
+- No se vuelven a añadir el chat con IA, la importación de CSV ni los informes en PDF sin cambiar antes las
+  [decisiones](decisiones.md).

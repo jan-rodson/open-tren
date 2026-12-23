@@ -22,44 +22,9 @@ Architecture Decision Records para Open Tren.
 
 ---
 
-## ADR-002: Fetchers con tipos genéricos
+## ADR-002 y ADR-003: Clases para descargar
 
-**Contexto**: `FetcherResult.data` tenía tipo `bytes | dict | list`, causando errores LSP.
-
-**Decisión**: Usar `FetcherResult[T]` con `TypeVar`.
-
-**Implementación**:
-
-```python
-T = TypeVar("T", bytes, dict[str, Any], list[Any])
-
-@dataclass(frozen=True)
-class FetcherResult(Generic[T]):
-    data: T
-
-class GtfsRtFetcher(BaseFetcher[dict[str, Any]]):
-    async def fetch(self) -> FetcherResult[dict[str, Any]]: ...
-```
-
-**Ventajas**:
-
-- Type safety en tiempo de compilación
-- basedpyright detecta errores de tipo
-- Cada fetcher expone su tipo concreto
-
----
-
-## ADR-003: Cada fetcher crea su propio FetcherResult
-
-**Contexto**: El método `FetcherResult.from_response()` causaba problemas de tipos.
-
-**Decisión**: Cada fetcher crea directamente el `FetcherResult` en su método `fetch()`.
-
-**Ventajas**:
-
-- Control total sobre el tipo de datos
-- Sin métodos helper genéricos problemáticos
-- Más explícito y claro
+**Retirados por el ADR-023**: una función, `descargar()`, hace lo mismo que aquellas clases.
 
 ---
 
@@ -69,15 +34,6 @@ class GtfsRtFetcher(BaseFetcher[dict[str, Any]]):
 
 **Decisión**: Usar basedpyright con modo estricto en `src/`.
 
-**Configuración**:
-
-```toml
-[tool.pyright]
-include = ["src", "tests", "scripts"]
-pythonVersion = "3.12"
-typeCheckingMode = "strict"
-```
-
 Los tests y scripts tienen reglas más laxas (ver `pyproject.toml`).
 
 **Fecha**: 15 de febrero de 2026
@@ -86,25 +42,7 @@ Los tests y scripts tienen reglas más laxas (ver `pyproject.toml`).
 
 ## ADR-005: User-Agent como parámetro obligatorio
 
-**Contexto**: Los fetchers tenían `user_agent` opcional con valor por defecto hardcodeado en `__init__`, lo que creaba inconsistencias.
-
-**Decisión**: Hacer `user_agent` parámetro obligatorio en `__init__` de `BaseFetcher`.
-
-**Justificación**:
-
-- Evita hardcoding del user agent en múltiples lugares
-- Permite testing con user agents específicos (fixture `test_user_agent`)
-- Facilita cambios globales del user agent desde `src/config.py`
-- Promueve consistencia con buenas prácticas de configuración externa
-
-**Consecuencias**:
-
-- Todos los fetchers requieren `user_agent` explícito al instanciarse
-- Scripts deben importar `DEFAULT_USER_AGENT` de `config.py`
-- Tests usan fixture `test_user_agent` para aislamiento
-
-**Fecha**: 15 de febrero de 2026
-**Commit**: a605553
+**Retirado por el ADR-023**: solo hay un sitio que descarga, y ahí está puesto.
 
 ---
 
@@ -149,7 +87,7 @@ configuración del frontend se inyecta en tiempo de ejecución como `/env.js`
 - `docker compose up -d` levanta front, ingesta, base y API sin pasos manuales.
 - Las migraciones (`supabase/migrations/*.sql`) se aplican solas en el servicio
   `migrate` y se registran en `supabase_migrations.schema_migrations`.
-- Las claves del `.env` se generan con `scripts/gen_env.py`; no se commitean.
+- Las claves del `.env` se generan con `make gen-env`; no se commitean.
 - El entorno local ya no depende de un proyecto externo.
 
 **Fecha**: 21 de diciembre de 2026
@@ -299,8 +237,6 @@ durante el viaje. El feed informa únicamente de la próxima parada de cada tren
   snapshots en disco siguen siendo cada 15 minutos.
 - Con capturas tan seguidas, dos ausencias ya no prueban nada: la segunda tiene que
   llegar al menos 10 minutos después de la primera para poner el retraso a 0.
-- `INTERVALO_TIEMPO_REAL_SEGUNDOS` sustituye a `INTERVALO_TIEMPO_REAL_MINUTOS`, que se
-  ignora si sigue en un `.env` antiguo.
 
 **Consecuencias**:
 
@@ -375,7 +311,7 @@ capturas de febrero y marzo sin cargar, hechas con un workflow que se eliminó.
   el GTFS estático una vez por semana. No necesita secretos ni acceso a la base.
 - La ingesta consulta la rama cada hora y aplica las capturas de los últimos 7 días que no
   había aplicado: son los días cuya programación ya está cargada. Para huecos más largos
-  está `scripts/importar_capturas.py`.
+  está el comando `python -m src.pipeline.recuperacion`.
 - Las funciones SQL admiten capturas desordenadas. Si hay una observación posterior del
   mismo tren, la antigua solo completa el histórico.
 - Las capturas de febrero y marzo no dicen la próxima parada: se deduce del horario más el
@@ -487,7 +423,8 @@ podía escribir desde internet, y nada limitaba las consultas caras.
 - El puerto 80 de nginx es lo único que se publica en internet: la web y la API de solo lectura.
   Rechaza lo que no sea GET o HEAD y quita `Authorization`, así que PostgREST atiende siempre como
   `anon`. Una clave de servicio filtrada no sirve de nada desde fuera.
-- La ingesta y las herramientas locales usan otro puerto, publicado solo en `127.0.0.1`.
+- La ingesta y las herramientas locales usan otro puerto, publicado solo en `127.0.0.1`. **(La ingesta ya
+  no: ADR-023.)**
 - Límite de peticiones por visitante y caché corta en nginx. Las funciones se piden por GET para que
   la caché sirva: la búsqueda de un mes baja de casi 1 s a 20 ms cuando alguien la acaba de hacer.
 - HTTPS con Caddy, en el mismo `compose.yaml` y activado por perfil: local y servidor solo se
@@ -669,5 +606,41 @@ pedir a Renfe.
 - Las tareas programadas se desactivan tras 60 días sin actividad en el repositorio.
 - Para rehacer un día, por ejemplo tras importar capturas suyas, hay que borrar su archivo de la release.
   La siguiente ejecución lo publica otra vez.
+
+**Fecha**: 23 de diciembre de 2026
+
+---
+
+## ADR-023: La ingesta escribe directamente en la base
+
+**Contexto**: La ingesta escribía por la API REST con una clave de servicio. Para eso nginx servía la API
+completa en un segundo puerto, y cada despliegue de la web cortaba la recogida uno o dos minutos. PostgREST
+cancelaba además a los 8 s cualquier escritura. Y leer el GTFS con gtfs-kit y pandas ocupaba más de la mitad de
+la memoria de un proceso que corre las 24 horas y se paga por uso.
+
+**Decisión**:
+
+- La ingesta se conecta a PostgreSQL con la misma dirección que las migraciones, `DATABASE_URL`, y llama a las
+  mismas funciones SQL que antes.
+- El GTFS se lee con la biblioteca estándar: son seis tablas en CSV dentro de un ZIP.
+- Todo es síncrono. Las tareas ya iban de una en una: `async` no aportaba nada.
+- Los intervalos son constantes del código. Como variables de entorno nadie los cambiaba, y con menos de una
+  captura por minuto se pierden paradas (ADR-012).
+- Se retiran los comandos para lanzar una captura a mano, porque el programador las lanza todas al arrancar, y
+  los datos de ejemplo, porque `make historico` carga días reales con sus fechas.
+
+**Alternativas**:
+
+- Un usuario de la base solo para la ingesta: podría hacer menos, pero es otra contraseña que crear y cuidar
+  en cada instalación, y el proceso no atiende a nadie de fuera. En Railway ya llevaba la de `postgres`
+  (ADR-021).
+
+**Consecuencias**:
+
+- Publicar la web ya no interrumpe la recogida.
+- La imagen baja de 875 a 288 MB, y las librerías de Python, de 83 a 50. El contenedor usa de 70 a 82 MB de
+  memoria en vez de 100, y ya no llega a 200 al cargar los horarios.
+- Los datos no cambian. Comprobado antes de fusionarlo: con dos días de capturas de marzo, los 1.231 trenes,
+  sus 2.777 observaciones y sus 11.596 paradas salen iguales que con el código anterior.
 
 **Fecha**: 23 de diciembre de 2026

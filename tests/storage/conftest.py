@@ -1,7 +1,7 @@
 """Base de datos temporal para los tests que necesitan un PostgreSQL real.
 
-Usa `TEST_DATABASE_URL`, con un usuario que pueda crear bases y roles; sin ella esos tests se omiten.
-Cada ejecución crea su propia base y la borra al terminar.
+Usa `TEST_DATABASE_URL`, con un usuario que pueda crear bases y roles; sin ella esos tests se
+omiten. Cada ejecución crea su propia base y la borra al terminar.
 """
 
 import os

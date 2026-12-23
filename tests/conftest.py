@@ -1,93 +1,57 @@
-"""Configuración de pytest para tests asíncronos."""
+"""Fixtures que comparten varias carpetas."""
 
+import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from tenacity import wait_none
 
-pytest_plugins = ["pytest_asyncio"]
+from src.descargas import descargar
 
-
-@pytest.fixture
-def test_user_agent() -> str:
-    """User agent para tests."""
-    return "TestAgent/1.0"
-
-
-@pytest.fixture
-def sample_gtfs_rt_response() -> dict[str, object]:
-    """Datos de ejemplo del feed GTFS-RT."""
-    return {
-        "header": {
-            "gtfs_realtime_version": "2.0",
-            "timestamp": "1739000000",
-        },
-        "entity": [
-            {
-                "id": "12345",
-                "trip_update": {
-                    "trip": {"trip_id": "AVE_3142"},
-                    "stop_time_update": [{"stop_id": "MAD", "departure": {"time": "1739000100"}}],
-                },
-            }
-        ],
-    }
-
-
-@pytest.fixture
-def sample_avisos_response() -> list[object]:
-    """Datos de ejemplo del feed de avisos."""
-    return [
-        {
-            "id": "aviso1",
-            "type": "INCIDENCIA",
-            "title": "Incidencia en línea Madrid-Barcelona",
-            "description": "Obras en vía...",
-            "affectedLines": ["Madrid-Barcelona"],
-            "startDate": "2025-02-01",
-            "endDate": "2025-02-15",
-        }
-    ]
-
-
-@pytest.fixture
-def gtfs_static_files(tmp_path: Path) -> Path:
-    """Directorio temporal con archivos GTFS válidos."""
-    gtfs_dir = tmp_path / "gtfs"
-    gtfs_dir.mkdir()
-
-    (gtfs_dir / "trips.txt").write_text(
-        "trip_id,service_id,route_id\n"
-        "T0019012026-02-19,1,R1\n"
-        "T56012026-02-19,1,R2\n"
-        "T0019022026-02-19,1,R1\n"
-    )
-
-    # La fecha del trip_id es solo el inicio del calendario: circulan el 19 y el 20.
-    (gtfs_dir / "calendar.txt").write_text(
+#: GTFS pequeño: dos trenes que circulan el jueves 19 y el viernes 20 de febrero de 2026. Como en el
+#: de Renfe, la fecha del `trip_id` es el inicio del calendario y sobran espacios al final.
+TABLAS_GTFS = {
+    "calendar": (
         "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
         "1,1,1,1,1,1,0,0,20260219,20260222\n"
-    )
+    ),
+    "calendar_dates": "service_id,date,exception_type\n",
+    "routes": "route_id,route_short_name\nR1,AVE   \nR2,ALVIA \n\n",
+    "stops": (
+        "stop_id,stop_name,stop_lat,stop_lon   \n"
+        '04040,"Zaragoza, Delicias",41.658,-0.911   \n'
+        "17000,Madrid Chamartín,40.472,-3.682   \n"
+        "71801,Barcelona Sants,41.379,2.140   \n"
+    ),
+    "trips": "route_id,service_id,trip_id\nR2,1,0060112026-02-19\nR1,1,0019012026-02-19\n",
+    "stop_times": (
+        "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+        "0019012026-02-19,10:30:00,10:30:00,71801,10\n"
+        "0019012026-02-19,8:00:00,8:00:00,17000,1\n"
+        "0019012026-02-19,09:15:00,09:17:00,04040,2\n"
+        "0060112026-02-19,23:00:00,23:00:00,71801,1\n"
+        "0060112026-02-19,25:10:00,25:10:00,04040,2\n"
+    ),
+}
 
-    (gtfs_dir / "stops.txt").write_text(
-        "stop_id,stop_name,stop_lat,stop_lon\n"
-        "17000,Madrid Atocha,40.398,-3.693\n"
-        "08001,Barcelona Sants,41.379,2.140\n"
-        "50012,Zaragoza Delicias,41.639,-0.900\n"
-    )
 
-    (gtfs_dir / "routes.txt").write_text("route_id,route_short_name\nR1,AVE\nR2,AVE\n")
+@pytest.fixture
+def crear_gtfs(tmp_path: Path) -> Callable[..., Path]:
+    """Crea un GTFS pequeño. Los argumentos sustituyen sus tablas; una tabla `None` no está."""
 
-    (gtfs_dir / "stop_times.txt").write_text(
-        "trip_id,stop_id,stop_sequence,arrival_time,departure_time\n"
-        "T0019012026-02-19,17000,1,08:00:00,08:00:00\n"
-        "T0019012026-02-19,08001,2,10:30:00,10:35:00\n"
-        "T0019012026-02-19,50012,3,12:00:00,12:00:00\n"
-        "T56012026-02-19,17000,1,14:00:00,14:00:00\n"
-        "T56012026-02-19,50012,2,16:30:00,16:35:00\n"
-        "T56012026-02-19,08001,3,18:00:00,18:00:00\n"
-        "T0019022026-02-19,17000,1,20:00:00,20:00:00\n"
-        "T0019022026-02-19,08001,2,22:30:00,22:35:00\n"
-        "T0019022026-02-19,50012,3,00:00:00,00:00:00\n"
-    )
+    def crear(nombre: str = "google_transit_20260219_010000.zip", **tablas: str | None) -> Path:
+        ruta = tmp_path / nombre
+        with zipfile.ZipFile(ruta, "w") as archivo:
+            for tabla, contenido in (TABLAS_GTFS | tablas).items():
+                if contenido is not None:
+                    archivo.writestr(f"{tabla}.txt", contenido)
+        return ruta
 
-    return gtfs_dir
+    return crear
+
+
+@pytest.fixture(autouse=True)
+def sin_esperas(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Las descargas se reintentan sin esperar."""
+    monkeypatch.setattr(descargar.retry, "wait", wait_none())

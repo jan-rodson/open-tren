@@ -49,14 +49,11 @@ export default defineRailway(() => {
 
   const ingest = service("ingest", {
     source: repo(),
-    build: alCambiar(...python, "/scripts/**", "/supabase/**"),
+    build: alCambiar(...python, "/supabase/**"),
     preDeploy: "python -m src.storage.migrations",
     replicas,
     env: {
-      SUPABASE_URL: "http://front.railway.internal:8000",
-      SUPABASE_KEY: preserve(),
       DATABASE_URL: "postgresql://postgres:${{db.POSTGRES_PASSWORD}}@db.railway.internal:5432/postgres",
-      EJECUTAR_AL_ARRANCAR: "true",
       CAPTURAS_REPO: "jan-rodson/open-tren",
     },
   });

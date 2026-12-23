@@ -84,7 +84,7 @@ def test_nodos_cercanos_acepta_todas_las_vias_de_la_estacion():
 
 
 def test_simplificar_quita_solo_los_puntos_alineados():
-    """Given: un punto casi alineado con sus vecinos y otro lejos. When: se simplifica. Then: cae el primero."""
+    """Given: un punto casi alineado y otro lejos. When: se simplifica. Then: cae el primero."""
     puntos: list[Punto] = [(40.0, -3.0), (40.02501, -2.95), (40.05, -2.9), (40.0, -2.8)]
 
     assert simplificar(puntos, 25) == [puntos[0], puntos[2], puntos[3]]

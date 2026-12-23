@@ -1,8 +1,7 @@
-# Solo hace falta lo que copia el Dockerfile de la ingesta.
+# Solo hace falta lo que copia el Dockerfile de Python.
 *
 !pyproject.toml
 !uv.lock
 !src
-!scripts
 !supabase
 **/__pycache__

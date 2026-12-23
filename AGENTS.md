@@ -34,22 +34,16 @@ cd frontend && npm run build            # build de producción
 make check                              # Todo lo anterior
 make up                                 # Levantar el stack completo
 make gen-env                            # Crear .env con claves generadas
-make ejemplo                            # Cargar datos de ejemplo en una base nueva
 make historico                          # Cargar los días publicados en GitHub que falten
 make psql                               # Consola SQL de la base
 make copia                              # Copia de la base en ./copias (make restaurar COPIA=...)
 
-# Ejecución manual de la ingesta (requiere .env)
-uv run python scripts/procesar_tiempo_real.py
-uv run python scripts/capturar_avisos.py
-uv run python scripts/procesar_gtfs_static.py
-uv run python scripts/ingestar.py        # Programador (contenedor ingest)
-uv run python scripts/importar_capturas.py data/rt --gtfs <zips>  # Cargar un histórico
-docker compose run --rm --build migrate  # Aplicar migraciones (make up ya lo hace)
+# Sueltos
+docker compose run --rm --build migrate     # Aplicar migraciones (make up ya lo hace)
 uv run python -m src.servidor_mcp.servidor  # Servidor MCP en el puerto 8000 (API_URL)
 
 # Regenerar los trazados del mapa (descarga 1,5 GB de OpenStreetMap)
-uv run --with osmium python scripts/generar_trazados.py --gtfs <zip o carpeta>
+uv run --with osmium python -m scripts.generar_trazados --gtfs <zips>
 ```
 
 ## Estructura Rápida
@@ -57,7 +51,7 @@ uv run --with osmium python scripts/generar_trazados.py --gtfs <zip o carpeta>
 ```
 open-tren/
 ├── compose.yaml          # Stack completo: front, ingesta, base, MCP, copias y HTTPS
-├── Dockerfile            # Imagen Python (ingesta y migraciones)
+├── Dockerfile            # Imagen Python (ingesta, migraciones y servidor MCP)
 ├── .env.example          # Plantilla de variables del compose
 ├── frontend/             # Dashboard React/Vite
 │   ├── Dockerfile        # Build Node + nginx
@@ -65,32 +59,25 @@ open-tren/
 │   └── docker-entrypoint.d/40-envjs.sh  # Inyecta window.__ENV__
 ├── supabase/
 │   ├── config.toml
-│   ├── migrations/       # Esquema versionado
-│   └── ejemplo/          # Semana de datos de ejemplo (make ejemplo)
+│   └── migrations/       # Esquema versionado
 ├── .railway/             # Servicios en Railway
 ├── deploy/
 │   ├── Caddyfile         # HTTPS en el servidor (perfil `produccion`)
 │   ├── copias/           # Copia diaria de la base, local y externa, y restauración
 │   └── supabase/         # Contraseña del rol de PostgREST e imagen de la base para Railway
-├── scripts/              # Entry points ejecutables
-│   ├── gen_env.py
-│   ├── ingestar.py
-│   ├── procesar_tiempo_real.py
-│   ├── capturar_avisos.py
-│   ├── procesar_gtfs_static.py
-│   ├── importar_capturas.py
+├── scripts/
 │   ├── capturar_en_nube.sh  # Lo ejecuta GitHub Actions (captura.yml)
-│   └── generar_trazados.py
+│   └── generar_trazados.py  # Líneas del mapa, a mano cuando cambian
 ├── src/
-│   ├── config.py         # URLs, rutas y carga de .env
+│   ├── config.py         # Direcciones y ajustes compartidos
 │   ├── env.py            # Generación de .env con claves aleatorias
-│   ├── fetchers/         # Clientes HTTP async de Renfe
-│   ├── models/           # Modelos Pydantic
-│   ├── processors/       # Parseo (GTFS-RT, posiciones, GTFS, trip_id) y trazados
-│   ├── pipeline/         # Capturas, programador periódico y recuperación de huecos
+│   ├── descargas.py      # descargar(): toda petición HTTP de la ingesta
+│   ├── models.py         # Modelos Pydantic de lo que llega de Renfe
+│   ├── processors/       # Lectura del GTFS, de los feeds en vivo y de los trazados
+│   ├── pipeline/         # Capturas, programador (contenedor ingest) y recuperación de huecos
 │   ├── servidor_mcp/     # Consulta de los datos desde agentes, en /mcp
-│   └── storage/          # Snapshots, migraciones, datos de ejemplo, histórico publicado y cliente Supabase
-├── tests/                # pytest (fetchers, processors, pipeline, storage, servidor_mcp, despliegue...)
+│   └── storage/          # Escritura en la base, migraciones e histórico publicado
+├── tests/                # pytest, con las mismas carpetas que src/ más despliegue/
 ├── docs/
 │   ├── despliegue.md     # Guía para publicarlo en un servidor
 │   ├── railway.md        # Cómo está publicado en Railway
@@ -107,16 +94,14 @@ open-tren/
 - **Steering obligatorio** en todo código nuevo (ver abajo).
 - **Tipado estricto** en `src/` (basedpyright). `tests/` y `scripts/` son más laxos.
 - **Nunca commitear secretos**: `.env` está ignorado; `.env.example` solo lleva
-  marcadores `cambiar` que `scripts/gen_env.py` rellena.
+  marcadores `cambiar` que `make gen-env` rellena.
 - **Esquema solo con migraciones** en `supabase/migrations/`. No editar la base
-  a mano para cambios que deban persistir. Si una migración cambia tablas de `supabase/ejemplo/`, hay que
-  rehacer esos datos (`src/storage/ejemplo.py`). Una tabla nueva hay que añadirla a la copia diaria
+  a mano para cambios que deban persistir. Una tabla nueva hay que añadirla a la copia diaria
   (`src/storage/historico.py`); ver ADR-022.
 - **Seguridad de la base**: RLS activo; lectura pública con `anon` para todas
-  las tablas; sin políticas de escritura. Solo `service_role` escribe y ejecuta las
-  funciones de la ingesta (`cargar_dia`, `actualizar_delays`,
-  `reiniciar_delays_ausentes`, `actualizar_posiciones`, `agrupar_numeros` y
-  `calcular_retrasos`).
+  las tablas; sin políticas de escritura. La ingesta escribe directamente en PostgreSQL (ADR-023). Sus
+  funciones (`cargar_dia`, `actualizar_delays`, `reiniciar_delays_ausentes`, `actualizar_posiciones`,
+  `agrupar_numeros` y `calcular_retrasos`) están cerradas a `anon`.
 - **Lo público pasa por nginx**: el puerto 80 de `front` es lo único que se abre a internet (a
   través de Caddy o del proxy de Railway) y solo deja leer. No publicar otros puertos fuera de `127.0.0.1` ni añadir
   escrituras a la API pública; ver ADR-018. Las consultas nuevas del frontend a funciones van con

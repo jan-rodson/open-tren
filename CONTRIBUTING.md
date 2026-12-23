@@ -11,25 +11,14 @@ Requisitos: Docker con Compose v2 y Python 3.
 git clone https://github.com/jan-rodson/open-tren && cd open-tren
 make gen-env   # crea .env con tus propias claves
 make up        # levanta todo en http://localhost:8080
-make ejemplo   # opcional: una semana de datos
+make historico # opcional: los días anteriores
 ```
 
-`make down` lo para y `make reset-db` borra también los datos.
-
-## Datos de ejemplo
-
 Al arrancar, la ingesta descarga de Renfe los trenes de hoy y de los próximos días, y sus retrasos desde ese
-momento. Para ver la web con contenido sin esperar, `make ejemplo` carga una semana:
+momento. `make historico` añade los días publicados en las
+[releases](https://github.com/jan-rodson/open-tren/releases), para ver la web con contenido sin esperar.
 
-- **Son datos reales** de Renfe, del 23 de febrero al 1 de marzo de 2026: unos 9.900 trenes con sus paradas,
-  retrasos y cancelaciones.
-- **Las fechas no**: se mueven semanas enteras para que caigan en los últimos días, que es lo que enseña la
-  web. Sirven para probar, no para sacar conclusiones.
-- **Solo en una base nueva.** Si ya hay días anteriores a hoy, el comando no hace nada. Para empezar de cero:
-  `make reset-db && make up && make ejemplo`.
-
-Para analizar datos con sus fechas verdaderas, usa en su lugar `make historico`: descarga todos los días
-publicados en las [releases](https://github.com/jan-rodson/open-tren/releases).
+`make down` lo para y `make reset-db` borra también los datos.
 
 ## Hacer un cambio
 

@@ -11,7 +11,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/copia.yml
-      - src/fetchers/historico.py
+      - src/descargas.py
       - src/storage/historico.py
 
 permissions:
