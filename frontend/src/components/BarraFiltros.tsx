@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { clsx } from "clsx";
+import { subMonths } from "date-fns";
 import { CalendarIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { BOTON, FOCO } from "@/components/ui/clases";
@@ -61,6 +62,8 @@ export function BarraFiltros({ rutas, paradas, filtros, onCambio }: BarraFiltros
             onSelect={(rango) => cambiar({ fechaDesde: rango?.from, fechaHasta: rango?.to })}
             // El primer clic deja el periodo abierto: «Desde…».
             resetOnSelect
+            // El mes pasado y este: en el que viene aún no hay retrasos.
+            defaultMonth={subMonths(new Date(), 1)}
             numberOfMonths={2}
           />
         </PopoverContent>

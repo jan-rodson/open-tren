@@ -12,7 +12,7 @@ export function Cabecera({ onQuitarFiltros }: { onQuitarFiltros: () => void }) {
           </button>
         </h1>
         <p className="mt-1 text-xs uppercase text-muted-foreground sm:tracking-[0.2em]">
-          Puntualidad ferroviaria · Datos Renfe
+          Puntualidad ferroviaria
         </p>
       </div>
       <div className="flex items-center gap-5 text-sm text-muted-foreground">
