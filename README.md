@@ -169,15 +169,14 @@ una migración nueva; no edites la base a mano.
 
 ## Documentación
 
-- [Objetivo de la consolidación](./docs/goal-consolidacion.md)
 - [Publicar en un servidor](./docs/despliegue.md)
 - [Consultar desde un agente (MCP)](./docs/mcp.md)
 - [Arquitectura](./docs/steering/arquitectura.md)
 - [Decisiones técnicas](./docs/steering/decisiones.md)
 - [Convenciones de estilo](./docs/steering/convenciones-estilo.md)
 - [Testing](./docs/steering/testing.md)
-- [Fase 0: Exploración](./docs/fase-0-exploracion.md)
-- [Fase 1: Pipeline de Ingesta](./docs/fase-1-1-pipeline-ingestion.md)
+- [Pendiente](./TODO.md)
+- [Histórico](./docs/historico/): la consolidación, las primeras fases y el plan original
 
 ## Licencia
 

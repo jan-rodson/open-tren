@@ -90,8 +90,7 @@ class SupabaseStorage:
         self.key = key or os.environ.get("SUPABASE_KEY", "")
         if not self.url or not self.key:
             raise ValueError(
-                "Se requiere SUPABASE_URL y SUPABASE_KEY. Configúralas en el entorno "
-                "(o en .env.local) o pásalas como parámetros."
+                "Se requiere SUPABASE_URL y SUPABASE_KEY. Añádelas a .env como en .env.example."
             )
         self.client = create_client(self.url, self.key)
 
@@ -254,54 +253,6 @@ class SupabaseStorage:
         parametros = {"p_fecha": fecha.isoformat()}
         resultado = self.client.rpc("calcular_retrasos", parametros).execute()
         return cast(int | None, resultado.data) or 0
-
-    def obtener_por_filtros(
-        self,
-        fecha_desde: str,
-        fecha_hasta: str,
-        *,
-        tipo_servicio: str | None = None,
-        origen: str | None = None,
-        destino: str | None = None,
-        limite: int = 100,
-        offset: int = 0,
-    ) -> list[dict[str, Any]]:
-        """Obtiene circulaciones con su ruta entre dos fechas.
-
-        Args:
-            fecha_desde: Fecha inicial (YYYY-MM-DD), incluida.
-            fecha_hasta: Fecha final (YYYY-MM-DD), incluida.
-            tipo_servicio: Filtra por tipo de servicio exacto.
-            origen: Filtra por texto contenido en el nombre del origen.
-            destino: Filtra por texto contenido en el nombre del destino.
-            limite: Número máximo de filas.
-            offset: Fila a partir de la cual se devuelve (paginación).
-
-        Returns:
-            Lista de circulaciones; cada una lleva su ruta en la clave `rutas`.
-        """
-        consulta = (
-            self.client.table("circulaciones")
-            .select("*, rutas!inner(*)")
-            .gte("fecha", fecha_desde)
-            .lte("fecha", fecha_hasta)
-            # Los demás números de un tren no son otro tren.
-            .is_("principal", "null")
-        )
-        if tipo_servicio:
-            consulta = consulta.eq("rutas.tipo_servicio", tipo_servicio)
-        if origen:
-            consulta = consulta.ilike("rutas.origen_nombre", f"%{origen}%")
-        if destino:
-            consulta = consulta.ilike("rutas.destino_nombre", f"%{destino}%")
-
-        resultado = (
-            consulta.order("fecha")
-            .order("hora_salida")
-            .range(offset, offset + limite - 1)
-            .execute()
-        )
-        return cast(list[dict[str, Any]], resultado.data)
 
 
 class DryRunStorage:

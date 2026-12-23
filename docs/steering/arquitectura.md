@@ -91,8 +91,6 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
   - `actualizar_posiciones()` y `calcular_retrasos()` llaman a la RPC del mismo nombre.
   - `upsert_rutas()` / `upsert_paradas()` hacen upsert por lotes y
     `cargar_circulaciones()` llama a la RPC `cargar_dia` una vez por día.
-  - `obtener_por_filtros()` lee circulaciones con filtros de fecha, tipo de
-    servicio, origen y destino.
 - `migrations.py`: aplica `supabase/migrations/*.sql` en orden, registra las
   versiones en `supabase_migrations.schema_migrations` y es idempotente. Se
   ejecuta con `python -m src.storage.migrations`.
@@ -101,14 +99,14 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 
 - `ingestar.py`: programador de capturas (comando del contenedor `ingest`).
 - `procesar_tiempo_real.py`, `capturar_avisos.py`, `procesar_gtfs_static.py`:
-  ejecución manual de cada captura.
+  ejecución manual de cada captura. Escriben donde digan `SUPABASE_URL` y `SUPABASE_KEY`, que en el
+  `.env` generado son la API del propio equipo.
 - `importar_capturas.py`: carga en la base un histórico de capturas guardado en disco.
 - `capturar_en_nube.sh`: guarda una captura en la rama `capturas`. Lo ejecuta
   `.github/workflows/captura.yml`; no usa la base ni secretos.
 - `gen_env.py`: genera `.env`.
 - `generar_trazados.py`: crea `frontend/public/trazados.json`. Se ejecuta a mano
   cuando aparecen paradas o líneas nuevas; el resultado se versiona.
-- `analisis_patrones_trips.py`: utilidad de análisis.
 
 ### 7. Base de datos (`supabase/migrations/`)
 

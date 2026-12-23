@@ -330,6 +330,6 @@ dev = [
 
 ## 8. Referencias
 
-- [Fase 0: Exploración](../fase-0-exploracion.md)
-- [Plan de Implementación](../open-tren-implementation-proposal.md)
-- [TODO](../../../TODO.md)
+- [Fase 0: Exploración](./fase-0-exploracion.md)
+- [Plan de Implementación](./open-tren-implementation-proposal.md)
+- [TODO](../../TODO.md)

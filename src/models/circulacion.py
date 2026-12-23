@@ -1,7 +1,6 @@
-from datetime import date, datetime, time
-from decimal import Decimal
+from datetime import date, time
 
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel
 
 
 class Ruta(BaseModel):
@@ -54,32 +53,6 @@ class Viaje(BaseModel):
 
     # Paradas del recorrido, en orden
     horarios: tuple[Horario, ...] = ()
-
-    @computed_field
-    @property
-    def tiempo_trayecto_minutos(self) -> int:
-        """Calcula tiempo de trayecto en minutos."""
-        delta = datetime.combine(date.min, self.hora_llegada) - datetime.combine(
-            date.min, self.hora_salida
-        )
-        minutos = int(delta.total_seconds() / 60)
-        if minutos < 0:
-            minutos += 24 * 60
-        return minutos
-
-    @computed_field
-    @property
-    def delay_minutos(self) -> int:
-        """Retraso en minutos."""
-        return self.delay_segundos // 60
-
-    @computed_field
-    @property
-    def delay_pct_trayecto(self) -> Decimal:
-        """Porcentaje de retraso sobre el tiempo de trayecto."""
-        if self.tiempo_trayecto_minutos <= 0:
-            return Decimal("0")
-        return Decimal(self.delay_minutos) / Decimal(self.tiempo_trayecto_minutos) * 100
 
 
 class Posicion(BaseModel):

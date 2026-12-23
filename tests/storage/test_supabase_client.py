@@ -393,47 +393,6 @@ def test_actualizar_posiciones_vacio_borra_las_anteriores():
 
 # endregion
 
-# region Lectura
-
-
-def test_obtener_por_filtros_filtra_por_ruta_con_inner_join():
-    """Given: filtros de fecha y ruta. When: se consulta. Then: inner join y filtros en rutas."""
-    filas = [{"trip_id": "t", "rutas": {"route_id": "R1"}}]
-    storage, cliente = _storage(respuesta=filas)
-
-    resultado = storage.obtener_por_filtros(
-        "2026-02-01", "2026-02-28", tipo_servicio="AVE", origen="Madrid", destino="Sevilla"
-    )
-
-    assert resultado == filas
-    (llamada,) = cliente.llamadas
-    assert _paso(llamada, "select")[1] == ("*, rutas!inner(*)",)
-    assert _paso(llamada, "gte")[1] == ("fecha", "2026-02-01")
-    assert _paso(llamada, "lte")[1] == ("fecha", "2026-02-28")
-    assert _paso(llamada, "is_")[1] == ("principal", "null")
-    assert _paso(llamada, "eq")[1] == ("rutas.tipo_servicio", "AVE")
-    assert _paso(llamada, "ilike")[1] == ("rutas.origen_nombre", "%Madrid%")
-    assert [paso[1] for paso in llamada if paso[0] == "ilike"] == [
-        ("rutas.origen_nombre", "%Madrid%"),
-        ("rutas.destino_nombre", "%Sevilla%"),
-    ]
-    assert _paso(llamada, "range")[1] == (0, 99)
-
-
-def test_obtener_por_filtros_sin_filtros_de_ruta():
-    """Given: solo fechas. When: se consulta. Then: no hay eq ni ilike."""
-    storage, cliente = _storage(respuesta=[])
-
-    storage.obtener_por_filtros("2026-02-01", "2026-02-28", limite=10, offset=20)
-
-    nombres = [paso[0] for paso in cliente.llamadas[0]]
-    assert "eq" not in nombres
-    assert "ilike" not in nombres
-    assert _paso(cliente.llamadas[0], "range")[1] == (20, 29)
-
-
-# endregion
-
 # region Dry-run
 
 
