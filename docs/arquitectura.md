@@ -124,7 +124,8 @@ React, Vite y Tailwind, sin configuración: pide los datos a `/rest/v1/`, en su 
 
 - Una página: filtros, indicadores, mapa con la lista de trenes y gráficos. Todo sigue los mismos filtros.
 - El mapa y los gráficos se descargan aparte. Si uno falla, lo dice en su sitio.
-- El tren elegido va en la dirección (`?tren=…&fecha=…`), para poder enlazarlo.
+- Los filtros (`numero`, `origen`, `destino`, `desde`, `hasta` y `tipo`) y el tren elegido (`tren` y `fecha`)
+  van en la dirección, para poder compartir lo que se ve.
 - La metodología es otra página, `/metodologia`. Vite la hace al construir la web con
   `frontend/public/metodologia.md`, que también se sirve tal cual.
 - El pie está en `index.html`, para que se lea sin JavaScript (ADR-025).

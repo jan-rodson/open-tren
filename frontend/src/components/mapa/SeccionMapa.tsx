@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useDetalleTren, usePosiciones, useTrazados } from "@/hooks/use-mapa";
-import { elegirTren, useTrenElegido } from "@/hooks/use-tren-elegido";
+import { elegirTren, useTrenElegido } from "@/hooks/use-direccion";
 import { instanteMadrid, rangoConsulta, textoPeriodo } from "@/lib/fechas";
 import {
   posicionesRecientes,
