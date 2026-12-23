@@ -44,6 +44,7 @@ build/
 # Frontend
 frontend/node_modules/
 frontend/dist/
+.railway/node_modules/
 
 # Data files
 data/raw/*

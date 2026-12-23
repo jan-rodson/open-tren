@@ -224,6 +224,10 @@ Los dos puertos de `front` separan a quien visita de quien escribe (ADR-018):
 Los datos están en volúmenes con nombre: `docker compose down` los conserva y `down -v` los borra.
 La puesta en marcha en un servidor está en [`despliegue.md`](../despliegue.md).
 
+En Railway corren solo `db`, `rest`, `front` e `ingest`, descritos en `.railway/railway.ts` (ADR-021 y
+[`railway.md`](../railway.md)). Es la misma aplicación con otros nombres de red: `REST_HOST` y `MCP_HOST`
+le dicen a nginx dónde están los demás.
+
 ## Endpoints de Datos
 
 | Fuente        | URL                                                                                                                                                              | Formato |

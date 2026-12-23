@@ -3,6 +3,8 @@
 Guía para tener la web en internet, con HTTPS, copias y avisos. Todo lo que aquí se levanta es el
 mismo `compose.yaml` que en local; lo que cambia son dos líneas del `.env`.
 
+La recogida de datos del proyecto no usa esta guía: está en Railway ([`railway.md`](railway.md)).
+
 ## 1. Servidor
 
 Basta un VPS con Debian o Ubuntu LTS, 2 GB de memoria y 20 GB de disco. El stack usa unos 400 MB
