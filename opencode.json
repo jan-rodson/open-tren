@@ -44,5 +44,5 @@
       "htmlcov/"
     ]
   },
-  "instructions": ["AGENTS.md", "docs/steering/"]
+  "instructions": ["AGENTS.md", "CONTRIBUTING.md", "docs/arquitectura.md"]
 }

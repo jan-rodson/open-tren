@@ -1,7 +1,7 @@
 """Tests del stack de Docker Compose ya levantado: qué se expone y si una copia se recupera.
 
 Escriben y restauran la base, así que solo sirven contra un stack desechable. Se omiten sin la
-variable `TEST_STACK` (ver docs/steering/testing.md).
+variable `TEST_STACK` (ver CONTRIBUTING.md).
 """
 
 import json

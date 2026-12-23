@@ -1,175 +1,69 @@
-# Open Tren 🚄
+# Open Tren
 
-Dashboard de puntualidad ferroviaria en España. Captura datos de Renfe
-(GTFS-RT, avisos y GTFS estático), los guarda en PostgreSQL y los muestra en un
-dashboard interactivo.
+[![CI](https://github.com/jan-rodson/open-tren/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jan-rodson/open-tren/actions/workflows/ci.yml)
 
-Todo el proyecto —dashboard, ingesta y base de datos— se despliega con un solo
-`docker compose up`, en tu equipo o en un [servidor público](./docs/despliegue.md).
+La puntualidad de los trenes de Renfe en España: qué retraso lleva cada uno ahora mismo y cuál ha llevado cada
+día.
 
-## Qué incluye
+Renfe publica los retrasos en directo, pero no los guarda. Open Tren los recoge cada minuto y los convierte en
+un histórico abierto, que se puede consultar de cuatro formas:
 
-- **`frontend/`**: dashboard React + Vite + Tailwind servido por nginx.
-- **`src/`**: ingesta en Python que descarga los datos de Renfe cada minuto y los
-  escribe en la base.
-- **`supabase/` + `deploy/`**: esquema versionado y configuración de la base
-  (el PostgreSQL de Supabase), de las copias y de HTTPS.
-- **Servidor MCP** (`src/servidor_mcp/`): consulta de los datos, con gráficos, desde asistentes como
-  Claude ([cómo conectarlo](./docs/mcp.md)).
-- **`compose.yaml`**: front, ingesta programada, migraciones automáticas, base de datos con su
-  API REST, servidor MCP y copias diarias, todo en un stack.
+- **La web**, con un mapa de los trenes en marcha y gráficos por fechas, trayecto o tipo de tren.
+- **Un asistente de IA**, como Claude, conectado a su [servidor MCP](docs/mcp.md).
+- **La API**, de solo lectura y sin registro.
+- **Los datos**, en CSV: [un archivo por día](https://github.com/jan-rodson/open-tren/releases).
 
-## Arranque rápido
+Incluye la alta velocidad, la larga y media distancia y los regionales de Renfe, no Cercanías ni otras
+compañías. Hay datos del 17 de febrero al 13 de marzo de 2026 y desde el 21 de diciembre de 2026.
 
-Requisitos: Docker (con Compose v2) o Podman con el CLI de Docker, y Python 3
-para generar el `.env`.
+## Probarlo
+
+Hace falta Docker con Compose v2 (o Podman con las órdenes de Docker), `make` y Python 3.
 
 ```bash
-# 1. Crear .env con la contraseña de la base (no pisa uno existente)
-make gen-env
-
-# 2. Levantar todo: base de datos, migraciones, ingesta y front
-make up
-
-# 3. Abrir el dashboard
-#    http://localhost:8080
+git clone https://github.com/jan-rodson/open-tren && cd open-tren
+make gen-env     # crea .env, con la contraseña de tu base de datos
+make up          # levanta todo; la primera vez tarda unos minutos
+make historico   # opcional: carga los días anteriores
 ```
 
-La base empieza vacía y se va llenando con los trenes de hoy. `make historico` carga los días
-anteriores, que se publican en las [releases](https://github.com/jan-rodson/open-tren/releases).
+- **Web:** <http://localhost:8080>
+- **API:** <http://localhost:8080/rest/v1/>
+- **MCP:** <http://localhost:8080/mcp>. En Claude Code:
+  `claude mcp add --transport http open-tren http://localhost:8080/mcp`
 
-La primera vez `migrate` aplica el esquema y termina; `ingest` lo captura todo al arrancar y
-sigue con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cada
-60 min y GTFS estático a las 03:20 (hora de Madrid).
-
-- **Front:** <http://localhost:8080> (configurable con `FRONTEND_PORT`).
-- **Agentes (MCP):** <http://localhost:8080/mcp>. Con Claude Code:
-  `claude mcp add --transport http open-tren http://localhost:8080/mcp`.
-- **Consola SQL:** `make psql`.
-- **Copias:** una al día en `./copias`; `make copia` la hace en el momento y
-  `make restaurar COPIA=copias/<fichero>` la recupera.
-
-Para parar sin perder datos: `docker compose down`. Para borrar también los
-volúmenes (¡se pierden los datos!): `docker compose down -v`.
-
-## Desarrollo local
-
-```bash
-make install        # uv sync + npm ci
-make test           # pytest
-make lint           # ruff + basedpyright
-make test-frontend  # vitest
-make lint-frontend  # tsc + eslint
-make check          # todo lo anterior
-make dev            # la web en http://localhost:5173, que se recarga al guardar
-```
-
-`make dev` lee los datos del stack en marcha (`make up`).
+La base empieza vacía y en menos de un minuto tiene los trenes de hoy. `make` enseña el resto de órdenes:
+parar, copiar la base, abrir una consola SQL… Las opciones están explicadas en [`.env.example`](.env.example).
 
 ## Cómo funciona
 
 ```
-Renfe (GTFS-RT, avisos, GTFS) ──▶ ingesta ──▶ PostgreSQL ──▶ PostgREST
-                                                                 │
-Navegador ◀── nginx: web y API de solo lectura, con límite y caché ◀┘
+Renfe ──▶ ingesta (Python) ──▶ PostgreSQL ──▶ API de solo lectura ──▶ web, asistentes de IA y copia diaria
 ```
 
-- **Ingesta programada** (`src/pipeline/scheduler.py`, contenedor `ingest`):
-  - **Tiempo real:** descarga GTFS-RT y llama a la función SQL
-    `actualizar_delays`, que decide a qué día de servicio corresponde cada tren,
-    actualiza su retraso y guarda cada cambio en `observaciones`. Si un tren
-    desaparece del feed antes de llegar y sigue sin aparecer 10 minutos después, su
-    retraso vuelve a 0. Las cancelaciones se guardan aparte y no cuentan como trenes
-    puntuales.
-  - **Posiciones:** guarda la última posición de cada tren en circulación.
-  - **Avisos:** descarga las incidencias de Renfe y guarda snapshots.
-  - **GTFS estático:** descarga el ZIP y carga rutas, paradas, circulaciones y
-    horarios de hoy y los próximos 7 días.
-  - **Recuperación de huecos:** si la ingesta ha estado parada, aplica las capturas
-    que GitHub Actions guarda en la rama `capturas` (ver más abajo).
-- **Base de datos:** `rutas`, `paradas`, `circulaciones`, `horarios`,
-  `observaciones` (histórico de retrasos) y `posiciones`, con RLS activo.
-  Por la API solo se puede leer; la ingesta escribe directamente en la base.
-- **Frontend:** lee de la API REST, en la misma dirección que la web, así que la misma imagen
-  sirve para cualquier dominio.
-- **Hacia fuera solo se lee:** la API no tiene claves, nginx rechaza cualquier escritura y limita las
-  peticiones de cada visitante ([ADR-018](./docs/steering/decisiones.md)).
-- **Indicadores y gráficos:** solo cuentan los trenes de los que Renfe informa
-  ([por qué faltan algunos](docs/investigacion/trenes-sin-datos.md)).
-- **Búsqueda:** por número de tren (cualquiera de los que se venden para el mismo tren), por
-  tipo o por dos estaciones cualesquiera del recorrido, aunque no sean la primera y la
-  última. Las horas, el retraso y el mapa son los de ese trayecto.
-- **Mapa:** sigue los mismos filtros. Las líneas son el retraso medio de cada tramo en el
-  periodo elegido y los puntos, los trenes que circulan ahora. Al lado está la lista de
-  trenes; al elegir uno se ve su recorrido por la vía real, con el retraso en cada tramo y
-  en cada parada. Los trazados (`frontend/public/trazados.json`) se calculan con
-  `scripts/generar_trazados.py` a partir de OpenStreetMap.
-- **Informes y gráficos a medida:** se piden a un asistente conectado por MCP, y cada gráfico tiene su
-  enlace ([ADR-020](./docs/steering/decisiones.md)).
-
-## Variables de entorno
-
-`.env.example` documenta todas las variables del despliegue. Las más relevantes:
-
-| Variable | Descripción |
-| --- | --- |
-| `FRONTEND_PORT` | Puerto de la web en este equipo (8080). |
-| `COMPOSE_PROFILES`, `DOMINIO` | `produccion` y el dominio, para publicarlo con HTTPS. |
-| `COPIAS_DESTINO` | Dónde guardar las copias fuera del equipo, en formato de rclone. |
-| `PING_INGESTA_URL`, `PING_COPIAS_URL` | Direcciones a las que se llama mientras todo funciona. |
-| `POSTGRES_PASSWORD` | Contraseña de la base. La crea `make gen-env`. |
-| `CAPTURAS_REPO` | Repositorio con la rama `capturas` para rellenar huecos; vacío, no se usa. |
-
-Para publicarlo en un servidor con dominio, HTTPS, copias externas y avisos:
-[guía de despliegue](./docs/despliegue.md).
-
-## Captura continua
-
-El feed de Renfe no tiene histórico: lo que no se captura en el momento se pierde. Lo
-ideal es que el stack corra en un equipo siempre encendido. Mientras no sea así:
-
-- **Al reiniciar el equipo** Docker vuelve a arrancar los contenedores solo. Con Podman
-  sin root hay que activarlo una vez: `systemctl --user enable podman-restart.service`
-  (arranca al iniciar sesión; con `loginctl enable-linger`, al encender).
-- **Con el equipo suspendido o apagado**, el workflow
-  [`captura.yml`](.github/workflows/captura.yml) guarda los retrasos en la rama
-  `capturas`. Al volver, la ingesta los aplica (hasta 7 días atrás). Tienen menos detalle:
-  GitHub ejecuta las tareas programadas cuando puede, a menudo cada 30-60 minutos.
-
-Para huecos más largos:
-
-```bash
-git clone --branch capturas --single-branch https://github.com/jan-rodson/open-tren data/capturas
-docker compose run --rm -v ./data:/app/data:ro,z migrate \
-    python -m src.pipeline.recuperacion data/capturas --gtfs data/capturas/gtfs/*.zip
-```
-
-## Base de datos y migraciones
-
-El esquema vive en `supabase/migrations/`. El servicio `migrate` aplica las
-migraciones pendientes al arrancar y registra las aplicadas en
-`supabase_migrations.schema_migrations`. Para añadir un cambio de esquema, crea
-una migración nueva; no edites la base a mano.
+La ingesta descarga las posiciones cada 30 segundos, los retrasos cada minuto y los horarios cada noche, y es lo
+único que escribe en la base. Lo demás solo lee. Todo cabe en un [`compose.yaml`](compose.yaml), que sirve igual
+en tu equipo que en un servidor. Los detalles, en [Arquitectura](docs/arquitectura.md).
 
 ## Documentación
 
-- [Cómo colaborar](./CONTRIBUTING.md)
-- [Publicar en un servidor](./docs/despliegue.md)
-- [Consultar desde un agente (MCP)](./docs/mcp.md)
-- [Arquitectura](./docs/steering/arquitectura.md)
-- [Decisiones técnicas](./docs/steering/decisiones.md)
-- [Convenciones de estilo](./docs/steering/convenciones-estilo.md)
-- [Testing](./docs/steering/testing.md)
-- [Pendiente](./TODO.md)
-- [Histórico](./docs/historico/): la consolidación, las primeras fases y el plan original
+| | |
+| --- | --- |
+| [Preguntar desde un asistente de IA](docs/mcp.md) | Cómo conectarlo y qué puede contestar |
+| [Por qué hay trenes sin datos](docs/investigacion/trenes-sin-datos.md) | Qué no publica Renfe y cómo se trata |
+| [Arquitectura](docs/arquitectura.md) | Las piezas, las tablas y la API |
+| [Decisiones técnicas](docs/decisiones.md) | Por qué es así |
+| [Colaborar](CONTRIBUTING.md) | Preparar el equipo, normas y tests |
+| [Publicarlo en un servidor](docs/despliegue.md) | Con HTTPS, copias y avisos |
+| [Railway](docs/railway.md) | Donde corre este proyecto |
+| [Pendiente](TODO.md) | Lo que falta |
 
-## Licencia
+## Licencias
 
-- Código: [MIT](./LICENSE)
-- Datos: CC-BY-4.0 (Renfe)
-- Trazados y mapa base: © colaboradores de OpenStreetMap
-  ([ODbL](https://www.openstreetmap.org/copyright))
+- **Código:** [MIT](LICENSE).
+- **Datos:** Renfe Operadora, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Origen:
+  [Renfe Data](https://data.renfe.com/).
+- **Mapa y trazados de las vías:** © colaboradores de OpenStreetMap,
+  [ODbL](https://www.openstreetmap.org/copyright).
 
----
-
-*Proyecto independiente sin afiliación oficial con Renfe.*
+Es un proyecto independiente, sin relación con Renfe.

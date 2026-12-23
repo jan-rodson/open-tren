@@ -1,9 +1,10 @@
 # Publicar Open Tren en un servidor
 
 Guía para tener la web en internet, con HTTPS, copias y avisos. Todo lo que aquí se levanta es el
-mismo `compose.yaml` que en local; lo que cambia son dos líneas del `.env`.
+mismo `compose.yaml` que en tu equipo; lo que cambia son dos líneas del `.env`.
 
-El propio proyecto no usa esta guía: está en Railway ([`railway.md`](railway.md)).
+El propio proyecto no usa esta guía: está en Railway ([`railway.md`](railway.md)). Si solo quieres tenerlo
+siempre en marcha en casa, te basta con el [último apartado](#8-en-un-equipo-que-se-apaga).
 
 ## 1. Servidor
 
@@ -98,3 +99,27 @@ Para la web, crea en un servicio que vigile direcciones una comprobación de
 - **PostgreSQL mayor (17 → 18):** no basta con cambiar la etiqueta. Haz `make copia`, crea la base
   nueva y restaura.
 - **Espacio:** `docker image prune` borra las imágenes de versiones anteriores.
+
+## 8. En un equipo que se apaga
+
+Lo que no se captura en el momento se pierde: Renfe no publica el histórico. Docker vuelve a arrancar los
+contenedores al encender el equipo. Con Podman sin root hay que pedírselo una vez:
+
+```bash
+systemctl --user enable podman-restart.service   # al iniciar sesión
+loginctl enable-linger                           # y también sin iniciarla
+```
+
+Para los huecos hay dos respaldos, y ninguno tiene tanto detalle como una ingesta que no para:
+
+- La ingesta aplica sola las capturas de los últimos 7 días que GitHub guarda en la rama `capturas`, con
+  `CAPTURAS_REPO`. Son pocas: GitHub las lanza cuando puede.
+- `make historico` carga los días completos que publica el proyecto.
+
+Para aplicar capturas más antiguas, o las tuyas:
+
+```bash
+git clone --branch capturas --single-branch https://github.com/jan-rodson/open-tren data/capturas
+docker compose run --rm -v ./data:/app/data:ro,z migrate \
+    python -m src.pipeline.recuperacion data/capturas --gtfs data/capturas/gtfs/*.zip
+```

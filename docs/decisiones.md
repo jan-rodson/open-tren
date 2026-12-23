@@ -1,48 +1,59 @@
-# Steering: Decisiones Técnicas (ADRs)
+# Decisiones técnicas
 
-Architecture Decision Records para Open Tren.
+Por qué Open Tren es como es. Cada decisión tiene un número (ADR, *architecture decision record*), que se cita
+en el código y en los demás documentos. Cuando una cambia, la antigua se queda como estaba y aquí se anota cuál
+la sustituye.
 
-## ADR-001: Uso de uv en lugar de pip
-
-**Contexto**: Necesitamos un gestor de dependencias rápido y moderno.
-
-**Decisión**: Usar `uv` (de Astral) en lugar de pip.
-
-**Justificación**:
-
-- Instalación 10-100x más rápida
-- Resolución de dependencias más eficiente
-- Compatible con pyproject.toml
-- Mejor para CI/CD
-
-**Consecuencias**:
-
-- Los desarrolladores necesitan instalar uv
-- Comandos ligeramente diferentes (`uv run` vs `python`)
+| ADR | Decisión | Estado |
+| --- | --- | --- |
+| [001](#adr-001-uv-para-las-dependencias-de-python) | uv para las dependencias de Python | Vigente |
+| [002, 003 y 005](#adr-002-adr-003-y-adr-005-clases-para-descargar) | Clases para descargar | Retiradas por 023 |
+| [004](#adr-004-tipos-comprobados-con-basedpyright) | Tipos comprobados con basedpyright | Vigente |
+| [006](#adr-006-monorepo-con-el-frontend-traído-de-lovable) | Monorepo con el frontend traído de Lovable | Vigente. El PDF se retiró en 020 |
+| [007](#adr-007-supabase-auto-alojado-en-el-mismo-compose) | Supabase auto-alojado en el mismo compose | Cambiada por 018 y 024: solo quedan PostgreSQL y PostgREST |
+| [008](#adr-008-esquema-limpio-con-rls-y-función-actualizar_delays) | Esquema limpio con RLS y función `actualizar_delays` | Vigente. El día de servicio cambió en 011 y quién escribe, en 023 |
+| [009](#adr-009-viajes-ausentes-del-feed-y-métricas-solo-de-trenes-que-han-salido) | Viajes ausentes del feed y métricas solo de trenes que han salido | Cambiada por 010, 012 y 016 |
+| [010](#adr-010-cancelaciones-como-estado-propio-y-dos-ausencias-para-reiniciar) | Cancelaciones como estado propio y dos ausencias para reiniciar | Vigente. El plazo para reiniciar cambió en 012 |
+| [011](#adr-011-el-día-de-servicio-sale-del-calendario-y-no-del-trip_id) | El día de servicio sale del calendario y no del `trip_id` | Vigente |
+| [012](#adr-012-histórico-de-retrasos-por-parada) | Histórico de retrasos por parada | Vigente. Lo que falta se estima desde 015 |
+| [013](#adr-013-mapa-con-posiciones-en-vivo) | Mapa con posiciones en vivo | Vigente |
+| [014](#adr-014-trazados-entre-paradas-calculados-con-openstreetmap) | Trazados entre paradas calculados con OpenStreetMap | Vigente |
+| [015](#adr-015-capturas-de-respaldo-en-github-e-importación-de-históricos) | Capturas de respaldo en GitHub e importación de históricos | Vigente, como respaldo de 021 |
+| [016](#adr-016-solo-cuentan-los-trenes-con-datos-y-el-mapa-sigue-todos-los-filtros) | Solo cuentan los trenes con datos, y el mapa sigue todos los filtros | Vigente. El retraso por tramo cambió en 017 |
+| [017](#adr-017-un-tren-con-varios-números-cuenta-una-vez-y-se-busca-por-cualquier-trayecto) | Un tren con varios números cuenta una vez y se busca por cualquier trayecto | Vigente |
+| [018](#adr-018-una-sola-puerta-de-entrada-de-solo-lectura-y-sin-los-servicios-de-supabase-que-no-se-usan) | Una sola puerta de entrada de solo lectura y sin los servicios de Supabase que no se usan | Vigente. El segundo puerto se retiró en 023 y 024 |
+| [019](#adr-019-servidor-mcp-público-sobre-la-misma-api-que-la-web) | Servidor MCP público sobre la misma API que la web | Vigente |
+| [020](#adr-020-gráficos-en-el-servidor-mcp-en-lugar-de-informes-en-pdf) | Gráficos en el servidor MCP en lugar de informes en PDF | Vigente |
+| [021](#adr-021-open-tren-corre-en-railway) | Open Tren corre en Railway | Vigente |
+| [022](#adr-022-el-histórico-se-publica-en-las-releases-de-github) | El histórico se publica en las releases de GitHub | Vigente |
+| [023](#adr-023-la-ingesta-escribe-directamente-en-la-base) | La ingesta escribe directamente en la base | Vigente |
+| [024](#adr-024-una-api-pública-sin-claves) | Una API pública sin claves | Vigente |
 
 ---
 
-## ADR-002 y ADR-003: Clases para descargar
+## ADR-001: uv para las dependencias de Python
 
-**Retirados por el ADR-023**: una función, `descargar()`, hace lo mismo que aquellas clases.
+**Decisión**: Las dependencias de Python se gestionan con [uv](https://docs.astral.sh/uv/) y no con pip. `uv.lock`
+fija la versión de todas, también de las indirectas, así que cada equipo, la CI y los contenedores usan las
+mismas.
+
+**Fecha**: 16 de febrero de 2026
 
 ---
 
-## ADR-004: Type checking con basedpyright
+## ADR-002, ADR-003 y ADR-005: Clases para descargar
 
-**Contexto**: Necesitamos detectar errores de tipo antes de producción.
+**Retiradas por el ADR-023**: una función, `descargar()`, hace lo mismo que aquellas clases y se identifica con
+el `User-Agent` del proyecto.
 
-**Decisión**: Usar basedpyright con modo estricto en `src/`.
+---
 
-Los tests y scripts tienen reglas más laxas (ver `pyproject.toml`).
+## ADR-004: Tipos comprobados con basedpyright
+
+**Decisión**: basedpyright en modo estricto para detectar errores de tipo antes de ejecutar. En los tests y los
+scripts es más laxo, porque manejan datos sin tipo (`pyproject.toml`).
 
 **Fecha**: 15 de febrero de 2026
-
----
-
-## ADR-005: User-Agent como parámetro obligatorio
-
-**Retirado por el ADR-023**: solo hay un sitio que descarga, y ahí está puesto.
 
 ---
 
@@ -341,7 +352,7 @@ capturas de febrero y marzo sin cargar, hechas con un workflow que se eliminó.
 ## ADR-016: Solo cuentan los trenes con datos, y el mapa sigue todos los filtros
 
 **Contexto**: Un tercio de los viajes del GTFS no aparece en el feed y contaba como puntual
-(ver [`trenes-sin-datos.md`](../investigacion/trenes-sin-datos.md)). Además, el mapa ignoraba
+(ver [`trenes-sin-datos.md`](investigacion/trenes-sin-datos.md)). Además, el mapa ignoraba
 las fechas elegidas y la página tenía dos listas de trenes.
 
 **Decisión**:

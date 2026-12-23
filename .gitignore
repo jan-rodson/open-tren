@@ -1,66 +1,20 @@
-# Byte-compiled / optimized / DLL files
+# Lo que se genera
 __pycache__/
-*.py[cod]
-*$py.class
-
-# Virtual environments (uv uses .venv)
 .venv/
-venv/
-env/
+.pytest_cache/
+.ruff_cache/
+.coverage
+node_modules/
+dist/
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# Environment variables
+# Lo de cada equipo: contraseñas, datos y copias de la base
 .env
 .env.local
-
-# Logs
-*.log
-
-# Testing
-.pytest_cache/
-.hypothesis/
-.coverage
-htmlcov/
-*.cover
-
-# Linting / Formatting
-.ruff_cache/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Distribution / Packaging
-dist/
-build/
-*.egg-info/
-
-# Frontend
-frontend/node_modules/
-frontend/dist/
-.railway/node_modules/
-
-# Data files
-data/raw/*
-!data/raw/.gitkeep
-data/gtfs/*
-data/osm/
-!data/gtfs/.gitkeep
-
-# Copias de la base
+/data/
 /copias/
 
-# Temporary files
-canvas-tool.py
-Project.canvas
-*.csv
-!**/tests/**/*.csv
-
-# Obsidian
+# Programas de cada uno
+.DS_Store
+.idea/
 .obsidian/
+.vscode/
