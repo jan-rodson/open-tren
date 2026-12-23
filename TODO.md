@@ -8,12 +8,13 @@
 
 ## Datos
 
-- [ ] **Adelantos imposibles**: el feed trae a veces retrasos muy negativos. De 21.251 trenes medidos hasta el
-      23 de diciembre de 2026, 45 salen con más de 10 minutos de adelanto y 14 con más de una hora (hasta 9
-      horas), y cuentan en las medias. Decidir si se descartan.
+- [ ] **Adelantos imposibles**: el feed trae a veces retrasos muy negativos. De los 20.450 trenes medidos hasta el
+      22 de diciembre de 2026, 38 salen con más de 10 minutos de adelanto y, de ellos, 14 con más de 20 (hasta 9
+      horas). Cuentan en las medias, que bajan dos décimas. Decidir si se descartan.
 - [ ] **Trenes que desaparecen**: si un tren retrasado falta 10 minutos en el feed antes de su hora de
       llegada, su retraso pasa a 0 (ADR-010 y ADR-012). En febrero y marzo le pasó a uno de cada 20 y, de los
-      que luego volvieron, solo la mitad lo hizo en hora. Decidir si es mejor conservar su último retraso.
+      que luego volvieron, solo la mitad lo hizo en hora. Decidir si es mejor conservar su último retraso:
+      los trenes con retraso pasarían del 74 % al 78 %.
 - [ ] **Comparar con Renfe**: sus cifras de puntualidad salen mejores
       ([metodología](frontend/public/metodologia.md#comparación-con-las-cifras-de-renfe)). Cuando publique las
       de diciembre, ver si recogiendo cada minuto se acercan.

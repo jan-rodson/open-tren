@@ -58,9 +58,10 @@ En el mapa y en las listas, el verde llega hasta 2 minutos, el amarillo va de 3 
 ## Qué falta y qué puede fallar
 
 **Trenes de los que Renfe no informa.** El 11 de marzo de 2026 circularon 1.181 trenes y faltaban los datos de 278. De
-unos 190 no se informa ningún día. Más de la mitad son de líneas en las que Renfe anunciaba transporte por carretera:
-Antequera–Málaga y Algeciras, Zaragoza–Guadalajara, Zaragoza–Teruel–Sagunto y Soria. Del resto no se conoce el motivo.
-Los demás se habían visto otros días: la mayoría eran viajes cortos, que cabían entre dos recogidas.
+177 no se supo nada ningún día de febrero ni de marzo. Más de la mitad son de líneas en las que Renfe anunciaba
+transporte por carretera: Antequera–Málaga y Algeciras, Zaragoza–Guadalajara, Zaragoza–Teruel–Sagunto y Soria. Del resto
+no se conoce el motivo. Los otros 101 se habían visto otros días: la mayoría eran viajes cortos, que cabían entre dos
+recogidas.
 
 **Días sin datos o con pocos.** Renfe no guarda el histórico: lo que no se recoge en el momento se pierde.
 
