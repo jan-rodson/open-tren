@@ -59,16 +59,12 @@ def main():
         [2, 1, 2, 2, 2], vertical_alignment="bottom"
     )
 
-    fecha_max = max(fechas)
-    fecha_min = min(fechas)
     fecha_hoy = date.today()
 
     with col_f1:
         fechas_seleccionadas = st.date_input(
             "Fechas",
             value=(fecha_hoy, fecha_hoy),
-            min_value=fecha_min,
-            max_value=fecha_max,
         )
 
     if isinstance(fechas_seleccionadas, tuple) and len(fechas_seleccionadas) == 2:
@@ -177,6 +173,7 @@ def main():
     df_display = df[
         [
             "codigo_tren",
+            "fecha",
             "origen_nombre",
             "destino_nombre",
             "hora_salida",
@@ -189,6 +186,7 @@ def main():
 
     df_display.columns = [
         "Tren",
+        "Fecha",
         "Origen",
         "Destino",
         "Salida",
@@ -198,6 +196,7 @@ def main():
         "Tipo",
     ]
 
+    df_display["Fecha"] = pd.to_datetime(df_display["Fecha"]).dt.strftime("%d/%m/%Y")
     df_display["Salida"] = pd.to_datetime(df_display["Salida"], format="%H:%M:%S").dt.strftime(
         "%H:%M"
     )
@@ -250,6 +249,7 @@ def main():
         styled,
         column_config={
             "Tren": st.column_config.TextColumn("Tren", width="small"),
+            "Fecha": st.column_config.DateColumn("Fecha", width="small", format="DD/MM/YYYY"),
             "Origen": st.column_config.TextColumn("Origen", width="medium"),
             "Destino": st.column_config.TextColumn("Destino", width="medium"),
             "Salida": st.column_config.TextColumn("Salida", width="small"),

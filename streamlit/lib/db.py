@@ -67,7 +67,7 @@ def get_circulaciones(
 ) -> pd.DataFrame:
     """Obtiene circulaciones con filtros opcionales."""
     query = """
-        SELECT DISTINCT ON (c.route_id, c.hora_salida)
+        SELECT
             c.trip_id,
             c.codigo_tren,
             c.fecha,
@@ -111,7 +111,7 @@ def get_circulaciones(
         query += " AND r.destino_nombre = %s"
         params.append(destino)
 
-    query += " ORDER BY c.route_id, c.hora_salida, c.delay_segundos DESC"
+    query += " ORDER BY c.fecha DESC, c.hora_salida"
 
     with get_db_connection() as conn:
         return pd.read_sql(query, conn, params=params)
