@@ -58,6 +58,25 @@ railway usage                              # lo gastado este periodo
 - **Reinicios:** al desplegar `db` hay unos segundos sin base. La ingesta lo registra como error y
   sigue en su siguiente captura.
 
+## La copia
+
+[`copia.yml`](../.github/workflows/copia.yml) publica cada mañana los datos de la víspera en las
+[releases](https://github.com/jan-rodson/open-tren/releases) (ADR-022). Si la recogida se para o la web no
+responde, falla y GitHub manda un correo a quien programó la tarea. Lee la dirección del secreto `API_URL`:
+
+```bash
+gh secret set API_URL --body https://<dirección>/rest/v1    # al cambiar de dirección
+gh workflow run copia.yml                                    # para no esperar a mañana
+```
+
+Si se pierde la base, con `db` ya vacía y en marcha, crea las tablas y carga los días publicados. Hace
+falta una clave SSH registrada (`railway ssh keys add`):
+
+```bash
+railway ssh --service ingest -- python -m src.storage.migrations
+railway ssh --service ingest -- python -m src.storage.historico
+```
+
 ## Entrar en la base
 
 No hay puerto público. Con una clave SSH registrada (`railway ssh keys add`):

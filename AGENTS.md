@@ -35,6 +35,7 @@ make check                              # Todo lo anterior
 make up                                 # Levantar el stack completo
 make gen-env                            # Crear .env con claves generadas
 make ejemplo                            # Cargar datos de ejemplo en una base nueva
+make historico                          # Cargar los días publicados en GitHub que falten
 make psql                               # Consola SQL de la base
 make copia                              # Copia de la base en ./copias (make restaurar COPIA=...)
 
@@ -88,7 +89,7 @@ open-tren/
 │   ├── processors/       # Parseo (GTFS-RT, posiciones, GTFS, trip_id) y trazados
 │   ├── pipeline/         # Capturas, programador periódico y recuperación de huecos
 │   ├── servidor_mcp/     # Consulta de los datos desde agentes, en /mcp
-│   └── storage/          # Snapshots, migraciones, datos de ejemplo y cliente Supabase
+│   └── storage/          # Snapshots, migraciones, datos de ejemplo, histórico publicado y cliente Supabase
 ├── tests/                # pytest (fetchers, processors, pipeline, storage, servidor_mcp, despliegue...)
 ├── docs/
 │   ├── despliegue.md     # Guía para publicarlo en un servidor
@@ -109,7 +110,8 @@ open-tren/
   marcadores `cambiar` que `scripts/gen_env.py` rellena.
 - **Esquema solo con migraciones** en `supabase/migrations/`. No editar la base
   a mano para cambios que deban persistir. Si una migración cambia tablas de `supabase/ejemplo/`, hay que
-  rehacer esos datos (`src/storage/ejemplo.py`).
+  rehacer esos datos (`src/storage/ejemplo.py`). Una tabla nueva hay que añadirla a la copia diaria
+  (`src/storage/historico.py`); ver ADR-022.
 - **Seguridad de la base**: RLS activo; lectura pública con `anon` para todas
   las tablas; sin políticas de escritura. Solo `service_role` escribe y ejecuta las
   funciones de la ingesta (`cargar_dia`, `actualizar_delays`,

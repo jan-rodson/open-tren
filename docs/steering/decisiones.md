@@ -633,3 +633,41 @@ se ve el 98 % de los trenes; con una cada 5 horas, el 31 %.
 - La prueba gratuita dura 30 días o 5 $. Después hace falta el plan Hobby, 5 $ al mes.
 
 **Fecha**: 23 de diciembre de 2026
+
+---
+
+## ADR-022: El histórico se publica en las releases de GitHub
+
+**Contexto**: Lo recogido solo estaba en el volumen de Railway, que se borra 30 días después de acabarse
+el saldo. Las tendencias a largo plazo son lo que aporta valor, y un día perdido no se puede volver a
+pedir a Renfe.
+
+**Decisión**:
+
+- `copia.yml` lee cada mañana la API pública y sube los días que falten a la release `datos-<mes>`: un
+  archivo por día de servicio, con un CSV por tabla. Son unos 130 KB al día, 50 MB al año.
+- Un día se publica una vez, cuando ha terminado, y no se sustituye. Si la base se vacía o se estropea, lo
+  guardado sigue intacto.
+- La tarea falla, y GitHub avisa por correo, si no hay datos de la última hora o de ayer. Entonces no
+  publica nada: al volver, la ingesta rellena sus huecos (ADR-015) y el día se guarda ya completo.
+- `make historico` carga los días que falten, cada uno en su transacción. Los archivos llevan los nombres
+  de las columnas, así que los antiguos se cargan aunque una migración añada otras.
+
+**Alternativas**:
+
+- *Artifacts*: caducan a los 90 días.
+- `pg_dump` desde Railway, como hace `copias` en un servidor propio: habría que abrir la base a internet
+  o guardar allí una clave con permiso para escribir en el repositorio.
+- Backblaze B2 o Cloudflare R2: otra cuenta y otra clave que cuidar.
+
+**Consecuencias**:
+
+- Se puede perder como mucho lo del día en curso y lo de la víspera.
+- Cualquiera puede descargar el histórico. Son los mismos datos que ya da la web.
+- Si se cierra la dirección pública no hay copia. Está en el secreto `API_URL` del repositorio para que
+  no salga en los registros, que son públicos: al cambiar de dominio hay que cambiarlo.
+- Las tareas programadas se desactivan tras 60 días sin actividad en el repositorio.
+- Para rehacer un día, por ejemplo tras importar capturas suyas, hay que borrar su archivo de la release.
+  La siguiente ejecución lo publica otra vez.
+
+**Fecha**: 23 de diciembre de 2026

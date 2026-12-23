@@ -53,6 +53,9 @@ seguir con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cad
 - **Consola SQL:** `make psql`.
 - **Copias:** una al día en `./copias`; `make copia` la hace en el momento y
   `make restaurar COPIA=copias/<fichero>` la recupera.
+- **Histórico:** cada día se publica en las
+  [releases](https://github.com/jan-rodson/open-tren/releases), en CSV. `make historico` carga los días que
+  le falten a tu base; no lo mezcles con los datos de ejemplo.
 
 Para parar sin perder datos: `docker compose down`. Para borrar también los
 volúmenes (¡se pierden los datos!): `docker compose down -v`.
