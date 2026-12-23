@@ -1,6 +1,6 @@
 # Goal: consolidar Open Tren en un solo repo, desplegable en contenedores
 
-**Rama:** `feat/consolidacion` · **Inicio:** 2026-12-21 · **Estado:** en curso
+**Rama:** `feat/consolidacion` · **Inicio:** 2026-12-21 · **Fin:** 2026-12-23
 
 ## Objetivo
 
@@ -74,3 +74,6 @@ concreto, publicación de imágenes en un registro.
   nocturnos, privilegios de `anon`, paginación y dependencias. Ver ADR-009.
 - Correcciones de la segunda revisión: cancelaciones, feeds incompletos, recarga con
   la página abierta y restos de edge functions. Ver ADR-010.
+- 2026-12-23 — Cierre. Después del PR #5 cambiaron cosas de esta lista: el PDF se quitó (ADR-020), de
+  Supabase quedan PostgreSQL y PostgREST (ADR-018) y el histórico de febrero y marzo está cargado.
+  `main` tiene el front en un solo commit; sus commits de Lovable se ven en el PR #5.

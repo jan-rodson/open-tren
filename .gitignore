@@ -7,7 +7,6 @@ __pycache__/
 .venv/
 venv/
 env/
-backend/.venv/
 
 # IDE
 .vscode/
@@ -19,23 +18,19 @@ backend/.venv/
 # Environment variables
 .env
 .env.local
-backend/.env
 
 # Logs
 *.log
 
 # Testing
 .pytest_cache/
-backend/.pytest_cache/
 .hypothesis/
 .coverage
-backend/.coverage
 htmlcov/
 *.cover
 
 # Linting / Formatting
 .ruff_cache/
-backend/.ruff_cache/
 
 # OS
 .DS_Store
@@ -53,8 +48,6 @@ frontend/dist/
 # Data files
 data/raw/*
 !data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
 data/gtfs/*
 data/osm/
 !data/gtfs/.gitkeep

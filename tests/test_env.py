@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from dotenv import dotenv_values
 
 from src.env import PLANTILLA, generar_env, main
 
@@ -125,6 +126,18 @@ def test_generar_env_con_la_plantilla_del_repo(tmp_path: Path):
     valores = _leer(destino)
     assert "cambiar" not in valores.values()
     assert valores["POSTGRES_HOST"] == "db"
+
+
+def test_env_generado_basta_para_la_ingesta_manual(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Given: un .env recién generado. When: lo lee un script. Then: apunta a la API local."""
+    for variable in ("API_PORT", "SERVICE_ROLE_KEY"):
+        monkeypatch.delenv(variable, raising=False)
+    generar_env(PLANTILLA, tmp_path / ".env")
+
+    valores = dotenv_values(tmp_path / ".env")
+
+    assert valores["SUPABASE_URL"] == "http://localhost:8000"
+    assert valores["SUPABASE_KEY"] == valores["SERVICE_ROLE_KEY"]
 
 
 def test_main_crea_env_y_devuelve_cero(tmp_path: Path, capsys: pytest.CaptureFixture[str]):

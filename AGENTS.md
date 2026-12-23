@@ -43,7 +43,7 @@ uv run python scripts/capturar_avisos.py
 uv run python scripts/procesar_gtfs_static.py
 uv run python scripts/ingestar.py        # Programador (contenedor ingest)
 uv run python scripts/importar_capturas.py data/rt --gtfs <zips>  # Cargar un histórico
-uv run python -m src.storage.migrations  # Aplicar migraciones
+docker compose run --rm --build migrate  # Aplicar migraciones (make up ya lo hace)
 uv run python -m src.servidor_mcp.servidor  # Servidor MCP en el puerto 8000 (API_URL)
 
 # Regenerar los trazados del mapa (descarga 1,5 GB de OpenStreetMap)
@@ -57,7 +57,7 @@ open-tren/
 ├── compose.yaml          # Stack completo: front, ingesta, base, MCP, copias y HTTPS
 ├── Dockerfile            # Imagen Python (ingesta y migraciones)
 ├── .env.example          # Plantilla de variables del compose
-├── frontend/             # Dashboard React/Vite (subtree del repo Lovable)
+├── frontend/             # Dashboard React/Vite
 │   ├── Dockerfile        # Build Node + nginx
 │   ├── nginx.conf        # Web, API pública de solo lectura (80) y API interna (8000)
 │   └── docker-entrypoint.d/40-envjs.sh  # Inyecta window.__ENV__
@@ -76,8 +76,7 @@ open-tren/
 │   ├── procesar_gtfs_static.py
 │   ├── importar_capturas.py
 │   ├── capturar_en_nube.sh  # Lo ejecuta GitHub Actions (captura.yml)
-│   ├── generar_trazados.py
-│   └── analisis_patrones_trips.py
+│   └── generar_trazados.py
 ├── src/
 │   ├── config.py         # URLs, rutas y carga de .env
 │   ├── env.py            # Generación de .env con claves aleatorias
@@ -92,7 +91,8 @@ open-tren/
 │   ├── despliegue.md     # Guía para publicarlo en un servidor
 │   ├── mcp.md            # Cómo conectar un agente
 │   ├── steering/         # Normas y guías técnicas
-│   └── investigacion/    # Informes (p. ej. filtrado GTFS-RT)
+│   ├── investigacion/    # Informes (p. ej. filtrado GTFS-RT)
+│   └── historico/        # Fases y planes ya cerrados: no describen el estado actual
 └── data/                 # Datos locales (gitignored)
 ```
 
@@ -146,12 +146,9 @@ una convención, actualiza primero el steering file correspondiente.
 
 ## Recursos
 
-- **Objetivo de la consolidación:** [`docs/goal-consolidacion.md`](docs/goal-consolidacion.md)
-- **Fase 0 (Exploración):** [`docs/fase-0-exploracion.md`](docs/fase-0-exploracion.md)
-- **Fase 1-1 (Ingesta de datos):** [`docs/fase-1-1-pipeline-ingestion.md`](docs/fase-1-1-pipeline-ingestion.md)
-
-**Nota:** Los documentos de fase reflejan trabajo completado y decisiones
-históricas. Para las reglas actuales, consultar `docs/steering/`.
+- **Pendiente:** [`TODO.md`](TODO.md)
+- **Histórico:** [`docs/historico/`](docs/historico/) guarda la consolidación, las primeras fases y el
+  plan original. Para las reglas actuales, `docs/steering/`.
 
 ## Licencia
 

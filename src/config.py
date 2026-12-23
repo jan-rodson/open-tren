@@ -10,7 +10,6 @@ from dotenv import load_dotenv
 BASE_DIR: Path = Path(__file__).parent.parent
 DATA_DIR: Path = BASE_DIR / "data"
 RAW_DATA_DIR: Path = DATA_DIR / "raw"
-PROCESSED_DATA_DIR: Path = DATA_DIR / "processed"
 GTFS_DIR: Path = DATA_DIR / "gtfs"
 
 # Endpoints de Renfe
@@ -25,22 +24,6 @@ ZONA_HORARIA: ZoneInfo = ZoneInfo("Europe/Madrid")
 # User agent por defecto
 DEFAULT_USER_AGENT: str = (
     "Mozilla/5.0 (compatible; OpenTren/0.1.0; +https://github.com/jan-rodson/open-tren)"
-)
-
-# Umbrales de retraso (minutos)
-DELAY_THRESHOLD_PUNTUAL: int = 5
-DELAY_THRESHOLD_GRAVE: int = 15
-DELAY_THRESHOLD_MUY_GRAVE: int = 30
-
-# Tipos de servicio
-TIPOS_SERVICIO: tuple[str, ...] = (
-    "AVE",
-    "AVLO",
-    "ALVIA",
-    "EUROMED",
-    "MD",
-    "Intercity",
-    "Trenhotel",
 )
 
 

@@ -1,22 +1,22 @@
 # TODO - Open Tren
 
-## Corto plazo
+## Siguiente
 
 - [ ] **Publicar en un servidor** siguiendo [`docs/despliegue.md`](docs/despliegue.md): dominio,
-      copias externas y avisos.
+      copias externas y avisos. Hasta entonces se pierde lo que pasa con el equipo apagado: la
+      captura de respaldo de GitHub solo se ejecuta unas pocas veces al día.
 
-## Mejoras de datos
+## Datos
 
-- [ ] **Backfill histórico** de GTFS estático y retrasos para poblar el
-      dashboard con más rango de fechas.
-- [ ] **Validar respuestas con Pydantic** antes de procesar los JSON de Renfe
-      (GTFS-RT y avisos) para detectar cambios de esquema.
-- [ ] **Revisar valores anómalos de `delay_segundos`**: el feed de Renfe a
-      veces publica retrasos muy negativos; decidir si se acotan o se marcan.
-- [ ] **Limpieza de circulaciones antiguas**: política de retención para
-      fechas pasadas (la ingesta carga ventanas futuras, pero la tabla crece).
+- [ ] **Adelantos imposibles**: el feed trae a veces retrasos muy negativos. El 23 de diciembre había
+      45 trenes con más de 10 minutos de adelanto y 13 con más de una hora (hasta 9 horas), y cuentan
+      en las medias. Decidir si se descartan.
+- [ ] **Retención**: la base crece unos 3 MB por día de servicio (1 GB al año). No urge.
+
+No hay datos del 14 de marzo al 20 de diciembre de 2026: nadie los capturó y Renfe no publica
+histórico.
 
 ## Frontend
 
-- [ ] **Tests de componentes** adicionales en vitest (hoy hay uno básico).
 - [ ] **Accesibilidad**: revisar contraste y navegación con teclado.
+- [ ] **Firefox y Safari**: solo se ha probado en Chromium.
