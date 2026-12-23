@@ -4,8 +4,6 @@ Necesitan `TEST_DATABASE_URL`, con un usuario que pueda crear bases y roles; sin
 omiten. Cada ejecución crea su propia base y la borra al terminar.
 """
 
-import os
-from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from uuid import uuid4
@@ -15,59 +13,13 @@ import pytest
 from psycopg import conninfo, sql
 from psycopg.types.json import Jsonb
 
-from src.storage.migrations import aplicar_migraciones, listar_migraciones
-
-URL_ADMIN = os.environ.get("TEST_DATABASE_URL", "")
-
-pytestmark = pytest.mark.skipif(not URL_ADMIN, reason="requiere TEST_DATABASE_URL")
-
-Conexion = psycopg.Connection[tuple[object, ...]]
-
-#: Imita lo que hace Supabase antes de las migraciones: roles y privilegios por defecto.
-SQL_SUPABASE = """
-do $$
-declare rol text;
-begin
-    foreach rol in array array['anon', 'authenticated', 'service_role'] loop
-        if not exists (select 1 from pg_roles where rolname = rol) then
-            execute format('create role %I nologin', rol);
-        end if;
-    end loop;
-end $$;
-grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public
-    grant all on tables to anon, authenticated, service_role;
-"""
+from src.storage.migrations import listar_migraciones
+from tests.storage.conftest import SQL_SUPABASE, URL_ADMIN, Conexion
 
 #: 13:00 en Madrid.
 AHORA = datetime(2026, 12, 21, 12, 0, tzinfo=UTC)
 #: Tiempo entre capturas.
 INTERVALO = timedelta(minutes=15)
-
-
-@pytest.fixture(scope="module")
-def url_base() -> Iterator[str]:
-    """Base de datos temporal con las migraciones aplicadas."""
-    nombre = f"open_tren_test_{uuid4().hex[:12]}"
-    with psycopg.connect(URL_ADMIN, autocommit=True) as admin:
-        admin.execute(sql.SQL("create database {}").format(sql.Identifier(nombre)))
-        try:
-            url = conninfo.make_conninfo(URL_ADMIN, dbname=nombre)
-            with psycopg.connect(url, autocommit=True) as conn:
-                conn.execute(SQL_SUPABASE)
-            assert len(aplicar_migraciones(url)) >= 2
-            assert aplicar_migraciones(url) == []
-            yield url
-        finally:
-            admin.execute(sql.SQL("drop database {} with (force)").format(sql.Identifier(nombre)))
-
-
-@pytest.fixture
-def conn(url_base: str) -> Iterator[Conexion]:
-    """Conexión cuyos cambios se deshacen al terminar el test."""
-    with psycopg.connect(url_base) as conexion:
-        yield conexion
-        conexion.rollback()
 
 
 def _insertar(
@@ -925,6 +877,7 @@ def test_cobertura_cuenta_los_que_debieron_salir(conn: Conexion):
 # region Migración de datos existentes
 
 
+@pytest.mark.skipif(not URL_ADMIN, reason="requiere TEST_DATABASE_URL")
 def test_migrar_conserva_las_circulaciones_existentes():
     """Given: una base anterior con datos. When: se migra. Then: siguen, con la clave nueva."""
     anteriores = [ruta for version, ruta in listar_migraciones() if version < "20261222130000"]

@@ -36,6 +36,10 @@ make up
 #    http://localhost:8080
 ```
 
+La base empieza vacía y se va llenando con los trenes de hoy. Para probarlo ya con algo de histórico,
+`make ejemplo` carga una semana de datos ([qué son](./CONTRIBUTING.md#datos-de-ejemplo)). No lo uses si
+vas a guardar datos de verdad.
+
 La primera vez `migrate` aplica el esquema y termina; `ingest` arranca y hace
 una captura inicial (si `EJECUTAR_AL_ARRANCAR=true`, por defecto) antes de
 seguir con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cada
@@ -169,6 +173,7 @@ una migración nueva; no edites la base a mano.
 
 ## Documentación
 
+- [Cómo colaborar](./CONTRIBUTING.md)
 - [Publicar en un servidor](./docs/despliegue.md)
 - [Consultar desde un agente (MCP)](./docs/mcp.md)
 - [Arquitectura](./docs/steering/arquitectura.md)

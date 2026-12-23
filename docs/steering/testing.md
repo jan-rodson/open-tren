@@ -118,14 +118,14 @@ y reintentan según `tenacity`. Tests de 404/timeout usan `respx` con
 - Errores de red (404, timeout, JSON inválido) y reintentos.
 - No hacer peticiones reales en tests: todo el I/O (httpx, Supabase, PostgreSQL)
   va mockeado. Hay dos excepciones, que se omiten sin su variable de entorno y la CI siempre
-  ejecuta. `tests/storage/test_esquema_sql.py` prueba las migraciones (funciones, RLS y
-  privilegios) contra un PostgreSQL desechable:
+  ejecuta. `tests/storage/` prueba las migraciones (funciones, RLS y privilegios) y los datos de
+  ejemplo contra un PostgreSQL desechable:
 
   ```bash
   docker run -d --rm --name ot-test-pg -e POSTGRES_PASSWORD=test \
       -p 127.0.0.1:55432:5432 postgres:17-alpine
   TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/postgres \
-      uv run pytest tests/storage/test_esquema_sql.py
+      uv run pytest tests/storage
   ```
 
   `tests/despliegue/` prueba el stack de `compose.yaml` ya levantado. Escribe y restaura la base:
