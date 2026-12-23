@@ -23,7 +23,7 @@ railway domain delete <dirección> --service front   # deja de ser pública al m
 ```
 
 Si alguien la satura, `railway waf under-attack enable --service front --duration 1h` pide a cada
-visitante que demuestre que usa un navegador. Mientras dura, el servidor MCP no funciona.
+visitante que demuestre que usa un navegador. Mientras dura, los asistentes de IA no pueden entrar.
 
 ## Cambiar algo
 

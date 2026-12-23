@@ -14,6 +14,7 @@ from mcp import Client
 from src.config import ZONA_HORARIA
 from src.servidor_mcp import servidor
 
+FRONTEND = Path(__file__).parent.parent.parent / "frontend"
 API = "http://localhost:8080/rest/v1"
 AHORA = datetime(2026, 12, 22, 12, 0, tzinfo=ZONA_HORARIA)
 
@@ -80,6 +81,18 @@ async def _llamar(herramienta: str, **argumentos: object) -> Any:
         resultado = await cliente.call_tool(herramienta, argumentos)
     assert not resultado.is_error, resultado.content
     return resultado.structured_content
+
+
+async def _abrir(direccion: str, **cabeceras: str) -> httpx.Response:
+    """Abre una página del servidor con las cabeceras que añade nginx."""
+    app = servidor.mcp.streamable_http_app(stateless_http=True, json_response=True)
+    async with (
+        servidor.mcp.session_manager.run(),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://localhost:8080"
+        ) as web,
+    ):
+        return await web.get(direccion, headers=cabeceras)
 
 
 async def _error(herramienta: str, **argumentos: object) -> str:
@@ -368,7 +381,7 @@ async def test_los_graficos_llevan_su_pagina(api: respx.MockRouter):
 
 def test_los_graficos_llevan_los_colores_de_la_web():
     """Given: los colores de la web. When: cambian. Then: hay que cambiarlos en los gráficos."""
-    web = Path(__file__).parent.parent.parent / "frontend/src"
+    web = FRONTEND / "src"
     estilos = (web / "index.css").read_text()
 
     for tema in (":root", ".dark"):
@@ -481,17 +494,86 @@ async def test_sin_datos_no_hay_grafico_vacio(
     assert "No significa que" in await _error(herramienta, **argumentos)
 
 
-async def test_la_pagina_y_su_enlace_salen_por_la_web_que_llama():
-    """Given: la petición que reenvía nginx. When: se pide. Then: enlace a esa web y CSP propia."""
-    app = servidor.mcp.streamable_http_app(stateless_http=True, json_response=True)
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app), base_url="http://interno"
-    ) as web:
-        pagina = await web.get("/grafico")
+async def test_la_pagina_de_los_graficos_trae_su_politica_de_seguridad():
+    """Given: la página de los gráficos. When: se abre. Then: solo ejecuta su propio código."""
+    pagina = await _abrir("/grafico")
 
     politica = pagina.headers["content-security-policy"]
     assert pagina.text == servidor.PAGINA
     assert "script-src 'sha256-" in politica and "script-src 'unsafe" not in politica
+
+
+# endregion
+
+# region Sin MCP
+
+
+async def test_una_direccion_contesta_lo_mismo_que_la_herramienta(api: respx.MockRouter):
+    """Given: un asistente sin MCP. When: abre una dirección. Then: lee lo mismo que con MCP."""
+    busqueda = _con_trenes(api, _tren("031621", "2026-12-22T08:00", 600))
+
+    por_mcp = await _llamar("buscar_trenes", origen="Atocha", limite=1)
+    por_direccion = await _abrir(
+        "/consulta/buscar_trenes?origen=Atocha&limite=1", **{"X-Forwarded-For": "203.0.113.7"}
+    )
+
+    assert por_direccion.json() == por_mcp
+    assert busqueda.calls.last.request.headers["x-real-ip"] == "203.0.113.7"
+
+
+async def test_el_enlace_del_grafico_es_de_la_web_por_la_que_se_entra(api: respx.MockRouter):
+    """Given: una web con HTTPS. When: se pide un gráfico. Then: el enlace es de esa web."""
+    _con_trenes(api, _tren("031621", "2026-12-22T08:00", 600))
+
+    respuesta = await _abrir(
+        "/consulta/grafico_puntualidad", **{"Host": "localhost:443", "X-Forwarded-Proto": "https"}
+    )
+
+    assert respuesta.json()["enlace"].startswith("https://localhost:443/grafico?")
+
+
+@pytest.mark.parametrize(
+    ("direccion", "pista"),
+    [
+        ("nada", "Las consultas son: buscar_estaciones, buscar_trenes"),
+        ("buscar_trenes?origin=Atocha", "no tiene origin. Sus argumentos son: origen, destino"),
+        ("buscar_trenes?origen=Madrid", "Madrid-Chamartín; Madrid-Puerta de Atocha"),
+        ("buscar_trenes?limite=1000", "less than or equal to 100"),
+    ],
+)
+async def test_una_direccion_mala_explica_como_corregirla(
+    api: respx.MockRouter, direccion: str, pista: str
+):
+    """Given: una dirección con un error. When: se abre. Then: dice qué hay que cambiar."""
+    respuesta = await _abrir(f"/consulta/{direccion}")
+
+    assert respuesta.status_code == 200
+    assert pista in respuesta.json()["error"]
+
+
+async def test_la_ayuda_trae_todas_las_consultas():
+    """Given: quien no sabe qué preguntar. When: abre la ayuda. Then: están todas, explicadas."""
+    ayuda = (await _abrir("/consulta/")).json()
+
+    async with Client(servidor.mcp) as cliente:
+        herramientas = (await cliente.list_tools()).tools
+    assert ayuda["consultas"].keys() == {h.name for h in herramientas}
+    assert "Estación de subida" in str(ayuda["consultas"]["buscar_trenes"]["argumentos"]["origen"])
+    assert (await _abrir("/consulta")).json() == ayuda
+
+
+async def test_los_ejemplos_de_la_guia_para_asistentes_contestan(api: respx.MockRouter):
+    """Given: las direcciones de llms.txt. When: se abren. Then: ninguna da error."""
+    _con_trenes(api, _tren("031621", "2026-12-22T08:00", 600))
+    _con_paradas(api, "031621", 0, 600)
+    api.get("/posiciones").respond(json=[])
+    guia = (FRONTEND / "public/llms.txt").read_text(encoding="utf-8")
+
+    ejemplos = re.findall(r"\((/consulta/[^)]+)\)", guia)
+    respuestas = {ejemplo: (await _abrir(ejemplo)).json() for ejemplo in ejemplos}
+
+    assert len(respuestas) > 5
+    assert {e: r["error"] for e, r in respuestas.items() if "error" in r} == {}
 
 
 # endregion

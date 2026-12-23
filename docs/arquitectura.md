@@ -87,7 +87,8 @@ varias veces al día sin usar la base ni secretos (ADR-015).
 | `rutas` | `route_id` | Tipo de servicio, origen y destino |
 | `paradas` | `parada_id` | Nombre y coordenadas |
 
-Tres reglas para no equivocarse al consultarla:
+Las tablas y las columnas llevan su explicación (`comment on`), que la API publica en `/rest/v1/`. Tres reglas
+para no equivocarse al consultarla:
 
 1. **`con_datos`.** Un `delay_segundos` de 0 solo quiere decir puntual si `con_datos` es verdadero: Renfe no
    informa de todos los trenes (ADR-016).
@@ -124,6 +125,9 @@ React, Vite y Tailwind, sin configuración: pide los datos a `/rest/v1/`, en su 
 - Una página: filtros, indicadores, mapa con la lista de trenes y gráficos. Todo sigue los mismos filtros.
 - El mapa y los gráficos se descargan aparte. Si uno falla, lo dice en su sitio.
 - El tren elegido va en la dirección (`?tren=…&fecha=…`), para poder enlazarlo.
+- La metodología es otra página, `/metodologia`. Vite la hace al construir la web con
+  `frontend/public/metodologia.md`, que también se sirve tal cual.
+- El pie está en `index.html`, para que se lea sin JavaScript (ADR-025).
 - Las líneas del mapa siguen la vía real. `frontend/public/trazados.json` se calcula a mano con
   `scripts/generar_trazados.py` cuando aparecen paradas o líneas nuevas (ADR-014).
 - Todo sale de la propia web salvo las teselas de OpenStreetMap. Un recurso externo nuevo hay que permitirlo
@@ -134,7 +138,8 @@ React, Vite y Tailwind, sin configuración: pide los datos a `/rest/v1/`, en su 
 Un cliente más de la API pública, en `/mcp` (ADR-019 y [`mcp.md`](mcp.md)). Reenvía la IP del visitante para
 que nginx le aplique sus límites.
 
-- `servidor.py`: las siete herramientas. Los errores que el agente puede corregir le dicen cómo.
+- `servidor.py`: las siete herramientas. Los errores que el agente puede corregir le dicen cómo. Están también
+  en `/consulta/`, con una dirección normal, para los que no usan MCP (ADR-025).
 - `api.py`: las lecturas. Guarda en memoria las estaciones y las rutas 10 minutos.
 - `grafico.html`: la página de los gráficos, dentro del chat o en `/grafico` (ADR-020).
 

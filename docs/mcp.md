@@ -1,8 +1,11 @@
-# Consultar Open Tren desde un agente (MCP)
+# Preguntar a Open Tren desde un asistente de IA
 
-Open Tren tiene un servidor [MCP](https://modelcontextprotocol.io) en `/mcp`: cualquier asistente
-compatible puede consultar los datos con sus propias preguntas. Es público, solo de lectura y no pide
-cuenta ni clave.
+Un asistente puede consultar los datos y contestar a tus preguntas con ellos. Es público, solo de lectura y no
+pide cuenta ni clave. Hay dos formas:
+
+- **Conectarlo** al servidor [MCP](https://modelcontextprotocol.io), en `/mcp`. Se hace una vez, y desde
+  entonces consulta los datos cuando le hacen falta.
+- **[Sin conectar nada](#sin-conectar-nada)**: darle una dirección, si puede abrir páginas de internet.
 
 ## Conectarlo
 
@@ -44,6 +47,18 @@ abrirla. Si la web no está en el puerto 8080, añade
 `"env": {"API_URL": "http://localhost:PUERTO/rest/v1"}`; los enlaces de los gráficos seguirán apuntando al
 8080.
 
+## Sin conectar nada
+
+Dale al asistente la dirección de la guía, `https://tudominio.es/llms.txt`, junto con tu pregunta. En ella
+encuentra las mismas herramientas como páginas normales, que contestan en JSON. También las puedes abrir tú:
+
+```
+http://localhost:8080/consulta/estadisticas_puntualidad?agrupar_por=tipo
+```
+
+`/consulta/` explica todas, con sus argumentos, y si una dirección tiene un error la respuesta dice cómo
+corregirla. El asistente las abre desde sus servidores: la de tu equipo no le vale, hace falta la pública.
+
 ## Herramientas
 
 | Herramienta | Para qué |
@@ -73,11 +88,11 @@ muestran los 10 con más trenes.
 
 ## Qué hay que saber
 
-- **`null` no es 0.** Renfe no informa de todos los trenes
-  ([por qué](investigacion/trenes-sin-datos.md)). Los que no se conocen salen como `sin_datos` y no
-  cuentan en los porcentajes.
+- **`null` no es 0.** Renfe no informa de todos los trenes. Los que no se conocen salen como `sin_datos` y
+  no cuentan en los porcentajes.
 - **`dias_sin_datos`** son los días en los que la ingesta estuvo parada.
-- Las cifras usan los mismos criterios que la web: un tren cuenta como retrasado con más de 2 minutos.
+- Las cifras usan los mismos criterios que la web: un tren cuenta como retrasado con más de 2 minutos. Están
+  explicados en la [metodología](../frontend/public/metodologia.md).
 - Hasta 31 días por consulta y 100 trenes por respuesta.
 - **Límite por visitante**, el mismo que la web: una búsqueda por segundo, con margen para 10 seguidas.
   Quienes lo usan desde Claude en la web comparten las direcciones de sus servidores, y por tanto el

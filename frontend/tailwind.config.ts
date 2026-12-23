@@ -6,7 +6,7 @@ const color = (nombre: string) => `hsl(var(--${nombre}))`;
 
 export default {
   darkMode: "class",
-  content: ["src/**/*.{ts,tsx}"],
+  content: ["*.html", "src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       fontFamily: {

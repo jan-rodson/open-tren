@@ -30,7 +30,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 from starlette.requests import Request
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, JSONResponse
 
 from src.config import ZONA_HORARIA
 from src.models import Parada
@@ -71,8 +71,8 @@ retrasos esos días.
 - Para enseñar una tendencia o una comparación, usa `grafico_puntualidad` o `grafico_tren`, y da \
 siempre su `enlace`: no todos los clientes muestran el gráfico.
 - Las ciudades grandes tienen varias estaciones y cada consulta admite una por extremo.
-- Es un proyecto independiente, sin relación con Renfe. Cita como fuente «Renfe Data, vía Open \
-Tren».
+- Es un proyecto independiente, sin relación con Renfe. Cita la fuente así: «Origen de los datos: \
+Renfe Operadora, vía Open Tren».
 """
 
 Estado = Literal["programado", "en_marcha", "llegado", "cancelado", "sin_datos"]
@@ -766,6 +766,74 @@ async def grafico_tren(
         nota="La línea se corta en las paradas sin retraso conocido.",
         enlace=_enlace(ctx, "tren", numero=tren.numero, fecha=tren.fecha),
     )
+
+
+# endregion
+
+# region Sin MCP
+# Las mismas herramientas con una dirección normal, para quien solo sabe abrir páginas (ADR-025).
+
+
+@mcp.custom_route("/consulta", methods=["GET"])
+@mcp.custom_route("/consulta/", methods=["GET"])
+async def ayuda(_: Request) -> JSONResponse:
+    """Dice qué se puede consultar y con qué argumentos."""
+    return JSONResponse(
+        {
+            "uso": "/consulta/<nombre>?<argumento>=<valor>&…",
+            "instrucciones": INSTRUCCIONES,
+            "consultas": {
+                herramienta.name: {
+                    "descripcion": herramienta.description,
+                    "argumentos": herramienta.input_schema["properties"],
+                }
+                for herramienta in await mcp.list_tools()
+            },
+        }
+    )
+
+
+@mcp.custom_route("/consulta/{nombre}", methods=["GET"])
+async def consultar(peticion: Request) -> JSONResponse:
+    """Llama a una herramienta con los argumentos de la dirección.
+
+    Un error también lleva el código 200: con otro, muchos asistentes solo ven el número y no lo que
+    tienen que corregir.
+    """
+    nombre, argumentos = peticion.path_params["nombre"], dict(peticion.query_params)
+    herramientas = {h.name: h.input_schema["properties"] for h in await mcp.list_tools()}
+    if nombre not in herramientas:
+        return JSONResponse({"error": f"No existe. Las consultas son: {', '.join(herramientas)}."})
+    # Sin esto se ignorarían, y la respuesta parecería la que se ha pedido.
+    if sobran := argumentos.keys() - herramientas[nombre].keys():
+        return JSONResponse(
+            {
+                "error": f"«{nombre}» no tiene {', '.join(sorted(sobran))}. "
+                + f"Sus argumentos son: {', '.join(herramientas[nombre])}."
+            }
+        )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(peticion.app), base_url="http://mcp"
+    ) as aqui_mismo:
+        respuesta = await aqui_mismo.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": nombre, "arguments": argumentos},
+            },
+            headers={"Accept": "application/json"}
+            | {
+                cabecera: valor
+                for cabecera, valor in peticion.headers.items()
+                if cabecera in ("host", "x-forwarded-for", "x-forwarded-proto")
+            },
+        )
+    resultado = respuesta.json()["result"]
+    if resultado["isError"]:
+        return JSONResponse({"error": resultado["content"][0]["text"]})
+    return JSONResponse(resultado["structuredContent"])
 
 
 # endregion

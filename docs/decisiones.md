@@ -28,6 +28,7 @@ la sustituye.
 | [022](#adr-022-el-histórico-se-publica-en-las-releases-de-github) | El histórico se publica en las releases de GitHub | Vigente |
 | [023](#adr-023-la-ingesta-escribe-directamente-en-la-base) | La ingesta escribe directamente en la base | Vigente |
 | [024](#adr-024-una-api-pública-sin-claves) | Una API pública sin claves | Vigente |
+| [025](#adr-025-los-datos-se-entienden-y-se-consultan-abriendo-una-dirección) | Los datos se entienden y se consultan abriendo una dirección | Vigente |
 
 ---
 
@@ -351,9 +352,12 @@ capturas de febrero y marzo sin cargar, hechas con un workflow que se eliminó.
 
 ## ADR-016: Solo cuentan los trenes con datos, y el mapa sigue todos los filtros
 
-**Contexto**: Un tercio de los viajes del GTFS no aparece en el feed y contaba como puntual
-(ver [`trenes-sin-datos.md`](investigacion/trenes-sin-datos.md)). Además, el mapa ignoraba
-las fechas elegidas y la página tenía dos listas de trenes.
+**Contexto**: Un tercio de los viajes del GTFS no aparece en el feed y contaba como puntual. No es
+que vayan en hora: Renfe informa de unos trenes casi todos los días y de otros, casi ninguno. El 11 de
+marzo de 2026 faltaban 493 de 1.540 viajes: 216 eran el mismo tren con otro número, 192 no aparecen
+ningún día y 85 cabían entre dos capturas
+([qué falta y por qué](../frontend/public/metodologia.md#qué-falta-y-qué-puede-fallar)). Además, el mapa
+ignoraba las fechas elegidas y la página tenía dos listas de trenes.
 
 **Decisión**:
 
@@ -369,6 +373,7 @@ las fechas elegidas y la página tenía dos listas de trenes.
 
 **Consecuencias**:
 
+- En febrero y marzo, el porcentaje con más de 2 minutos de retraso pasa del 49 % al 74 %.
 - Los trenes que aún no han salido ya no se listan, **salvo si se buscan (ADR-017)**.
 - El mapa va hasta 5 minutos por detrás de los retrasos individuales.
 - Un tren que aparece en el feed con varios números sigue contando varias veces. **(Resuelto
@@ -685,5 +690,45 @@ pensada para sesiones, archivos y tiempo real.
 - `.env` pasa de 15 variables a 8, y desplegar la web no necesita ninguna.
 - Si algún día hace falta que alguien escriba por la API, habrá que volver a poner un secreto y abrirlo en
   nginx, que hoy rechaza todo lo que no sea leer.
+
+**Fecha**: 23 de diciembre de 2026
+
+---
+
+## ADR-025: Los datos se entienden y se consultan abriendo una dirección
+
+**Contexto**: Con el servidor MCP (ADR-019) un asistente de IA contesta bien, pero alguien tiene que haberlo
+conectado antes. Sin él, el asistente solo sabe abrir páginas, casi siempre sin ejecutar JavaScript, y no
+encontraba nada: la portada llegaba vacía, la metodología estaba repartida por la documentación interna y las
+tablas de la API no avisaban de que un retraso 0 puede ser que no se sabe. A las personas les faltaba lo mismo:
+de dónde salen los datos y qué significa cada cifra.
+
+**Decisión**:
+
+- **Las mismas herramientas, con una dirección**: `/consulta/<herramienta>?<argumentos>` contesta en JSON y
+  `/consulta/` las explica todas. Es el servidor MCP llamándose a sí mismo: ni otro cálculo ni otra lista.
+- **Los errores van con el código 200** y dicen cómo corregir la dirección. Con otro código, muchos asistentes
+  solo ven el número. Un argumento que no existe también es un error: si se ignorase, la respuesta parecería la
+  que se ha pedido.
+- **`/llms.txt`**, una guía corta con direcciones listas para abrir. Muchos asistentes solo abren las que han
+  visto escritas. Un test comprueba que todas contestan.
+- **Una página de metodología**, `/metodologia`. Se escribe en `frontend/public/metodologia.md`, que también se
+  sirve tal cual. Explica las fuentes, cada cifra, lo que falta y en qué se diferencia de las de Renfe.
+- **Lo esencial se lee sin JavaScript**: el pie de la portada está en `index.html` y no en React.
+- **Los gráficos llevan sus datos en una tabla** desplegable, para quien no ve el dibujo.
+- **Las tablas se explican solas**: sus textos (`comment on`) salen en `/rest/v1/`.
+
+**Alternativas**:
+
+- Generar la web entera en el servidor: mucho más complicado para enseñar lo mismo que `/consulta/`.
+- Contestar en Markdown en lugar de JSON: habría que escribir cada respuesta otra vez, y JSON lo leen todos.
+
+**Consecuencias**:
+
+- Ningún servicio nuevo. `/consulta/` comparte con la web los límites por visitante.
+- El criterio de los 2 minutos se explica también en `metodologia.md`, `llms.txt` y el pie de la portada: si
+  cambia, hay que cambiarlo ahí.
+- Desde el navegador, otra web no puede leer los datos: no se ha abierto el acceso entre sitios (CORS), que un
+  asistente no necesita.
 
 **Fecha**: 23 de diciembre de 2026

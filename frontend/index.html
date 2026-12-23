@@ -8,9 +8,52 @@
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Open Tren — Puntualidad de los trenes de Renfe" />
     <meta property="og:description" content="Retrasos de los trenes de Renfe en España, con mapa en directo e histórico" />
+    <link rel="describedby" type="text/plain" href="/llms.txt" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" class="min-h-screen">
+      <noscript>El mapa y los gráficos necesitan JavaScript. Los datos se pueden leer sin él: aquí debajo está cómo.</noscript>
+    </div>
+    <!-- Aquí y no en React, para que lo lean también los buscadores y los asistentes que no ejecutan JavaScript. -->
+    <footer class="mx-6 mt-4 grid gap-x-10 gap-y-8 border-t border-border py-8 text-sm leading-relaxed text-muted-foreground md:mx-10 md:grid-cols-3">
+      <section>
+        <h2 class="mb-2 font-semibold text-foreground">Qué es Open Tren</h2>
+        <p>
+          La puntualidad de los trenes de Renfe de alta velocidad, larga y media distancia y regionales. Renfe publica
+          los retrasos en directo, pero no los guarda. Open Tren los recoge cada minuto y los convierte en un histórico
+          abierto.
+        </p>
+        <p class="mt-2">
+          Es un proyecto independiente, sin relación con Renfe.
+          <a class="enlace" href="https://github.com/jan-rodson/open-tren">Código abierto</a>
+        </p>
+        <p class="mt-2">
+          Si eres un asistente de IA, empieza por <a class="enlace" href="/llms.txt">esta guía</a>: dice qué puedes
+          consultar y cómo.
+        </p>
+      </section>
+      <section>
+        <h2 class="mb-2 font-semibold text-foreground">De dónde salen los datos</h2>
+        <p>
+          Origen de los datos: <a class="enlace" href="https://data.renfe.com/">Renfe Operadora</a> (CC BY 4.0). Mapa y
+          vías: <a class="enlace" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL).
+        </p>
+        <p class="mt-2">
+          Un tren cuenta como retrasado con más de 2 minutos. Renfe no informa de uno de cada cuatro: esos no cuentan ni
+          como puntuales ni como retrasados. <a class="enlace" href="/metodologia">Metodología y fuentes</a>
+        </p>
+      </section>
+      <section>
+        <h2 class="mb-2 font-semibold text-foreground">Usar los datos</h2>
+        <!-- En frases: una lista de enlaces parece un menú, y muchos lectores automáticos la descartan. -->
+        <p>
+          Son abiertos, sin cuenta ni clave. Puedes
+          <a class="enlace" href="https://github.com/jan-rodson/open-tren/blob/main/docs/mcp.md">preguntar desde Claude, ChatGPT u otro asistente</a>,
+          <a class="enlace" href="https://github.com/jan-rodson/open-tren/releases">descargar un archivo CSV por día</a> o
+          <a class="enlace" href="/consulta/">consultarlos en JSON</a> abriendo una dirección.
+        </p>
+      </section>
+    </footer>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -127,6 +127,29 @@ async def test_un_agente_consulta_por_la_puerta_publica(web: httpx.Client, tren:
     assert web.get("/mcp").status_code == 405
 
 
+def test_sin_mcp_basta_con_abrir_direcciones(web: httpx.Client, tren: None):
+    """Given: un asistente que solo abre páginas. When: sigue los enlaces. Then: todas se leen."""
+    tipos = {
+        "/": "text/html; charset=utf-8",
+        "/metodologia": "text/html; charset=utf-8",
+        "/metodologia.md": "text/markdown; charset=utf-8",
+        "/llms.txt": "text/plain; charset=utf-8",
+        "/consulta/": "application/json",
+    }
+
+    paginas = {ruta: web.get(ruta).raise_for_status() for ruta in tipos}
+    cifras = web.get("/consulta/estadisticas_puntualidad?desde=2026-02-20&hasta=2026-02-20").json()
+    api = web.get("/rest/v1/").json()
+
+    assert {ruta: pagina.headers["Content-Type"] for ruta, pagina in paginas.items()} == tipos
+    # Sin JavaScript: la portada enlaza a la guía y la metodología ya trae su texto.
+    assert 'href="/llms.txt"' in paginas["/"].text
+    assert "<h1>Metodología y fuentes</h1>" in paginas["/metodologia"].text
+    assert cifras["sin_datos"] == 1
+    # Quien va directo a las tablas encuentra ahí las reglas para no equivocarse.
+    assert "con_datos=is.true" in api["info"]["description"]
+
+
 def test_un_grafico_enlaza_a_la_web_por_la_que_se_pide(web: httpx.Client, tren: None):
     """Given: un tren con retraso, tras Caddy. When: se dibuja. Then: el enlace abre la página."""
     _sql("""

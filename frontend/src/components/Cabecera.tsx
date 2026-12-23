@@ -15,14 +15,19 @@ export function Cabecera({ onQuitarFiltros }: { onQuitarFiltros: () => void }) {
           Puntualidad ferroviaria · Datos Renfe
         </p>
       </div>
-      <button
-        onClick={cambiarTema}
-        className="text-muted-foreground transition-colors hover:text-foreground"
-        aria-label="Cambiar entre tema claro y oscuro"
-      >
-        <Sun className="hidden h-4 w-4 dark:block" />
-        <Moon className="h-4 w-4 dark:hidden" />
-      </button>
+      <div className="flex items-center gap-5 text-sm text-muted-foreground">
+        <a href="/metodologia" className="transition-colors hover:text-foreground">
+          Metodología
+        </a>
+        <button
+          onClick={cambiarTema}
+          className="transition-colors hover:text-foreground"
+          aria-label="Cambiar entre tema claro y oscuro"
+        >
+          <Sun className="hidden h-4 w-4 dark:block" />
+          <Moon className="h-4 w-4 dark:hidden" />
+        </button>
+      </div>
     </header>
   );
 }

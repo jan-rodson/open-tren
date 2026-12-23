@@ -91,7 +91,13 @@ export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos
 
   return (
     // `isolate`: los z-index de Leaflet taparían los menús desplegables.
-    <MapContainer bounds={PENINSULA} scrollWheelZoom={false} className="mapa isolate h-full w-full">
+    <MapContainer
+      // Son mil trazos sin nombre: a un lector de pantalla solo le estorban para llegar a la lista.
+      ref={(mapa) => mapa?.getPane("overlayPane")?.setAttribute("aria-hidden", "true")}
+      bounds={PENINSULA}
+      scrollWheelZoom={false}
+      className="mapa isolate h-full w-full"
+    >
       <TileLayer
         className="mapa-teselas"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

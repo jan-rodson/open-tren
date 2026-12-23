@@ -907,26 +907,17 @@ def test_migrar_conserva_las_circulaciones_existentes():
 
 
 @pytest.mark.parametrize("rol", ["anon", "authenticated"])
-@pytest.mark.parametrize(
-    "tabla",
-    [
-        "rutas",
-        "circulaciones",
-        "paradas",
-        "horarios",
-        "observaciones",
-        "posiciones",
-    ],
-)
-def test_roles_publicos_solo_tienen_select(conn: Conexion, rol: str, tabla: str):
-    """Given: el esquema migrado. When: se miran los privilegios. Then: solo SELECT."""
-    filas = conn.execute(
-        "select privilege_type from information_schema.role_table_grants"
-        " where table_schema = 'public' and grantee = %s and table_name = %s",
-        (rol, tabla),
+def test_toda_tabla_es_de_solo_lectura_y_se_explica(conn: Conexion, rol: str):
+    """Given: el esquema. When: se mira cada tabla. Then: con RLS, solo SELECT y su comentario."""
+    tablas = conn.execute(
+        "select relname, relrowsecurity, has_table_privilege(%(rol)s, oid, 'select'),"
+        " has_table_privilege(%(rol)s, oid, 'insert, update, delete, truncate'),"
+        " obj_description(oid) is not null"
+        " from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'",
+        {"rol": rol},
     ).fetchall()
 
-    assert filas == [("SELECT",)]
+    assert [tabla for tabla in tablas if tabla[1:] != (True, True, False, True)] == []
 
 
 @pytest.mark.parametrize("rol", ["anon", "authenticated"])

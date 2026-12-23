@@ -2,7 +2,6 @@ import { lazy, ReactNode, Suspense, useMemo, useState } from "react";
 import { BarraFiltros } from "@/components/BarraFiltros";
 import { Cabecera } from "@/components/Cabecera";
 import { Indicadores } from "@/components/Indicadores";
-import { Pie } from "@/components/Pie";
 import { Skeleton } from "@/components/ui/skeleton";
 import { elegirTren } from "@/hooks/use-tren-elegido";
 import { useBusqueda, useParadas, useRutas } from "@/hooks/use-trenes";
@@ -53,7 +52,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen">
+    <>
       <Cabecera onQuitarFiltros={() => filtrar(SIN_FILTROS)} />
       <main>
         <Raya />
@@ -70,8 +69,7 @@ export default function App() {
         <Raya />
         <Suspense fallback={HUECO}>{cargando ? HUECO : <Graficos trenes={medidos} />}</Suspense>
       </main>
-      <Pie />
-    </div>
+    </>
   );
 }
 
