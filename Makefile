@@ -1,4 +1,4 @@
-.PHONY: help gen-env up desplegar down logs psql copia restaurar reset-db install dev dev-backend test test-frontend lint lint-frontend check clean
+.PHONY: help gen-env up ejemplo desplegar down logs psql copia restaurar reset-db install dev dev-backend test test-frontend lint lint-frontend check clean
 
 # Colores para output
 BLUE=\033[36m
@@ -12,6 +12,7 @@ help:
 	@echo "$(GREEN)Despliegue con contenedores:$(NC)"
 	@echo "  make gen-env          Crear .env con claves generadas (no pisa uno existente)"
 	@echo "  make up               Construir y levantar todo: front, ingesta y base de datos"
+	@echo "  make ejemplo          Cargar una semana de datos de ejemplo en una base nueva"
 	@echo "  make desplegar        En el servidor: traer lo último de main y levantarlo"
 	@echo "  make down             Parar los contenedores (los datos se conservan)"
 	@echo "  make logs             Seguir los logs de la ingesta"
@@ -44,6 +45,9 @@ up:
 	@echo "$(BLUE)Levantando el stack completo...$(NC)"
 	@mkdir -p copias  # si la crea Docker, es de root
 	docker compose up -d --build --remove-orphans
+
+ejemplo:
+	docker compose run --rm migrate python -m src.storage.ejemplo
 
 desplegar:
 	git pull --ff-only

@@ -94,6 +94,9 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 - `migrations.py`: aplica `supabase/migrations/*.sql` en orden, registra las
   versiones en `supabase_migrations.schema_migrations` y es idempotente. Se
   ejecuta con `python -m src.storage.migrations`.
+- `ejemplo.py`: carga en una base nueva la semana real que hay en `supabase/ejemplo/`, con las fechas
+  movidas semanas enteras para que acabe en los últimos días (`make ejemplo`). Se niega si la base ya
+  tiene días anteriores a hoy, para no mezclar fechas falsas con un histórico de verdad.
 
 ### 6. Scripts (`scripts/`)
 

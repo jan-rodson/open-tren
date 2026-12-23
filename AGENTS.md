@@ -34,6 +34,7 @@ cd frontend && npm run build            # build de producción
 make check                              # Todo lo anterior
 make up                                 # Levantar el stack completo
 make gen-env                            # Crear .env con claves generadas
+make ejemplo                            # Cargar datos de ejemplo en una base nueva
 make psql                               # Consola SQL de la base
 make copia                              # Copia de la base en ./copias (make restaurar COPIA=...)
 
@@ -63,7 +64,8 @@ open-tren/
 │   └── docker-entrypoint.d/40-envjs.sh  # Inyecta window.__ENV__
 ├── supabase/
 │   ├── config.toml
-│   └── migrations/       # Esquema versionado
+│   ├── migrations/       # Esquema versionado
+│   └── ejemplo/          # Semana de datos de ejemplo (make ejemplo)
 ├── deploy/
 │   ├── Caddyfile         # HTTPS en el servidor (perfil `produccion`)
 │   ├── copias/           # Copia diaria de la base, local y externa, y restauración
@@ -85,7 +87,7 @@ open-tren/
 │   ├── processors/       # Parseo (GTFS-RT, posiciones, GTFS, trip_id) y trazados
 │   ├── pipeline/         # Capturas, programador periódico y recuperación de huecos
 │   ├── servidor_mcp/     # Consulta de los datos desde agentes, en /mcp
-│   └── storage/          # Snapshots, migraciones y cliente Supabase
+│   └── storage/          # Snapshots, migraciones, datos de ejemplo y cliente Supabase
 ├── tests/                # pytest (fetchers, processors, pipeline, storage, servidor_mcp, despliegue...)
 ├── docs/
 │   ├── despliegue.md     # Guía para publicarlo en un servidor
@@ -104,7 +106,8 @@ open-tren/
 - **Nunca commitear secretos**: `.env` está ignorado; `.env.example` solo lleva
   marcadores `cambiar` que `scripts/gen_env.py` rellena.
 - **Esquema solo con migraciones** en `supabase/migrations/`. No editar la base
-  a mano para cambios que deban persistir.
+  a mano para cambios que deban persistir. Si una migración cambia tablas de `supabase/ejemplo/`, hay que
+  rehacer esos datos (`src/storage/ejemplo.py`).
 - **Seguridad de la base**: RLS activo; lectura pública con `anon` para todas
   las tablas; sin políticas de escritura. Solo `service_role` escribe y ejecuta las
   funciones de la ingesta (`cargar_dia`, `actualizar_delays`,
