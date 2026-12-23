@@ -1,6 +1,4 @@
-# Imagen del dashboard: se construye con Node y se sirve con nginx.
-# No lleva variables VITE_*: la configuración se inyecta al arrancar
-# (docker-entrypoint.d/40-envjs.sh), así que la misma imagen sirve en cualquier sitio.
+# Imagen de la web: se construye con Node y se sirve con nginx, que también da paso a la API.
 FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -14,7 +12,5 @@ ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 # Nombres de los servicios en compose.yaml. En Railway son <servicio>.railway.internal.
 ENV REST_HOST=rest MCP_HOST=mcp
 COPY nginx.conf /etc/nginx/templates/default.conf.template
-COPY docker-entrypoint.d/40-envjs.sh /docker-entrypoint.d/40-envjs.sh
-RUN chmod +x /docker-entrypoint.d/40-envjs.sh
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80 8000
+EXPOSE 80

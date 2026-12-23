@@ -9,7 +9,7 @@ Requisitos: Docker con Compose v2 y Python 3.
 
 ```bash
 git clone https://github.com/jan-rodson/open-tren && cd open-tren
-make gen-env   # crea .env con tus propias claves
+make gen-env   # crea .env, con la contraseña de tu base
 make up        # levanta todo en http://localhost:8080
 make historico # opcional: los días anteriores
 ```

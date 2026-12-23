@@ -31,16 +31,15 @@ docker stop ot-test-pg
 
 ### Con el stack entero
 
-Escriben en la base y la restauran, así que usa siempre un proyecto aparte, con su `.env` y otros puertos. Si
+Escriben en la base y la restauran, así que usa siempre un proyecto aparte, con su `.env` y otro puerto. Si
 encuentran datos, se niegan a seguir.
 
 ```bash
-python3 -m src.env --salida /tmp/prueba.env
-sed -i 's/^FRONTEND_PORT=.*/FRONTEND_PORT=18080/; s/^API_PORT=.*/API_PORT=18000/' /tmp/prueba.env
+python3 -m src.env /tmp/prueba.env
 export COMPOSE_PROJECT_NAME=ot-prueba COMPOSE_ENV_FILES=/tmp/prueba.env \
-    EJECUTAR_AL_ARRANCAR=false CAPTURAS_REPO=
+    FRONTEND_PORT=18080 EJECUTAR_AL_ARRANCAR=false CAPTURAS_REPO=
 docker compose up -d --build
-TEST_STACK_ENV=/tmp/prueba.env uv run pytest tests/despliegue
+TEST_STACK=1 uv run pytest tests/despliegue
 docker compose down -v
 ```
 

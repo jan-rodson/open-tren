@@ -1,4 +1,4 @@
-import { Parada } from "@/types/train";
+import { Parada } from "@/tipos";
 
 /** Texto sin tildes ni mayúsculas, para comparar lo que se escribe con el nombre de una estación. */
 function normalizar(texto: string): string {

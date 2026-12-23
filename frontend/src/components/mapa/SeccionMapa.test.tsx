@@ -1,10 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MapaTrenesProps } from "@/components/mapa/MapaTrenes";
-import { computeFields } from "@/lib/train-utils";
+import { completar } from "@/lib/trenes";
 import { circulacion, horarios, posicion, SIN_FILTROS, viaje } from "@/test/datos";
-import { Filters, Viaje } from "@/types/train";
+import { Filtros, Viaje } from "@/tipos";
 import SeccionMapa from "./SeccionMapa";
 
 const dobles = vi.hoisted(() => ({
@@ -14,7 +13,7 @@ const dobles = vi.hoisted(() => ({
   mapa: {} as MapaTrenesProps,
 }));
 
-vi.mock("@/hooks/use-mapa-data", () => ({
+vi.mock("@/hooks/use-mapa", () => ({
   usePosiciones: () => dobles.posiciones,
   useDetalleTren: () => dobles.detalle,
   useTrazados: () => ({ data: undefined, isPending: false }),
@@ -27,7 +26,7 @@ vi.mock("@/components/mapa/MapaTrenes", () => ({
 }));
 vi.mock("@/components/mapa/GraficoRetraso", () => ({ GraficoRetraso: () => <p>Gráfica</p> }));
 
-const PARADAS = horarios().map((h) => h.paradas);
+const PARADAS = horarios().map((h) => h.parada);
 const AHORA = Date.parse("2026-12-21T09:50:00Z");
 const POSICIONES = [
   posicion({ capturado_en: "2026-12-21T09:49:30Z" }),
@@ -35,17 +34,17 @@ const POSICIONES = [
     vehiculo_id: "V2",
     codigo_tren: "041111",
     capturado_en: "2026-12-21T09:49:30Z",
-    circulaciones: circulacion({
+    circulacion: circulacion({
       codigo_tren: "041111",
       delay_segundos: 900,
-      rutas: { route_id: "R2", tipo_servicio: "ALVIA", origen_nombre: "Gijón", destino_nombre: "Oviedo" },
+      ruta: { route_id: "R2", tipo_servicio: "ALVIA", origen_nombre: "Gijón", destino_nombre: "Oviedo" },
     }),
   }),
-  posicion({ vehiculo_id: "V3", codigo_tren: "9999", fecha: null, circulaciones: null, capturado_en: "2026-12-21T09:49:30Z" }),
+  posicion({ vehiculo_id: "V3", codigo_tren: "9999", fecha: null, circulacion: null, capturado_en: "2026-12-21T09:49:30Z" }),
 ];
 
-const { rutas } = circulacion();
-const calcular = (trenes: Viaje[]) => trenes.map((v) => computeFields(v, rutas, new Date(AHORA)));
+const { ruta } = circulacion();
+const calcular = (trenes: Viaje[]) => trenes.map((v) => completar(v, ruta, new Date(AHORA)));
 const DEL_PERIODO = calcular([
   viaje({ codigo_tren: "000011", numero: "000011", delay_segundos: 300 }),
   viaje({ codigo_tren: "000021", numero: "000021", cancelado: true, delay_segundos: null }),
@@ -58,18 +57,18 @@ const DEL_PERIODO = calcular([
   }),
 ]);
 
-const abrir = (url = "/", filtros: Partial<Filters> = {}, circulaciones = DEL_PERIODO) =>
-  render(
-    <MemoryRouter initialEntries={[url]}>
-      <SeccionMapa
-        filters={{ ...SIN_FILTROS, ...filtros }}
-        circulaciones={circulaciones}
-        tramos={[{ parada_a: "00003", parada_b: "00004", trenes: 5, delay_segundos: 360 }]}
-        paradas={PARADAS}
-        isLoading={false}
-      />
-    </MemoryRouter>,
+function abrir(url = "/", filtros: Partial<Filtros> = {}, trenes = DEL_PERIODO) {
+  history.replaceState(null, "", url);
+  return render(
+    <SeccionMapa
+      filtros={{ ...SIN_FILTROS, ...filtros }}
+      trenes={trenes}
+      tramos={[{ parada_a: "00003", parada_b: "00004", trenes: 5, delay_segundos: 360 }]}
+      paradas={PARADAS}
+      cargando={false}
+    />,
   );
+}
 
 describe("SeccionMapa", () => {
   afterEach(() => vi.useRealTimers());
@@ -125,6 +124,16 @@ describe("SeccionMapa", () => {
     expect(screen.getByRole("tab", { name: "Ahora · 3" })).toBeInTheDocument();
   });
 
+  it("con el botón de volver del navegador se vuelve a la lista", async () => {
+    abrir();
+    fireEvent.click(screen.getByRole("button", { name: /Madrid → Sevilla/ }));
+    expect(location.search).toBe("?tren=001901&fecha=2026-12-21");
+
+    history.back();
+
+    expect(await screen.findByRole("tab", { name: "Ahora · 3" })).toBeInTheDocument();
+  });
+
   it("abre directamente el tren de la URL y avisa si no tiene paradas guardadas", () => {
     dobles.detalle = {
       data: { circulacion: circulacion(), otrosNumeros: [], horarios: [], observaciones: [] },
@@ -174,7 +183,7 @@ describe("SeccionMapa", () => {
   });
 
   it("en «Ahora» solo cuenta los trenes que están en el trayecto encontrado", () => {
-    const enMapa = (filtros: Partial<Filters>, [salida, llegada]: string[]) => {
+    const enMapa = (filtros: Partial<Filtros>, [salida, llegada]: string[]) => {
       const { unmount } = abrir("/", filtros, calcular([viaje({ salida, llegada })]));
       const total = dobles.mapa.posiciones.length;
       unmount();
@@ -223,7 +232,7 @@ describe("SeccionMapa", () => {
 
   it("en la ficha dice los otros números del tren y atenúa lo que no es del trayecto buscado", () => {
     const otro = (codigo_tren: string, tipo_servicio: string) =>
-      circulacion({ codigo_tren, principal: "001901", rutas: { ...rutas!, tipo_servicio } });
+      circulacion({ codigo_tren, principal: "001901", ruta: { ...ruta!, tipo_servicio } });
     dobles.detalle = {
       ...dobles.detalle,
       data: {

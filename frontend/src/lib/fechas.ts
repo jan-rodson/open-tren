@@ -1,6 +1,8 @@
 import { format, parseISO, subDays } from "date-fns";
 import { es } from "date-fns/locale";
-import { Filters } from "@/types/train";
+import { Filtros } from "@/tipos";
+
+type Periodo = Pick<Filtros, "fechaDesde" | "fechaHasta">;
 
 /**
  * Fecha de calendario `YYYY-MM-DD` tal y como la eligió el usuario.
@@ -18,7 +20,7 @@ export function instanteMadrid(instante: Date): string {
 }
 
 /** Días que se consultan si no se elige fecha inicial: todo el histórico tardaría demasiado. */
-export const DIAS_POR_DEFECTO = 30;
+const DIAS_POR_DEFECTO = 30;
 
 /**
  * Rango de fechas que se consulta, ambos extremos incluidos.
@@ -28,7 +30,7 @@ export const DIAS_POR_DEFECTO = 30;
  * últimos `DIAS_POR_DEFECTO` días.
  */
 export function rangoConsulta(
-  { fechaDesde, fechaHasta }: Pick<Filters, "fechaDesde" | "fechaHasta">,
+  { fechaDesde, fechaHasta }: Periodo,
   ahora: Date = new Date(),
 ): { desde: string; hasta: string } {
   const desde = fechaDesde ? fechaLocalISO(fechaDesde) : null;
@@ -39,7 +41,7 @@ export function rangoConsulta(
 }
 
 /** El periodo elegido, tal como se muestra: «Últimos 30 días» o «17 feb – 13 mar 2026». */
-export function textoPeriodo({ fechaDesde, fechaHasta }: Pick<Filters, "fechaDesde" | "fechaHasta">): string {
+export function textoPeriodo({ fechaDesde, fechaHasta }: Periodo): string {
   if (!fechaDesde) return `Últimos ${DIAS_POR_DEFECTO} días`;
   const dia = (fecha: Date, formato: string) => format(fecha, formato, { locale: es });
   if (!fechaHasta) return `Desde ${dia(fechaDesde, "dd MMM yyyy")}`;
@@ -47,7 +49,12 @@ export function textoPeriodo({ fechaDesde, fechaHasta }: Pick<Filters, "fechaDes
   return `${dia(fechaDesde, "dd MMM")} – ${dia(fechaHasta, "dd MMM yyyy")}`;
 }
 
-/** Hora de Madrid, `HH:MM`, de un instante ISO. */
-export function horaMadrid(instante: string): string {
+/** «21/12/2026», de una fecha `YYYY-MM-DD`. */
+export function fechaCorta(fecha: string): string {
+  return fecha.split("-").reverse().join("/");
+}
+
+/** Hora de Madrid, `HH:MM`. */
+export function horaMadrid(instante: string | Date): string {
   return instanteMadrid(new Date(instante)).slice(11, 16);
 }

@@ -29,13 +29,12 @@ export default defineRailway(() => {
       PGRST_DB_SCHEMAS: "public",
       PGRST_DB_MAX_ROWS: "1000",
       PGRST_DB_ANON_ROLE: "anon",
-      PGRST_JWT_SECRET: preserve(),
       PGRST_ADMIN_SERVER_PORT: "3001",
       PGRST_ADMIN_SERVER_HOST: "localhost",
     },
   });
 
-  // Lo único público. Su dominio va al puerto 80, nunca al 8000: ese es la API completa.
+  // Lo único público.
   const front = service("front", {
     source: repo("frontend"),
     build: alCambiar("/frontend/**"),
@@ -43,7 +42,6 @@ export default defineRailway(() => {
     env: {
       REST_HOST: "rest.railway.internal",
       MCP_HOST: "mcp.railway.internal",
-      VITE_SUPABASE_PUBLISHABLE_KEY: preserve(),
     },
   });
 

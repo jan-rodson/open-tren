@@ -25,7 +25,6 @@
   --popover: 0 0% 8%;
   --muted-foreground: 0 0% 45%;
   --border: 0 0% 14%;
-  --color-blue: 207 70% 55%;
   --chart-grid: 0 0% 14%;
   --chart-axis: 0 0% 35%;
 }
@@ -109,7 +108,7 @@ const $ = (id) => document.getElementById(id);
 // `negative` evita el «-0» del eje.
 const numero = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1, signDisplay: "negative" });
 
-// Los de `frontend/src/lib/service-colors.ts`.
+// Los de `frontend/src/lib/colores.ts`.
 const TIPOS = {
   AVE: "hsl(4 80% 52%)",
   AVLO: "hsl(350 75% 42%)",
@@ -127,7 +126,7 @@ const TIPOS = {
   TRENCELTA: "hsl(240 40% 55%)",
 };
 
-/** Claro u oscuro, como `next-themes` en la web. */
+/** Claro u oscuro, como `lib/tema.ts` en la web. */
 function vestir(tema) {
   const oscuro = tema === "dark" || (tema !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", oscuro);

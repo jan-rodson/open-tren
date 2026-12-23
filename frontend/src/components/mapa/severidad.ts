@@ -1,9 +1,9 @@
-import { Severidad } from "@/lib/mapa";
+import { Severidad } from "@/lib/trenes";
 
 /**
  * Aspecto de cada nivel de retraso. El tamaño también crece con él, para no depender solo del color.
  */
-export const SEVERIDADES: { nivel: Severidad | null; nombre: string; color: string; radio: number }[] = [
+export const NIVELES: { nivel: Severidad | null; nombre: string; color: string; radio: number }[] = [
   { nivel: "ok", nombre: "Hasta 2 min", color: "hsl(var(--delay-ok))", radio: 5 },
   { nivel: "warn", nombre: "3–10 min", color: "hsl(var(--delay-warn))", radio: 6.5 },
   { nivel: "severe", nombre: "Más de 10 min", color: "hsl(var(--delay-severe))", radio: 8 },
@@ -11,5 +11,5 @@ export const SEVERIDADES: { nivel: Severidad | null; nombre: string; color: stri
 ];
 
 export function aspecto(nivel: Severidad | null) {
-  return SEVERIDADES.find((s) => s.nivel === nivel)!;
+  return NIVELES.find((n) => n.nivel === nivel)!;
 }

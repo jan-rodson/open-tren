@@ -1,7 +1,6 @@
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 
-function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("animate-pulse rounded-md bg-muted", className)} {...props} />;
+/** Hueco de algo que se está cargando. */
+export function Skeleton({ className }: { className: string }) {
+  return <div className={clsx("animate-pulse rounded-md bg-muted", className)} />;
 }
-
-export { Skeleton };

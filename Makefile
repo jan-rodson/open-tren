@@ -10,7 +10,7 @@ help:
 	@echo "$(BLUE)Open Tren - Comandos disponibles:$(NC)"
 	@echo ""
 	@echo "$(GREEN)Despliegue con contenedores:$(NC)"
-	@echo "  make gen-env          Crear .env con claves generadas (no pisa uno existente)"
+	@echo "  make gen-env          Crear .env con la contraseña de la base (no pisa uno existente)"
 	@echo "  make up               Construir y levantar todo: front, ingesta y base de datos"
 	@echo "  make historico        Cargar los días publicados en GitHub que falten en la base"
 	@echo "  make desplegar        En el servidor: traer lo último de main y levantarlo"
@@ -37,8 +37,7 @@ help:
 	@echo "$(YELLOW)Nota: para el compose hace falta .env (make gen-env).$(NC)"
 
 gen-env:
-	@echo "$(BLUE)Generando .env...$(NC)"
-	python3 -m src.env
+	@python3 -m src.env
 
 up:
 	@echo "$(BLUE)Levantando el stack completo...$(NC)"

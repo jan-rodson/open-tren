@@ -70,7 +70,8 @@ la ingesta automática.
 
 ## ADR-007: Supabase auto-alojado en el mismo compose
 
-> **Cambiado en parte por ADR-018**: de Supabase solo quedan PostgreSQL y PostgREST.
+> **Cambiado en parte**: de Supabase solo quedan PostgreSQL y PostgREST (ADR-018), y ni la web ni la API
+> llevan claves ni configuración (ADR-024).
 
 **Contexto**: El proyecto Supabase en la nube usado para desarrollo dejó de
 resolver y la consigna es desplegar todo con `docker compose up`.
@@ -423,8 +424,8 @@ podía escribir desde internet, y nada limitaba las consultas caras.
 - El puerto 80 de nginx es lo único que se publica en internet: la web y la API de solo lectura.
   Rechaza lo que no sea GET o HEAD y quita `Authorization`, así que PostgREST atiende siempre como
   `anon`. Una clave de servicio filtrada no sirve de nada desde fuera.
-- La ingesta y las herramientas locales usan otro puerto, publicado solo en `127.0.0.1`. **(La ingesta ya
-  no: ADR-023.)**
+- La ingesta y las herramientas locales usan otro puerto, publicado solo en `127.0.0.1`. **(Ya no existe:
+  ADR-023 y ADR-024.)**
 - Límite de peticiones por visitante y caché corta en nginx. Las funciones se piden por GET para que
   la caché sirva: la búsqueda de un mes baja de casi 1 s a 20 ms cuando alguien la acaba de hacer.
 - HTTPS con Caddy, en el mismo `compose.yaml` y activado por perfil: local y servidor solo se
@@ -511,8 +512,8 @@ con las preguntas de cada uno; le faltaba poder enseñar gráficos.
   los escribe como texto. El servidor no guarda gráficos ni mete en el HTML nada que venga de fuera.
 - La misma apariencia que la web: colores, letra, tipo de gráfico y tema. Los colores van repetidos en la
   página, porque el chat no puede cargar los estilos de la web, y un test comprueba que coinciden.
-- HTML, CSS y JavaScript sin dependencias. De fuera solo vienen las letras, las de Google Fonts que ya usa
-  la web; si el cliente las bloquea, se ve con la letra del sistema.
+- HTML, CSS y JavaScript sin dependencias. De fuera solo vienen las letras de la web, desde Google Fonts; si
+  el cliente las bloquea, se ve con la letra del sistema.
 - Cada tipo de servicio tiene un color fijo. Antes, la web se lo daba a algunos por orden de aparición y
   cambiaba con los filtros.
 - Lo que no se sabe se ve: un día sin datos es un hueco con su explicación, y sin ningún dato hay un
@@ -642,5 +643,36 @@ la memoria de un proceso que corre las 24 horas y se paga por uso.
   memoria en vez de 100, y ya no llega a 200 al cargar los horarios.
 - Los datos no cambian. Comprobado antes de fusionarlo: con dos días de capturas de marzo, los 1.231 trenes,
   sus 2.777 observaciones y sus 11.596 paradas salen iguales que con el código anterior.
+
+**Fecha**: 23 de diciembre de 2026
+
+---
+
+## ADR-024: Una API pública sin claves
+
+**Contexto**: Desde que la ingesta escribe directamente en la base (ADR-023), por la API solo se lee, y lo que
+se lee es público. Aun así quedaban las claves de Supabase: un secreto para firmarlas, una clave «anónima» que
+nginx tiraba antes de llegar a PostgREST y otra de servicio que ya nadie usaba. Para hacérselas llegar a la web
+había un archivo generado al arrancar (`/env.js`), un segundo puerto con la API completa y una librería
+pensada para sesiones, archivos y tiempo real.
+
+**Decisión**:
+
+- La API no tiene claves. PostgREST arranca sin secreto con el que validarlas y atiende a todo el mundo como
+  `anon`, que solo puede leer. La única contraseña del sistema es la de la base.
+- Se retira el puerto 8000. Para desarrollar, Vite pide los datos al stack en marcha.
+- La web lee con `fetch`, sin configuración: los datos están en su misma dirección.
+
+**Alternativas**:
+
+- Mantener la clave pública «por si acaso»: no protege nada, porque va en el navegador de cualquiera, y obliga
+  a explicarla, a generarla y a copiarla en cada instalación.
+
+**Consecuencias**:
+
+- Consultar la API desde fuera es una petición normal: ni registro ni cabeceras.
+- `.env` pasa de 15 variables a 8, y desplegar la web no necesita ninguna.
+- Si algún día hace falta que alguien escriba por la API, habrá que volver a poner un secreto y abrirlo en
+  nginx, que hoy rechaza todo lo que no sea leer.
 
 **Fecha**: 23 de diciembre de 2026

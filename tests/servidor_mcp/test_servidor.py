@@ -378,7 +378,7 @@ def test_los_graficos_llevan_los_colores_de_la_web():
         ]
         assert del_grafico and del_grafico.items() <= de_la_web.items()
     por_tipo = r'"?([A-Z. ]+)"?: "(hsl\(.+?\))"'
-    tipos = re.findall(por_tipo, (web / "lib/service-colors.ts").read_text())
+    tipos = re.findall(por_tipo, (web / "lib/colores.ts").read_text())
     assert tipos and re.findall(por_tipo, servidor.PAGINA) == tipos
 
 

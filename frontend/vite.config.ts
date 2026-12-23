@@ -1,19 +1,17 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react-swc";
-import path from "path";
+import path from "node:path";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
 
-// https://vitejs.dev/config/
 export default defineConfig({
-  server: {
-    port: 5173,
-    hmr: {
-      overlay: false,
-    },
-  },
   plugins: [react()],
-  resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
-    },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
+  // En desarrollo, los datos son los del stack en marcha (`make up`).
+  server: { proxy: { "/rest": "http://localhost:8080" } },
+  test: {
+    environment: "jsdom",
+    // Zona fija: los errores de fechas no se ven en UTC, que es la de la CI.
+    env: { TZ: "Europe/Madrid" },
+    setupFiles: "src/test/setup.ts",
+    unstubGlobals: true,
   },
 });
