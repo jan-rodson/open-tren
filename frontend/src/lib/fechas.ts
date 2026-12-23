@@ -13,10 +13,16 @@ export function fechaLocalISO(fecha: Date): string {
   return format(fecha, "yyyy-MM-dd");
 }
 
+// El formato sueco es `YYYY-MM-DD HH:MM:SS`. Se crea una vez: hacerlo para cada tren bloquea la página.
+const EN_MADRID = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Madrid",
+  dateStyle: "short",
+  timeStyle: "medium",
+});
+
 /** Instante en hora de Madrid, `YYYY-MM-DDTHH:MM:SS`: la zona de los horarios de Renfe. */
 export function instanteMadrid(instante: Date): string {
-  // El formato sueco es `YYYY-MM-DD HH:MM:SS`.
-  return instante.toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).replace(" ", "T");
+  return EN_MADRID.format(instante).replace(" ", "T");
 }
 
 /** Días que se consultan si no se elige fecha inicial: todo el histórico tardaría demasiado. */
