@@ -83,6 +83,8 @@ export function FiltersBar({ rutas, paradas, filters, onFiltersChange }: Filters
             mode="range"
             selected={dateRange}
             onSelect={handleDateRangeChange}
+            // El primer clic deja el periodo abierto: «Desde…».
+            resetOnSelect
             numberOfMonths={2}
             className="p-3 pointer-events-auto"
           />

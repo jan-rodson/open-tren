@@ -43,7 +43,7 @@ export function GraficoRetraso({ paradas }: { paradas: ParadaSeguida[] }) {
             ticks={[paradas[0].orden, paradas[paradas.length - 1].orden]}
             interval={0}
             tick={({ x, y, payload, index }) => (
-              <text x={x} y={y + 10} fontSize={10} fill={colors.tooltipMuted} textAnchor={index === 0 ? "start" : "end"}>
+              <text x={x} y={y} dy={10} fontSize={10} fill={colors.tooltipMuted} textAnchor={index === 0 ? "start" : "end"}>
                 {nombre(payload.value)}
               </text>
             )}
