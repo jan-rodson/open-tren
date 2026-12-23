@@ -1,0 +1,62 @@
+# Copia del histórico: publica en las releases los días que falten, leídos de la web (ADR-022). Si no
+# hay datos recientes falla, y GitHub avisa por correo a quien programó la tarea.
+name: Copia del histórico
+
+on:
+  schedule:
+    # Por la mañana, cuando ya han llegado los trenes de la víspera y circulan los del día.
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+  # En un PR que cambie la copia se prueba entera, pero sin publicar.
+  pull_request:
+    paths:
+      - .github/workflows/copia.yml
+      - src/fetchers/historico.py
+      - src/storage/historico.py
+
+permissions:
+  contents: write
+
+concurrency:
+  group: copia-${{ github.event_name }}
+
+jobs:
+  copia:
+    name: Copiar días nuevos
+    # Un fork no tiene la dirección de la web ni debe publicar, y a Dependabot no se le da.
+    if: >-
+      github.repository == 'jan-rodson/open-tren' &&
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Guardar los días sin publicar
+        env:
+          API_URL: ${{ secrets.API_URL }}
+        run: uv run --frozen --no-dev python -m src.storage.historico --guardar copia
+
+      - name: Publicarlos
+        if: github.event_name != 'pull_request'
+        run: |
+          shopt -s nullglob
+          for carpeta in copia/*/; do
+            mes=$(basename "$carpeta")
+            gh release view "datos-$mes" >/dev/null 2>&1 ||
+              gh release create "datos-$mes" --latest=false --title "Datos de $mes" --notes \
+                "Un archivo por día de servicio, con un CSV por tabla. \`make historico\` los carga en la base. Datos de Renfe (CC BY 4.0)."
+            # Solo hay días sin publicar: lo único que puede sustituir es una subida cortada.
+            gh release upload "datos-$mes" "$carpeta"*.tar.xz --clobber
+          done

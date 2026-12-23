@@ -19,7 +19,7 @@ make ejemplo   # opcional: una semana de datos
 ## Datos de ejemplo
 
 Al arrancar, la ingesta descarga de Renfe los trenes de hoy y de los próximos días, y sus retrasos desde ese
-momento. El histórico no se puede descargar, así que `make ejemplo` carga una semana:
+momento. Para ver la web con contenido sin esperar, `make ejemplo` carga una semana:
 
 - **Son datos reales** de Renfe, del 23 de febrero al 1 de marzo de 2026: unos 9.900 trenes con sus paradas,
   retrasos y cancelaciones.
@@ -27,6 +27,9 @@ momento. El histórico no se puede descargar, así que `make ejemplo` carga una 
   web. Sirven para probar, no para sacar conclusiones.
 - **Solo en una base nueva.** Si ya hay días anteriores a hoy, el comando no hace nada. Para empezar de cero:
   `make reset-db && make up && make ejemplo`.
+
+Para analizar datos con sus fechas verdaderas, usa en su lugar `make historico`: descarga todos los días
+publicados en las [releases](https://github.com/jan-rodson/open-tren/releases).
 
 ## Hacer un cambio
 

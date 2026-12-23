@@ -42,6 +42,7 @@ Clientes HTTP async basados en `httpx` con reintentos (`tenacity`), timeout y
 - `AvisosFetcher(BaseFetcher[list[Any]])` → lista de avisos
 - `GtfsStaticFetcher(BaseFetcher[bytes])` → ZIP
 - `CapturasNubeFetcher(BaseFetcher[dict[str, Any]])` → archivos de la rama `capturas`
+- `HistoricoFetcher(BaseFetcher[list[Any]])` → releases con los días publicados y tablas de la API pública
 
 Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 `status_code`.
@@ -97,6 +98,9 @@ Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
 - `ejemplo.py`: carga en una base nueva la semana real que hay en `supabase/ejemplo/`, con las fechas
   movidas semanas enteras para que acabe en los últimos días (`make ejemplo`). Se niega si la base ya
   tiene días anteriores a hoy, para no mezclar fechas falsas con un histórico de verdad.
+- `historico.py`: guarda en archivos los días que no están en las releases de GitHub, leídos de la API
+  pública (lo ejecuta `.github/workflows/copia.yml`), y carga en la base los publicados que le falten
+  (`make historico`). Ver ADR-022.
 
 ### 6. Scripts (`scripts/`)
 

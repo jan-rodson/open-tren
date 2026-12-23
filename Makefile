@@ -1,4 +1,4 @@
-.PHONY: help gen-env up ejemplo desplegar down logs psql copia restaurar reset-db install dev dev-backend test test-frontend lint lint-frontend check clean
+.PHONY: help gen-env up ejemplo historico desplegar down logs psql copia restaurar reset-db install dev dev-backend test test-frontend lint lint-frontend check clean
 
 # Colores para output
 BLUE=\033[36m
@@ -13,6 +13,7 @@ help:
 	@echo "  make gen-env          Crear .env con claves generadas (no pisa uno existente)"
 	@echo "  make up               Construir y levantar todo: front, ingesta y base de datos"
 	@echo "  make ejemplo          Cargar una semana de datos de ejemplo en una base nueva"
+	@echo "  make historico        Cargar los días publicados en GitHub que falten en la base"
 	@echo "  make desplegar        En el servidor: traer lo último de main y levantarlo"
 	@echo "  make down             Parar los contenedores (los datos se conservan)"
 	@echo "  make logs             Seguir los logs de la ingesta"
@@ -48,6 +49,9 @@ up:
 
 ejemplo:
 	docker compose run --rm migrate python -m src.storage.ejemplo
+
+historico:
+	docker compose run --rm migrate python -m src.storage.historico
 
 desplegar:
 	git pull --ff-only

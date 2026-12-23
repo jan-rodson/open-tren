@@ -2,6 +2,7 @@
 
 import logging
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from types import TracebackType
@@ -89,11 +90,15 @@ class BaseFetcher(ABC, Generic[T]):
             self._client = httpx.AsyncClient(timeout=self.timeout, headers=headers)
         return self._client
 
-    async def _http_get(self, url: str) -> httpx.Response:
+    async def _http_get(
+        self, url: str, *, cabeceras: Mapping[str, str] | None = None, redirigir: bool = False
+    ) -> httpx.Response:
         """Realiza petición GET HTTP con reintentos.
 
         Args:
             url: URL a la que hacer la petición.
+            cabeceras: Cabeceras que se añaden a las del cliente.
+            redirigir: Seguir las redirecciones; si no, cuentan como un error.
 
         Returns:
             Respuesta HTTP completa para que el fetcher procese los datos.
@@ -111,7 +116,7 @@ class BaseFetcher(ABC, Generic[T]):
         @retryer
         async def _do_request() -> httpx.Response:
             client = await self._get_client()
-            response = await client.get(url)
+            response = await client.get(url, headers=cabeceras, follow_redirects=redirigir)
             response.raise_for_status()
             return response
 
