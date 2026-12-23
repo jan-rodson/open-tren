@@ -12,11 +12,37 @@ En tu equipo, con el stack en marcha, la dirección es `http://localhost:8080/mc
 - **Claude Code:** `claude mcp add --transport http open-tren http://localhost:8080/mcp`
 - **Claude (web, escritorio y móvil):** añádelo como conector personalizado con su dirección. Claude se
   conecta desde sus servidores, así que hace falta la pública.
+- **Claude Desktop sin dirección pública:** como [servidor local](#claude-desktop-en-tu-equipo).
 - **Otros clientes:** transporte «Streamable HTTP», sin autenticación.
 
 Preguntas de ejemplo: «¿Qué tal va hoy el AVE de Madrid a Barcelona?», «¿Cuánto se retrasó el 03162 la
 semana pasada?», «¿Qué tipo de tren fue el más puntual del 1 al 13 de marzo?», «Enséñame en un gráfico
 el retraso medio por trayecto de este mes».
+
+### Claude Desktop en tu equipo
+
+La app puede arrancar ella misma el servidor desde el repo, con el stack en marcha y
+[uv](https://docs.astral.sh/uv/) instalado. En **Settings > Developer > Edit Config**, añade `mcpServers`
+junto a las claves que ya haya:
+
+```json
+{
+  "mcpServers": {
+    "open-tren": {
+      "command": "/ruta/a/uv",
+      "args": [
+        "run", "--directory", "/ruta/a/open-tren",
+        "python", "-c", "from src.servidor_mcp.servidor import mcp; mcp.run()"
+      ]
+    }
+  }
+}
+```
+
+Las dos rutas tienen que ser completas; `which uv` da la primera. Después, cierra la app del todo y vuelve a
+abrirla. Si la web no está en el puerto 8080, añade
+`"env": {"API_URL": "http://localhost:PUERTO/rest/v1"}`; los enlaces de los gráficos seguirán apuntando al
+8080.
 
 ## Herramientas
 
