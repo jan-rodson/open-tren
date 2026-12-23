@@ -20,12 +20,12 @@ export function Grafico({
 }) {
   return (
     <figure>
-      <figcaption className="mb-4 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{titulo}</figcaption>
+      <figcaption className="mb-4 text-xs uppercase tracking-[0.12em] text-muted-foreground">{titulo}</figcaption>
       <ResponsiveContainer width="100%" height={alto}>
         {children}
       </ResponsiveContainer>
       {leyenda && (
-        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {leyenda.map((tipo) => (
             <li key={tipo} className="flex items-center gap-1">
               <Muestra tipo={tipo} />

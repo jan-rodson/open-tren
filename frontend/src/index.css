@@ -16,7 +16,7 @@
     --primary: 0 0% 9%;
     --primary-foreground: 0 0% 99%;
     --muted: 0 0% 94%;
-    --muted-foreground: 0 0% 45%;
+    --muted-foreground: 0 0% 40%;
     --accent: 0 0% 92%;
     --accent-foreground: 0 0% 9%;
     --destructive: 0 72% 51%;
@@ -41,9 +41,10 @@
     --primary: 0 0% 96%;
     --primary-foreground: 0 0% 4%;
     --muted: 0 0% 12%;
-    --muted-foreground: 0 0% 45%;
+    --muted-foreground: 0 0% 60%;
     --accent: 0 0% 14%;
     --accent-foreground: 0 0% 96%;
+    --destructive: 0 72% 60%;
     --border: 0 0% 14%;
 
     --delay-ok: 152 55% 50%;

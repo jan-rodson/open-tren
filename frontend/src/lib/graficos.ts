@@ -5,11 +5,33 @@ import { Ruta, TrenMedido } from "@/tipos";
 
 /** Aspecto común de los ejes. */
 export const EJE = {
-  stroke: "hsl(var(--chart-axis))",
-  fontSize: 10,
+  stroke: "hsl(var(--muted-foreground))",
+  fontSize: 12,
   tickLine: false,
   axisLine: false,
 };
+
+const TITULO = { fontSize: EJE.fontSize, fill: EJE.stroke };
+
+/** Eje de abajo con título. */
+export const ejeX = (value: string) => ({
+  ...EJE,
+  height: 42,
+  label: { ...TITULO, value, position: "insideBottom" as const },
+});
+
+/** Eje de la izquierda con título. */
+export const ejeY = (value: string) => ({
+  ...EJE,
+  label: {
+    ...TITULO,
+    value,
+    position: "insideLeft" as const,
+    offset: 10,
+    angle: -90,
+    style: { textAnchor: "middle" as const },
+  },
+});
 
 export const REJILLA = { stroke: "hsl(var(--chart-grid))", strokeDasharray: "3 3" };
 
@@ -54,24 +76,24 @@ export function evolucion(trenes: TrenMedido[]): Dia[] {
 
 /** Trenes con un retraso parecido. */
 export interface Intervalo {
-  /** `5–9`, en minutos, o `Antes` para los que llegan antes de su hora. */
+  /** `10–19`, en minutos, o `Antes` para los que llegan antes de su hora. */
   nombre: string;
   total: number;
   /** Cuántos hay de cada tipo de servicio. */
   trenes: Record<string, number>;
 }
 
-/** Reparte los trenes según su retraso, de 5 en 5 minutos o, si los hay de más de 100, de 10 en 10. */
+const INTERVALOS = ["Antes", "0–9", "10–19", "20–29", "30–39", "40–49", "50–59", "60 o más"];
+
+/** Reparte los trenes según su retraso. Los de una hora o más van juntos: son pocos y están muy repartidos. */
 export function distribucion(trenes: TrenMedido[]): Intervalo[] {
-  const minutos = trenes.map((tren) => Math.floor(tren.delay_segundos / 60));
-  const ancho = Math.max(...minutos) > 100 ? 10 : 5;
-  const grupos = Map.groupBy(trenes, (tren) => Math.max(-1, Math.floor(tren.delay_segundos / 60 / ancho)));
-  const primero = Math.min(0, ...grupos.keys());
-  return Array.from({ length: Math.max(0, ...grupos.keys()) - primero + 1 }, (_, i) => {
-    const desde = (primero + i) * ancho;
-    const suyos = grupos.get(primero + i) ?? [];
+  const grupos = Map.groupBy(trenes, ({ delay_segundos }) =>
+    Math.min(Math.max(0, Math.floor(delay_segundos / 600) + 1), INTERVALOS.length - 1),
+  );
+  return INTERVALOS.map((nombre, i) => {
+    const suyos = grupos.get(i) ?? [];
     return {
-      nombre: desde < 0 ? "Antes" : `${desde}–${desde + ancho - 1}`,
+      nombre,
       total: suyos.length,
       trenes: Object.fromEntries(Array.from(Map.groupBy(suyos, tipoDe), ([tipo, los]) => [tipo, los.length])),
     };

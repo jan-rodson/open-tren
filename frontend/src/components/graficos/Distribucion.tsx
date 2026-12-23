@@ -1,19 +1,16 @@
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { colorServicio } from "@/lib/colores";
-import { distribucion, EJE, Intervalo, REJILLA, tiposDe } from "@/lib/graficos";
+import { distribucion, ejeX, ejeY, Intervalo, REJILLA, tiposDe } from "@/lib/graficos";
 import { TrenMedido } from "@/tipos";
 import { Globo, Grafico, Muestra } from "./comunes";
 
-const minutos = ({ nombre }: Intervalo) => (nombre === "Antes" ? "Antes de su hora" : `${nombre} min`);
+const minutos = ({ nombre }: Intervalo) => (nombre === "Antes" ? "Antes de su hora" : `${nombre} minutos`);
 
-const MARCAS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
-
-/** Cuántos trenes hay de cada retraso. La altura es la raíz: si no, los pocos muy retrasados no se verían. */
+/** Cuántos trenes hay de cada retraso. */
 export function Distribucion({ trenes }: { trenes: TrenMedido[] }) {
   const intervalos = useMemo(() => distribucion(trenes), [trenes]);
   const tipos = useMemo(() => tiposDe(trenes), [trenes]);
-  const maximo = Math.max(...intervalos.map(({ total }) => total));
 
   return (
     <Grafico
@@ -28,15 +25,8 @@ export function Distribucion({ trenes }: { trenes: TrenMedido[] }) {
     >
       <BarChart data={intervalos}>
         <CartesianGrid {...REJILLA} vertical={false} />
-        <XAxis dataKey="nombre" {...EJE} interval="preserveStartEnd" angle={-45} textAnchor="end" height={50} label={{ value: "Retraso (min)", position: "insideBottom", offset: 0, fontSize: 10, fill: EJE.stroke }} />
-        <YAxis
-          {...EJE}
-          ticks={MARCAS.filter((marca) => marca <= maximo).map(Math.sqrt)}
-          // Sin esto, el eje acaba en la última marca y corta las barras que la pasan.
-          domain={[0, "dataMax"]}
-          tickFormatter={(raiz: number) => String(Math.round(raiz * raiz))}
-          label={{ value: "Nº de trenes (escala √)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: EJE.stroke, style: { textAnchor: "middle" } }}
-        />
+        <XAxis dataKey="nombre" {...ejeX("Retraso (min)")} interval="preserveStartEnd" />
+        <YAxis {...ejeY("Nº de trenes")} allowDecimals={false} />
         <Tooltip
           content={({ active, payload }) => {
             const intervalo = payload?.[0]?.payload as Intervalo | undefined;
@@ -59,8 +49,7 @@ export function Distribucion({ trenes }: { trenes: TrenMedido[] }) {
             key={tipo}
             stackId="tipos"
             fill={colorServicio(tipo)}
-            // La parte que le toca de la raíz del total.
-            dataKey={({ trenes, total }: Intervalo) => (trenes[tipo] ?? 0) / Math.sqrt(total || 1)}
+            dataKey={({ trenes }: Intervalo) => trenes[tipo] ?? 0}
           />
         ))}
       </BarChart>

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from "recharts";
 import { colorServicio } from "@/lib/colores";
-import { EJE, REJILLA, retrasoPorTipo } from "@/lib/graficos";
+import { EJE, ejeX, REJILLA, retrasoPorTipo } from "@/lib/graficos";
 import { decimal } from "@/lib/trenes";
 import { TrenMedido } from "@/tipos";
 import { Globo, Grafico } from "./comunes";
@@ -18,7 +18,7 @@ export function RetrasoPorTipo({ trenes }: { trenes: TrenMedido[] }) {
     >
       <BarChart data={tipos} layout="vertical">
         <CartesianGrid {...REJILLA} horizontal={false} />
-        <XAxis type="number" {...EJE} label={{ value: "Retraso medio (min)", position: "insideBottom", offset: -2, fontSize: 10, fill: EJE.stroke }} />
+        <XAxis type="number" {...ejeX("Retraso medio (min)")} />
         <YAxis type="category" dataKey="tipo" width={80} {...EJE} />
         <Tooltip
           content={({ active, payload }) => {

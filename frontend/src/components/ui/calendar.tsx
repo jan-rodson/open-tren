@@ -34,7 +34,7 @@ export function Calendar(props: ComponentProps<typeof DayPicker>) {
         range_middle: "bg-accent text-accent-foreground",
         range_end: clsx("rounded-r-md", EXTREMO),
         today: "rounded-md bg-accent text-accent-foreground",
-        outside: "text-muted-foreground opacity-50",
+        outside: "text-muted-foreground",
         hidden: "invisible",
       }}
       components={{

@@ -24,5 +24,5 @@ No hay datos del 14 de marzo al 20 de diciembre de 2026: nadie los capturó y Re
 
 ## Web
 
-- [ ] **Accesibilidad**: revisar contraste y navegación con teclado.
+- [ ] **Accesibilidad**: revisar la navegación con teclado y con lector de pantalla.
 - [ ] **Firefox y Safari**: solo se ha probado en Chromium.

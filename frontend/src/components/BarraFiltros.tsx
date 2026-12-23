@@ -11,8 +11,8 @@ import { textoPeriodo } from "@/lib/fechas";
 import { Filtros, Parada, Ruta } from "@/tipos";
 import { SelectorParada } from "./SelectorParada";
 
-/** Aspecto común de los cinco filtros. */
-const CAMPO = "h-8 w-full rounded-md border bg-transparent px-3 text-[11px] uppercase tracking-[0.05em]";
+/** Aspecto común de los cinco filtros. En el móvil no caben con las letras separadas. */
+const CAMPO = "h-8 w-full rounded-md border bg-transparent px-3 text-xs uppercase sm:tracking-[0.05em]";
 const CUALQUIERA = "cualquiera";
 
 interface BarraFiltrosProps {
@@ -32,7 +32,7 @@ export function BarraFiltros({ rutas, paradas, filtros, onCambio }: BarraFiltros
   const cambiar = (cambios: Partial<Filtros>) => onCambio({ ...filtros, ...cambios });
 
   return (
-    <div className="grid grid-cols-2 gap-2 px-6 py-3 md:grid-cols-5 md:px-10">
+    <div className="grid grid-cols-2 gap-2 px-6 py-3 md:px-10 lg:grid-cols-5">
       <CampoNumero valor={filtros.numero} onCambio={(numero) => cambiar({ numero })} />
       <SelectorParada
         etiqueta="Origen"
@@ -52,7 +52,7 @@ export function BarraFiltros({ rutas, paradas, filtros, onCambio }: BarraFiltros
       <Popover>
         <PopoverTrigger className={clsx(BOTON, CAMPO, "gap-1.5", !filtros.fechaDesde && "text-muted-foreground")}>
           <CalendarIcon className="h-3 w-3" />
-          <span className="flex-1 text-left">{textoPeriodo(filtros)}</span>
+          <span className="flex-1 truncate text-left">{textoPeriodo(filtros)}</span>
         </PopoverTrigger>
         <PopoverContent>
           <Calendar
@@ -70,8 +70,11 @@ export function BarraFiltros({ rutas, paradas, filtros, onCambio }: BarraFiltros
         value={filtros.tipoServicio ?? CUALQUIERA}
         onValueChange={(tipo) => cambiar({ tipoServicio: tipo === CUALQUIERA ? null : tipo })}
       >
-        <SelectTrigger aria-label="Tipo de servicio" className={CAMPO}>
-          <SelectValue />
+        <SelectTrigger
+          aria-label="Tipo de servicio"
+          className={clsx(CAMPO, !filtros.tipoServicio && "text-muted-foreground")}
+        >
+          <SelectValue>{filtros.tipoServicio ?? "Tipo de servicio"}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={CUALQUIERA}>Tipo de servicio</SelectItem>
@@ -111,7 +114,7 @@ function CampoNumero({ valor, onCambio }: { valor: string | null; onCambio: (num
       placeholder="Nº de tren"
       value={texto}
       onChange={(e) => setTexto(limpiarNumero(e.target.value))}
-      className={clsx(CAMPO, FOCO, "col-span-2 placeholder:text-muted-foreground md:col-span-1")}
+      className={clsx(CAMPO, FOCO, "col-span-2 placeholder:text-muted-foreground lg:col-span-1")}
     />
   );
 }

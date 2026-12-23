@@ -27,7 +27,7 @@ export function Indicadores({ trenes, cancelados, cargando }: IndicadoresProps) 
     <dl className="grid grid-cols-2 gap-4 px-6 py-6 md:grid-cols-6 md:px-10">
       {Object.entries(cifras).map(([nombre, cifra]) => (
         <div key={nombre} className="flex flex-col-reverse justify-end gap-1">
-          <dt className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{nombre}</dt>
+          <dt className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{nombre}</dt>
           <dd className="font-titulo text-2xl font-semibold tracking-[-0.02em]">
             {cargando ? <Skeleton className="h-8 w-20" /> : cifra}
           </dd>

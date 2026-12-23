@@ -230,7 +230,7 @@ describe("SeccionMapa", () => {
     expect(screen.getByText(/Ningún tren directo hace ese trayecto/)).toBeInTheDocument();
   });
 
-  it("en la ficha dice los otros números del tren y atenúa lo que no es del trayecto buscado", () => {
+  it("en la ficha dice los otros números del tren", () => {
     const otro = (codigo_tren: string, tipo_servicio: string) =>
       circulacion({ codigo_tren, principal: "001901", ruta: { ...ruta!, tipo_servicio } });
     dobles.detalle = {
@@ -240,17 +240,22 @@ describe("SeccionMapa", () => {
         otrosNumeros: [otro("001902", "AVE"), otro("342621", "AVANT"), otro("342622", "AVANT")],
       },
     };
-    const encontrados = calcular([viaje({ subida: "00003", bajada: "00002" })]);
     // Un enlace con otro de sus números abre el mismo tren.
-    abrir("/?tren=342621&fecha=2026-12-21", { origen: PARADAS[1], destino: PARADAS[2] }, encontrados);
+    abrir("/?tren=342621&fecha=2026-12-21");
 
     expect(screen.getByText("También se vende como AVANT 34262 (Madrid → Sevilla)")).toBeInTheDocument();
-    const atenuadas = screen
-      .getAllByRole("listitem")
-      .filter((li) => li.closest("ol"))
-      .map((li) => li.className.includes("opacity-40"));
-    expect(atenuadas).toEqual([true, false, false, true]);
     expect(dobles.mapa.seleccion).toEqual({ codigo_tren: "001901", fecha: "2026-12-21" });
+  });
+
+  it.each([
+    ["el trayecto buscado, si es solo una parte del recorrido", { subida: "00003", bajada: "00002" }, "Toledo, Córdoba"],
+    ["lo que falta, si es el recorrido entero", {}, "Córdoba, Sevilla"],
+  ])("en la ficha destaca %s", (_, trayecto, destacadas) => {
+    abrir("/?tren=001901&fecha=2026-12-21", {}, calcular([viaje(trayecto)]));
+
+    const nombres = PARADAS.map(({ nombre }) => nombre);
+    const enGris = (nombre: string) => screen.getByText(nombre).closest("ol, .text-muted-foreground")?.tagName !== "OL";
+    expect(nombres.filter((nombre) => !enGris(nombre)).join(", ")).toBe(destacadas);
   });
 
   it("pinta el retraso medio de la red, que deja paso al recorrido del tren elegido", () => {
