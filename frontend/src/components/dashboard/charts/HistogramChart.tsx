@@ -93,6 +93,8 @@ export function HistogramChart({ data }: Props) {
             tickLine={false}
             axisLine={false}
             ticks={yTicks}
+            // Sin esto, el eje acaba en la última marca y corta las barras que la pasan.
+            domain={[0, "dataMax"]}
             tickFormatter={(v: number) => String(Math.round(v * v))}
             label={{ value: "Nº de trenes (escala √)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: colors.axis, style: { textAnchor: "middle" } }}
           />
