@@ -161,7 +161,7 @@ class ApiPublica:
         Raises:
             ToolError: Si se ha pasado del límite o la API no responde, con qué puede hacer el agente.
         """
-        cabeceras = {"X-Forwarded-For": visitante} if visitante else None
+        cabeceras = {"X-Real-IP": visitante} if visitante else None
         try:
             respuesta = await self._http.get(ruta, params=parametros, headers=cabeceras)
             if respuesta.status_code == HTTPStatus.TOO_MANY_REQUESTS:

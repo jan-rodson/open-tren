@@ -191,7 +191,7 @@ Reglas:
 Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.md)).
 
 - `api.py`: `ApiPublica` lee de la API pública, como el dashboard, y guarda en memoria 10 minutos las
-  estaciones y las rutas. Reenvía la IP del visitante en `X-Forwarded-For`.
+  estaciones y las rutas. Reenvía la IP del visitante en `X-Real-IP`.
 - `servidor.py`: las siete herramientas, sus respuestas (modelos Pydantic) y el arranque por HTTP, sin
   sesiones. Los errores que puede corregir el agente se lanzan como `ToolError`, con la solución.
 - `grafico.html`: la página que dibuja lo que devuelven `grafico_puntualidad` y `grafico_tren`
@@ -224,7 +224,7 @@ Los dos puertos de `front` separan a quien visita de quien escribe (ADR-018):
 Los datos están en volúmenes con nombre: `docker compose down` los conserva y `down -v` los borra.
 La puesta en marcha en un servidor está en [`despliegue.md`](../despliegue.md).
 
-En Railway corren solo `db`, `rest`, `front` e `ingest`, descritos en `.railway/railway.ts` (ADR-021 y
+En Railway corren `db`, `rest`, `front`, `ingest` y `mcp`, descritos en `.railway/railway.ts` (ADR-021 y
 [`railway.md`](../railway.md)). Es la misma aplicación con otros nombres de red: `REST_HOST` y `MCP_HOST`
 le dicen a nginx dónde están los demás.
 

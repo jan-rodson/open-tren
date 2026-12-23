@@ -66,7 +66,7 @@ open-tren/
 │   ├── config.toml
 │   ├── migrations/       # Esquema versionado
 │   └── ejemplo/          # Semana de datos de ejemplo (make ejemplo)
-├── .railway/             # Servicios de la recogida en Railway
+├── .railway/             # Servicios en Railway
 ├── deploy/
 │   ├── Caddyfile         # HTTPS en el servidor (perfil `produccion`)
 │   ├── copias/           # Copia diaria de la base, local y externa, y restauración
@@ -92,7 +92,7 @@ open-tren/
 ├── tests/                # pytest (fetchers, processors, pipeline, storage, servidor_mcp, despliegue...)
 ├── docs/
 │   ├── despliegue.md     # Guía para publicarlo en un servidor
-│   ├── railway.md        # La recogida de datos, siempre encendida
+│   ├── railway.md        # Cómo está publicado en Railway
 │   ├── mcp.md            # Cómo conectar un agente
 │   ├── steering/         # Normas y guías técnicas
 │   ├── investigacion/    # Informes (p. ej. filtrado GTFS-RT)
@@ -116,11 +116,11 @@ open-tren/
   `reiniciar_delays_ausentes`, `actualizar_posiciones`, `agrupar_numeros` y
   `calcular_retrasos`).
 - **Lo público pasa por nginx**: el puerto 80 de `front` es lo único que se abre a internet (a
-  través de Caddy) y solo deja leer. No publicar otros puertos fuera de `127.0.0.1` ni añadir
+  través de Caddy o del proxy de Railway) y solo deja leer. No publicar otros puertos fuera de `127.0.0.1` ni añadir
   escrituras a la API pública; ver ADR-018. Las consultas nuevas del frontend a funciones van con
   `{ get: true }`.
-- **Railway**: no lee `compose.yaml`. Un cambio en `db`, `rest`, `front` o `ingest` (versión, variables,
-  orden) va también en `.railway/railway.ts`; ver ADR-021.
+- **Railway**: no lee `compose.yaml`. Un cambio en `db`, `rest`, `front`, `ingest` o `mcp` (versión,
+  variables, orden) va también en `.railway/railway.ts`; ver ADR-021.
 - **Servidor MCP**: no lleva claves y solo lee la API pública, reenviando la IP del visitante para que
   nginx le aplique sus límites. Lo que no se sabe es `null`, nunca 0; ver ADR-019.
 - **Gráficos del MCP**: `src/servidor_mcp/grafico.html` sirve dentro del chat y en `/grafico`. Tiene la

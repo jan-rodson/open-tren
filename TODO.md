@@ -2,8 +2,8 @@
 
 ## Siguiente
 
-- [ ] **Publicar la web** en Railway, donde ya corre la recogida ([`docs/railway.md`](docs/railway.md)):
-      dominio, servidor MCP y límites por visitante detrás de su proxy.
+- [ ] **Dominio propio** para la web, que ya corre en Railway ([`docs/railway.md`](docs/railway.md)), con
+      Cloudflare delante. Entonces la IP del visitante llega por otra cabecera: revisar `nginx.conf`.
 - [ ] **Copias fuera de Railway** y aviso si la ingesta se para (`PING_INGESTA_URL`).
 
 ## Datos

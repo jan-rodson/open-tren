@@ -5,7 +5,8 @@ import { defineRailway, github, image, preserve, project, service, volume } from
 // Solo se despliega lo que cambia en `main`, y cuando pasa la CI.
 const repo = (rootDirectory?: string) =>
   github("jan-rodson/open-tren", { branch: "main", checkSuites: true, rootDirectory });
-const imagen = (...watchPatterns: string[]) => ({ builder: "DOCKERFILE" as const, watchPatterns });
+const alCambiar = (...watchPatterns: string[]) => ({ watchPatterns });
+const python = ["/Dockerfile", "/pyproject.toml", "/uv.lock", "/src/**"];
 const replicas = { ams: 1 };
 
 export default defineRailway(() => {
@@ -14,7 +15,7 @@ export default defineRailway(() => {
 
   const db = service("db", {
     source: repo("deploy/supabase"),
-    build: imagen("/deploy/supabase/**"),
+    build: alCambiar("/deploy/supabase/**"),
     replicas,
     volumeMounts: { "/var/lib/postgresql/data": datos },
     env: { POSTGRES_PASSWORD: preserve(), PGPASSWORD: "${{POSTGRES_PASSWORD}}" },
@@ -34,10 +35,10 @@ export default defineRailway(() => {
     },
   });
 
-  // Sin dominio: por ahora solo lo usa la ingesta, por el puerto interno 8000.
+  // Lo único público. Su dominio va al puerto 80, nunca al 8000: ese es la API completa.
   const front = service("front", {
     source: repo("frontend"),
-    build: imagen("/frontend/**"),
+    build: alCambiar("/frontend/**"),
     replicas,
     env: {
       REST_HOST: "rest.railway.internal",
@@ -48,7 +49,7 @@ export default defineRailway(() => {
 
   const ingest = service("ingest", {
     source: repo(),
-    build: imagen("/Dockerfile", "/pyproject.toml", "/uv.lock", "/src/**", "/scripts/**", "/supabase/**"),
+    build: alCambiar(...python, "/scripts/**", "/supabase/**"),
     preDeploy: "python -m src.storage.migrations",
     replicas,
     env: {
@@ -60,5 +61,13 @@ export default defineRailway(() => {
     },
   });
 
-  return project("open-tren", { resources: [db, rest, front, ingest, datos] });
+  const mcp = service("mcp", {
+    source: repo(),
+    build: alCambiar(...python),
+    start: "python -m src.servidor_mcp.servidor",
+    replicas,
+    env: { API_URL: "http://front.railway.internal/rest/v1" },
+  });
+
+  return project("open-tren", { resources: [db, rest, front, ingest, mcp, datos] });
 });

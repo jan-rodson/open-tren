@@ -1,5 +1,8 @@
 # HTTPS del servidor. Caddy pide y renueva el certificado de DOMINIO él solo.
 {$DOMINIO} {
 	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy front:80
+	reverse_proxy front:80 {
+		# nginx limita las peticiones por esta IP: la que mande el visitante no cuenta.
+		header_up X-Real-IP {remote_host}
+	}
 }
