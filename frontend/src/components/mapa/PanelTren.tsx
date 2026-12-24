@@ -38,6 +38,8 @@ export function PanelTren({ tren, detalle, paradas, viaje, hayError, onVolver }:
   const otrosNumeros = textoOtrosNumeros(tren.codigo_tren, detalle?.otrosNumeros ?? []);
   const sube = paradas.findIndex((p) => p.parada.parada_id === viaje?.subida);
   const baja = paradas.findIndex((p) => p.parada.parada_id === viaje?.bajada);
+  /** Si el trayecto buscado es solo una parte del recorrido. Se destaca, y lo demás queda en gris. */
+  const esParte = baja !== -1 && (sube > 0 || baja < paradas.length - 1);
 
   return (
     <div className="space-y-5">
@@ -89,17 +91,16 @@ export function PanelTren({ tren, detalle, paradas, viaje, hayError, onVolver }:
                 className={clsx(
                   "flex items-baseline gap-3 border-b border-border py-1.5 text-xs last:border-0",
                   estado === "proxima" && !cancelado && "font-semibold",
-                  // Lo que queda fuera del trayecto buscado.
-                  baja !== -1 && (i < sube || i > baja) && "opacity-40",
+                  esParte && (i < sube || i > baja) && "text-muted-foreground",
                 )}
               >
                 <span className="w-10 shrink-0 tabular-nums text-muted-foreground">
                   {horaMadrid(orden === paradas[0].orden ? salida : llegada)}
                 </span>
-                <span className={clsx("flex-1", estado === "pasada" && "text-muted-foreground")}>
+                <span className={clsx("flex-1", estado === "pasada" && !esParte && "text-muted-foreground")}>
                   {parada.nombre}
                   {estado === "proxima" && !cancelado && (
-                    <span className="ml-2 text-[10px] font-normal text-muted-foreground">próxima</span>
+                    <span className="ml-2 font-normal text-muted-foreground">próxima</span>
                   )}
                 </span>
                 {cancelado ? null : retraso !== null ? (

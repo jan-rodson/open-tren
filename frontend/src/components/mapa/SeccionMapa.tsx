@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useDetalleTren, usePosiciones, useTrazados } from "@/hooks/use-mapa";
-import { elegirTren, useTrenElegido } from "@/hooks/use-tren-elegido";
+import { elegirTren, useTrenElegido } from "@/hooks/use-direccion";
 import { instanteMadrid, rangoConsulta, textoPeriodo } from "@/lib/fechas";
 import {
   posicionesRecientes,
@@ -111,7 +111,7 @@ export default function SeccionMapa({ filtros, trenes, tramos, paradas, cargando
               onSeleccionar={elegirTren}
             />
           </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {NIVELES.filter(({ nivel }) => incluyeHoy || nivel !== null).map(({ nivel, nombre, color, radio }) => (
               <li key={nombre} className="flex items-center gap-1.5">
                 <span className="rounded-full" style={{ backgroundColor: color, width: radio * 2, height: radio * 2 }} />

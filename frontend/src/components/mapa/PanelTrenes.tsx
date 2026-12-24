@@ -108,7 +108,7 @@ export function PanelTrenes({ enMarcha, periodo, encontrados, filtros, onSelecci
             <Skeleton className="h-64 w-full" />
           ) : ahora.length > 0 ? (
             <>
-              <p className="py-1 text-[11px] text-muted-foreground">
+              <p className="py-1 text-xs text-muted-foreground">
                 Trenes en circulación a las {horaMadrid(enMarcha.actualizado)}
               </p>
               <ListaTrenes trenes={ahora} onSeleccionar={onSeleccionar} />
@@ -128,7 +128,7 @@ export function PanelTrenes({ enMarcha, periodo, encontrados, filtros, onSelecci
           <Skeleton className="h-64 w-full" />
         ) : todos.length > 0 ? (
           <>
-            <div role="group" aria-label="Orden de la lista" className="flex gap-3 py-1 text-[11px]">
+            <div role="group" aria-label="Orden de la lista" className="flex gap-3 py-1 text-xs">
               {Object.entries(ORDENES).map(([valor, nombre]) => (
                 <button
                   key={valor}
@@ -140,7 +140,7 @@ export function PanelTrenes({ enMarcha, periodo, encontrados, filtros, onSelecci
                 </button>
               ))}
             </div>
-            {trayecto && <p className="pb-1 text-[11px] text-muted-foreground">{trayecto}</p>}
+            {trayecto && <p className="pb-1 text-xs text-muted-foreground">{trayecto}</p>}
             <ListaTrenes key={orden} trenes={todos} onSeleccionar={onSeleccionar} />
           </>
         ) : (

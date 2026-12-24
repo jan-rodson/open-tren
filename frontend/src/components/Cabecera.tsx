@@ -4,15 +4,15 @@ import { Logo } from "./Logo";
 
 export function Cabecera({ onQuitarFiltros }: { onQuitarFiltros: () => void }) {
   return (
-    <header className="flex items-end justify-between px-6 py-5 md:px-10">
+    <header className="flex items-end justify-between gap-4 px-6 py-5 md:px-10">
       <div>
         <h1 className="text-[28px] font-bold leading-none tracking-[-0.04em]">
           <button onClick={onQuitarFiltros} title="Quitar los filtros">
             <Logo />
           </button>
         </h1>
-        <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          Puntualidad ferroviaria · Datos Renfe
+        <p className="mt-1 text-xs uppercase text-muted-foreground sm:tracking-[0.2em]">
+          Puntualidad ferroviaria
         </p>
       </div>
       <div className="flex items-center gap-5 text-sm text-muted-foreground">

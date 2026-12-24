@@ -28,9 +28,13 @@ it("da en una tabla lo que dibuja cada gráfico", () => {
     [
       "Retraso | Trenes | AVE",
       "Antes de su hora | 1 | 1",
-      "0–4 min | 0 | 0",
-      "5–9 min | 0 | 0",
-      "10–14 min | 1 | 1",
+      "0–9 minutos | 0 | 0",
+      "10–19 minutos | 1 | 1",
+      "20–29 minutos | 0 | 0",
+      "30–39 minutos | 0 | 0",
+      "40–49 minutos | 0 | 0",
+      "50–59 minutos | 0 | 0",
+      "60 o más minutos | 0 | 0",
     ],
     ["Día | AVE (min)", "21/12/2026 | 12", "22/12/2026 | —", "23/12/2026 | -3"],
   ]);

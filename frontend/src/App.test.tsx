@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useTrenElegido } from "@/hooks/use-tren-elegido";
+import { useTrenElegido } from "@/hooks/use-direccion";
 import { recuperarTema } from "@/lib/tema";
-import { circulacion, horarios, viaje } from "@/test/datos";
+import { circulacion, horarios, SIN_FILTROS, viaje } from "@/test/datos";
 import { Filtros, Tren } from "@/tipos";
 import App from "./App";
 
@@ -96,6 +96,31 @@ describe("App", () => {
 
     expect(await screen.findByText("Mapa de todos")).toBeInTheDocument();
     expect(dobles.mapa.filtros.tipoServicio).toBe("AVE");
+    history.back();
+    expect(await screen.findByText("Mapa de 00190")).toBeInTheDocument();
+  });
+
+  it("lee los filtros de la dirección", async () => {
+    history.replaceState(null, "", "/?numero=AVE+03162&origen=00002&destino=99999&desde=2026-03-01&hasta=2026-03-13&tipo=ave");
+    render(<App />);
+    await screen.findByText("Mapa de todos");
+
+    expect(dobles.mapa.filtros).toEqual({
+      numero: "03162",
+      origen: PARADAS[2],
+      destino: { parada_id: "99999", nombre: "99999" }, // No está en la lista.
+      fechaDesde: new Date(2026, 2, 1),
+      fechaHasta: new Date(2026, 2, 13),
+      tipoServicio: "AVE",
+    });
+  });
+
+  it("no hace caso de una fecha mal escrita en la dirección", async () => {
+    history.replaceState(null, "", "/?desde=ayer&hasta=2026-03-13");
+    render(<App />);
+    await screen.findByText("Mapa de todos");
+
+    expect(dobles.mapa.filtros).toEqual(SIN_FILTROS);
   });
 
   it("busca entre dos estaciones escribiendo parte del nombre, sin tildes", async () => {
@@ -112,6 +137,7 @@ describe("App", () => {
 
     const { origen, destino } = dobles.mapa.filtros;
     expect([origen?.nombre, destino?.nombre]).toEqual(["Córdoba", "Sevilla"]);
+    expect(location.search).toBe("?origen=00002&destino=00001");
 
     fireEvent.click(screen.getByRole("combobox", { name: "Origen: Córdoba" }));
     fireEvent.click(screen.getByRole("option", { name: "Cualquier estación" }));

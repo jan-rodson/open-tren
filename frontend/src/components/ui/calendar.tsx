@@ -17,8 +17,9 @@ export function Calendar(props: ComponentProps<typeof DayPicker>) {
       showOutsideDays
       className="p-3"
       classNames={{
-        months: "relative flex flex-col gap-4 sm:flex-row",
-        month: "space-y-4",
+        months: "relative flex gap-4",
+        // En el móvil solo cabe un mes: el último.
+        month: "space-y-4 max-[519px]:[&:not(:last-of-type)]:hidden",
         month_caption: "flex h-7 items-center justify-center",
         caption_label: "text-sm font-medium",
         nav: "absolute inset-x-0 top-0 flex justify-between",
@@ -26,15 +27,15 @@ export function Calendar(props: ComponentProps<typeof DayPicker>) {
         button_next: BOTON_MES,
         month_grid: "w-full border-collapse",
         weekdays: "flex",
-        weekday: "w-9 text-[0.8rem] font-normal text-muted-foreground",
+        weekday: "w-8 text-[0.8rem] font-normal text-muted-foreground",
         week: "mt-2 flex w-full",
-        day: "h-9 w-9 text-center text-sm first:rounded-l-md last:rounded-r-md",
-        day_button: clsx(BOTON, "h-9 w-9"),
+        day: "h-8 w-8 text-center text-sm first:rounded-l-md last:rounded-r-md",
+        day_button: clsx(BOTON, "h-8 w-8"),
         range_start: clsx("rounded-l-md", EXTREMO),
         range_middle: "bg-accent text-accent-foreground",
         range_end: clsx("rounded-r-md", EXTREMO),
         today: "rounded-md bg-accent text-accent-foreground",
-        outside: "text-muted-foreground opacity-50",
+        outside: "text-muted-foreground",
         hidden: "invisible",
       }}
       components={{

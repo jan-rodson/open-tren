@@ -64,7 +64,8 @@ interface Busqueda {
 /** Trenes del periodo que cumplen los filtros y retraso de los tramos que recorren. */
 export function useBusqueda(filtros: Filtros) {
   return useQuery({
-    queryKey: ["busqueda", filtros],
+    // Sin los nombres de las estaciones, que pueden llegar después: se buscaría dos veces.
+    queryKey: ["busqueda", { ...filtros, origen: filtros.origen?.parada_id, destino: filtros.destino?.parada_id }],
     refetchInterval: INTERVALO_RECARGA_MS,
     queryFn: () => {
       const { desde, hasta } = rangoConsulta(filtros);

@@ -29,7 +29,7 @@ export function GraficoRetraso({ paradas }: { paradas: ParadaSeguida[] }) {
 
   return (
     <figure>
-      <figcaption className="mb-2 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+      <figcaption className="mb-2 text-xs uppercase tracking-[0.12em] text-muted-foreground">
         Retraso por parada (min)
       </figcaption>
       <ResponsiveContainer width="100%" height={160}>
@@ -42,13 +42,13 @@ export function GraficoRetraso({ paradas }: { paradas: ParadaSeguida[] }) {
             ticks={[primera.orden, ultima.orden]}
             interval={0}
             tick={({ x, y, index }) => (
-              <text x={x} y={y} dy={10} fontSize={10} fill="hsl(var(--muted-foreground))" textAnchor={index === 0 ? "start" : "end"}>
+              <text x={x} y={y} dy={10} fontSize={EJE.fontSize} fill={EJE.stroke} textAnchor={index === 0 ? "start" : "end"}>
                 {acortar((index === 0 ? primera : ultima).parada.nombre)}
               </text>
             )}
           />
           <YAxis {...EJE} ticks={marcas} domain={[marcas[0], marcas[marcas.length - 1]]} />
-          <ReferenceLine y={0} stroke={EJE.stroke} />
+          <ReferenceLine y={0} stroke="hsl(var(--chart-axis))" />
           <Tooltip
             content={({ active, payload }) => {
               const parada = payload?.[0]?.payload as ParadaSeguida | undefined;

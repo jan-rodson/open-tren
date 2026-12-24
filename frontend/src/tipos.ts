@@ -13,6 +13,9 @@ export interface Parada {
   longitud: number;
 }
 
+/** Estación elegida en un filtro. */
+export type Estacion = Pick<Parada, "parada_id" | "nombre">;
+
 /** Lo que identifica a un tren de un día concreto. */
 export interface ClaveTren {
   codigo_tren: string;
@@ -96,8 +99,8 @@ export interface Filtros {
   /** Número comercial del tren, el del billete. */
   numero: string | null;
   /** Dos paradas cualesquiera del recorrido, no solo la primera y la última. */
-  origen: Parada | null;
-  destino: Parada | null;
+  origen: Estacion | null;
+  destino: Estacion | null;
   fechaDesde: Date | undefined;
   fechaHasta: Date | undefined;
   tipoServicio: string | null;

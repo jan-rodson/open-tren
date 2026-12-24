@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { colorServicio } from "@/lib/colores";
 import { fechaCorta } from "@/lib/fechas";
-import { Dia, EJE, evolucion, REJILLA, tiposDe } from "@/lib/graficos";
+import { Dia, EJE, ejeY, evolucion, REJILLA, tiposDe } from "@/lib/graficos";
 import { decimal } from "@/lib/trenes";
 import { TrenMedido } from "@/tipos";
 import { Globo, Grafico, Muestra } from "./comunes";
@@ -23,8 +23,14 @@ export function Evolucion({ trenes }: { trenes: TrenMedido[] }) {
     >
       <LineChart data={dias}>
         <CartesianGrid {...REJILLA} />
-        <XAxis dataKey="fecha" {...EJE} interval="preserveStartEnd" tickFormatter={fechaCorta} />
-        <YAxis {...EJE} label={{ value: "Retraso medio (min)", angle: -90, position: "insideLeft", offset: 10, fontSize: 10, fill: EJE.stroke, style: { textAnchor: "middle" } }} />
+        <XAxis
+          dataKey="fecha"
+          {...EJE}
+          interval="preserveStartEnd"
+          // Con el año, la primera fecha se juntaría con los números del otro eje.
+          tickFormatter={(fecha: string) => fechaCorta(fecha).slice(0, 5)}
+        />
+        <YAxis {...ejeY("Retraso medio (min)")} />
         <Tooltip
           content={({ active, payload }) => {
             const dia = payload?.[0]?.payload as Dia | undefined;

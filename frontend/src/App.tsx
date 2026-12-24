@@ -1,9 +1,9 @@
-import { lazy, ReactNode, Suspense, useMemo, useState } from "react";
+import { lazy, ReactNode, Suspense, useMemo } from "react";
 import { BarraFiltros } from "@/components/BarraFiltros";
 import { Cabecera } from "@/components/Cabecera";
 import { Indicadores } from "@/components/Indicadores";
 import { Skeleton } from "@/components/ui/skeleton";
-import { elegirTren } from "@/hooks/use-tren-elegido";
+import { filtrar, useFiltros } from "@/hooks/use-direccion";
 import { useBusqueda, useParadas, useRutas } from "@/hooks/use-trenes";
 import { clasificar, completar } from "@/lib/trenes";
 import { Filtros, Parada, RetrasoTramo, Ruta, Viaje } from "@/tipos";
@@ -31,10 +31,9 @@ const HUECO = <Skeleton className="mx-6 my-5 h-[640px] md:mx-10" />;
 
 /** La página: filtros, indicadores, mapa y gráficos de los mismos trenes. */
 export default function App() {
-  const [filtros, setFiltros] = useState(SIN_FILTROS);
-
   const rutas = useRutas();
   const { data: paradas = SIN_PARADAS } = useParadas();
+  const filtros = useFiltros(paradas);
   const { data: { trenes, tramos } = SIN_RESULTADO, dataUpdatedAt, ...busqueda } = useBusqueda(filtros);
   const cargando = busqueda.isLoading || rutas.isLoading;
   const porId = rutas.data ?? SIN_RUTAS;
@@ -44,12 +43,6 @@ export default function App() {
     return trenes.map((viaje) => completar(viaje, porId.get(viaje.route_id) ?? null, ahora));
   }, [trenes, porId, dataUpdatedAt]);
   const { medidos, cancelados } = useMemo(() => clasificar(completos), [completos]);
-
-  /** Al filtrar se quita el tren elegido: si no, el mapa seguiría enseñando solo ese. */
-  const filtrar = (nuevos: Filtros) => {
-    setFiltros(nuevos);
-    elegirTren(null);
-  };
 
   return (
     <>

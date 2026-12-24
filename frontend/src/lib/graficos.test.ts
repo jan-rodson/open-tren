@@ -30,23 +30,22 @@ describe("evolucion", () => {
 });
 
 describe("distribucion", () => {
-  it("cuenta también los trenes que llegan antes de su hora", () => {
-    const trenes = [tren(-500), tren(-3), tren(0), tren(4), tren(5, "MD"), tren(16)];
+  it("junta los trenes que llegan antes de su hora y los que se retrasan una hora o más", () => {
+    const minutos = [-500, -3, 0, 9, 10, 59, 60, 500];
 
-    expect(distribucion(trenes)).toEqual([
-      { nombre: "Antes", total: 2, trenes: { AVE: 2 } },
-      { nombre: "0–4", total: 2, trenes: { AVE: 2 } },
-      { nombre: "5–9", total: 1, trenes: { MD: 1 } },
-      { nombre: "10–14", total: 0, trenes: {} },
-      { nombre: "15–19", total: 1, trenes: { AVE: 1 } },
+    const intervalos = distribucion([...minutos.map((m) => tren(m)), tren(35, "MD")]);
+
+    expect(intervalos.map(({ nombre, total }) => `${nombre}: ${total}`)).toEqual([
+      "Antes: 2",
+      "0–9: 2",
+      "10–19: 1",
+      "20–29: 0",
+      "30–39: 1",
+      "40–49: 0",
+      "50–59: 1",
+      "60 o más: 2",
     ]);
-  });
-
-  it("agrupa de 10 en 10 si hay trenes con mucho retraso", () => {
-    const intervalos = distribucion([tren(3), tren(119)]);
-
-    expect(intervalos).toHaveLength(12);
-    expect(intervalos[11]).toEqual({ nombre: "110–119", total: 1, trenes: { AVE: 1 } });
+    expect(intervalos[4].trenes).toEqual({ MD: 1 });
   });
 });
 

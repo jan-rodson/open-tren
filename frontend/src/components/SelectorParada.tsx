@@ -5,14 +5,14 @@ import { BOTON } from "@/components/ui/clases";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { buscarParadas } from "@/lib/busqueda";
-import { Parada } from "@/tipos";
+import { Estacion, Parada } from "@/tipos";
 
 /** Hay más de mil estaciones: se enseñan las primeras y el resto aparece al escribir. */
 const MAXIMO = 50;
 
 interface SelectorParadaProps {
   etiqueta: string;
-  valor: Parada | null;
+  valor: Estacion | null;
   paradas: Parada[];
   onCambio: (parada: Parada | null) => void;
   className: string;

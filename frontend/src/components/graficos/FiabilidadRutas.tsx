@@ -1,10 +1,13 @@
 import { useMemo } from "react";
 import { CartesianGrid, Cell, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { colorServicio } from "@/lib/colores";
-import { EJE, Fiabilidad, fiabilidadRutas, REJILLA, tiposDe } from "@/lib/graficos";
+import { ejeX, ejeY, Fiabilidad, fiabilidadRutas, REJILLA, tiposDe } from "@/lib/graficos";
 import { decimal, textoRuta } from "@/lib/trenes";
 import { TrenMedido } from "@/tipos";
 import { Globo, Grafico } from "./comunes";
+
+/** Final del eje, en % del viaje. Las pocas rutas que lo pasan se quedan en él: si no, aplastarían a las demás. */
+const TOPE = 50;
 
 /** Un punto por ruta: cuántas veces se retrasa y cuánto, en proporción a lo que dura el viaje. */
 export function FiabilidadRutas({ trenes }: { trenes: TrenMedido[] }) {
@@ -24,16 +27,19 @@ export function FiabilidadRutas({ trenes }: { trenes: TrenMedido[] }) {
         tarde ? `${decimal(porcentaje)}%` : "—",
       ])}
     >
-      <ScatterChart>
+      {/* Con menos margen, los círculos de los bordes salen cortados. */}
+      <ScatterChart margin={{ top: 10, right: 15, bottom: 5, left: 5 }}>
         <CartesianGrid {...REJILLA} />
-        <XAxis type="number" dataKey="tarde" {...EJE} domain={[0, "dataMax"]} allowDecimals={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, fontSize: 10, fill: EJE.stroke }} />
+        <XAxis type="number" dataKey="tarde" {...ejeX("Viajes con retraso")} allowDecimals={false} />
         <YAxis
           type="number"
-          dataKey={({ porcentaje }: Fiabilidad) => Math.sqrt(porcentaje)}
-          {...EJE}
-          domain={[0, "dataMax"]}
-          tickFormatter={(raiz: number) => `${Math.round(raiz * raiz)}%`}
-          label={{ value: "% retraso medio (√)", angle: -90, position: "insideLeft", fontSize: 10, fill: EJE.stroke }}
+          dataKey={({ porcentaje }: Fiabilidad) => Math.min(porcentaje, TOPE)}
+          {...ejeY("Retraso medio (% del viaje)")}
+          width={90}
+          domain={[0, TOPE]}
+          tickCount={6}
+          // Con espacios normales, el texto se parte en dos líneas.
+          tickFormatter={(marca: number) => (marca === TOPE ? `${marca}%\u00a0o\u00a0más` : `${marca}%`)}
         />
         <ZAxis dataKey="total" range={[30, 300]} />
         <Tooltip
