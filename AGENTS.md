@@ -1,146 +1,62 @@
-# AGENTS.md - Open Tren
+# AGENTS.md
 
-**Instrucciones para asistentes AI trabajando en Open Tren.**
+Instrucciones para los asistentes de IA que trabajan en este repositorio. Open Tren captura la puntualidad de
+los trenes de Renfe, la guarda en PostgreSQL y la enseña en una web, una API y un servidor MCP.
 
-## Contexto Rápido
+## Antes de cambiar nada
 
-Open Tren captura datos de puntualidad ferroviaria de Renfe (GTFS-RT, avisos y
-GTFS estático), los guarda en PostgreSQL y los muestra en un dashboard React con
-un mapa de trenes en vivo.
-Todo el proyecto vive en este repo y se despliega con un solo
-`docker compose up`: frontend, ingesta programada y base de datos (PostgreSQL y PostgREST).
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): normas de código y de tests. **Son obligatorias** en todo lo nuevo.
+- [`docs/arquitectura.md`](docs/arquitectura.md): qué hace cada pieza, las carpetas y las tablas.
+- [`docs/decisiones.md`](docs/decisiones.md): por qué es así. Mira el índice antes de tocar algo que parezca
+  raro.
+- [`TODO.md`](TODO.md): lo pendiente.
+
+Son documentos vivos: si un cambio los contradice, se actualizan en el mismo PR.
 
 ## Comandos
 
 ```bash
-# Dependencias
-uv sync
-cd frontend && npm ci
+make install     # dependencias
+make up          # levantar todo en http://localhost:8080 (antes, una vez: make gen-env)
+make check       # estilo, tipos y tests, de Python y de la web
+make             # los demás
 
-# Tests
-uv run pytest tests/ -v                 # Tests Python
-cd frontend && npm test                 # Tests frontend (vitest)
-
-# Calidad
-uv run ruff check .                     # Linting Python
-uv run ruff check . --fix               # Auto-fix
-uv run ruff format .                    # Formatear
-uv run basedpyright                     # Tipado estricto (src/)
-cd frontend && npm run typecheck        # tsc
-cd frontend && npm run lint             # eslint
-cd frontend && npm run build            # build de producción
-
-# Atajos
-make check                              # Todo lo anterior
-make up                                 # Levantar el stack completo
-make gen-env                            # Crear .env con la contraseña de la base
-make historico                          # Cargar los días publicados en GitHub que falten
-make psql                               # Consola SQL de la base
-make copia                              # Copia de la base en ./copias (make restaurar COPIA=...)
-
-# Sueltos
-docker compose run --rm --build migrate     # Aplicar migraciones (make up ya lo hace)
-uv run python -m src.servidor_mcp.servidor  # Servidor MCP en el puerto 8000 (API_URL)
-
-# Regenerar los trazados del mapa (descarga 1,5 GB de OpenStreetMap)
-uv run --with osmium python -m scripts.generar_trazados --gtfs <zips>
+uv run ruff check . --fix && uv run ruff format .                             # arreglar el estilo
+docker compose run --rm --build migrate                                       # solo las migraciones
+uv run --with osmium python -m scripts.generar_trazados --gtfs <zips>         # trazados del mapa (baja 1,5 GB)
 ```
 
-## Estructura Rápida
+## Lo que no se puede romper
 
-```
-open-tren/
-├── compose.yaml          # Stack completo: front, ingesta, base, MCP, copias y HTTPS
-├── Dockerfile            # Imagen Python (ingesta, migraciones y servidor MCP)
-├── .env.example          # Plantilla de variables del compose
-├── frontend/             # Dashboard React/Vite
-│   ├── Dockerfile        # Build Node + nginx
-│   └── nginx.conf        # Web, API de solo lectura y paso al servidor MCP
-├── supabase/
-│   ├── config.toml
-│   └── migrations/       # Esquema versionado
-├── .railway/             # Servicios en Railway
-├── deploy/
-│   ├── Caddyfile         # HTTPS en el servidor (perfil `produccion`)
-│   ├── copias/           # Copia diaria de la base, local y externa, y restauración
-│   └── supabase/         # Contraseña del rol de PostgREST e imagen de la base para Railway
-├── scripts/
-│   ├── capturar_en_nube.sh  # Lo ejecuta GitHub Actions (captura.yml)
-│   └── generar_trazados.py  # Líneas del mapa, a mano cuando cambian
-├── src/
-│   ├── config.py         # Direcciones y ajustes compartidos
-│   ├── env.py            # Creación de .env con la contraseña de la base
-│   ├── descargas.py      # descargar(): toda petición HTTP de la ingesta
-│   ├── models.py         # Modelos Pydantic de lo que llega de Renfe
-│   ├── processors/       # Lectura del GTFS, de los feeds en vivo y de los trazados
-│   ├── pipeline/         # Capturas, programador (contenedor ingest) y recuperación de huecos
-│   ├── servidor_mcp/     # Consulta de los datos desde agentes, en /mcp
-│   └── storage/          # Escritura en la base, migraciones e histórico publicado
-├── tests/                # pytest, con las mismas carpetas que src/ más despliegue/
-├── docs/
-│   ├── despliegue.md     # Guía para publicarlo en un servidor
-│   ├── railway.md        # Cómo está publicado en Railway
-│   ├── mcp.md            # Cómo conectar un agente
-│   ├── steering/         # Normas y guías técnicas
-│   ├── investigacion/    # Informes (p. ej. filtrado GTFS-RT)
-│   └── historico/        # Fases y planes ya cerrados: no describen el estado actual
-└── data/                 # Datos locales (gitignored)
-```
+**Los datos**
 
-## Reglas Clave
+- Lo que no se sabe es `null`, nunca 0. Un retraso 0 solo significa puntual si `con_datos` es verdadero:
+  Renfe no informa de un tercio de los viajes (ADR-016).
+- El mismo tren se vende con varios números. Para contarlo una vez, `principal is null` (ADR-017).
+- Un tren es `(codigo_tren, fecha)`, y la fecha es la del servicio. La que lleva `trip_id` es otra (ADR-011).
+- Los criterios de puntualidad están dos veces, en `frontend/src/lib/trenes.ts` y en
+  `src/servidor_mcp/servidor.py`: cambian a la vez.
 
-- **Todo en español**: código, docstrings, comentarios, commits y docs.
-- **Steering obligatorio** en todo código nuevo (ver abajo).
-- **Tipado estricto** en `src/` (basedpyright). `tests/` y `scripts/` son más laxos.
-- **Nunca commitear secretos**: `.env` está ignorado. El único secreto es la contraseña de la base; la
-  API no tiene claves (ADR-024).
-- **Esquema solo con migraciones** en `supabase/migrations/`. No editar la base
-  a mano para cambios que deban persistir. Una tabla nueva hay que añadirla a la copia diaria
-  (`src/storage/historico.py`); ver ADR-022.
-- **Seguridad de la base**: RLS activo; lectura pública con `anon` para todas
-  las tablas; sin políticas de escritura. La ingesta escribe directamente en PostgreSQL (ADR-023). Sus
-  funciones (`cargar_dia`, `actualizar_delays`, `reiniciar_delays_ausentes`, `actualizar_posiciones`,
-  `agrupar_numeros` y `calcular_retrasos`) están cerradas a `anon`.
-- **Lo público pasa por nginx**: el puerto 80 de `front` es lo único que se abre a internet (a
-  través de Caddy o del proxy de Railway) y solo deja leer. No publicar otros puertos fuera de `127.0.0.1` ni añadir
-  escrituras a la API pública; ver ADR-018.
-- **Railway**: no lee `compose.yaml`. Un cambio en `db`, `rest`, `front`, `ingest` o `mcp` (versión,
-  variables, orden) va también en `.railway/railway.ts`; ver ADR-021.
-- **Servidor MCP**: no lleva claves y solo lee la API pública, reenviando la IP del visitante para que
-  nginx le aplique sus límites. Lo que no se sabe es `null`, nunca 0; ver ADR-019.
-- **Gráficos del MCP**: `src/servidor_mcp/grafico.html` sirve dentro del chat y en `/grafico`. Tiene la
-  apariencia de la web (un test compara los colores), no lleva dependencias y no se le insertan datos
-  en el servidor; ver ADR-020.
-- **Trenes sin datos**: Renfe no informa de un tercio de los viajes del GTFS. Un retraso 0 solo
-  significa puntual si `circulaciones.con_datos` es verdadero; ver ADR-016.
-- **Un tren, varios números**: el mismo tren se vende con varios. Para contarlo una vez hay que
-  filtrar `circulaciones.principal is null`; ver ADR-017.
-- **Identidad de un tren**: `(codigo_tren, fecha)`. La fecha que lleva el `trip_id`
-  **no es** la del servicio, sino el inicio de su calendario, y cambia con cada GTFS
-  publicado. El día de servicio lo decide la base (`servicio_en_curso`); ver ADR-011.
-- **Frontend**: sin chat con IA, sin importación CSV y sin informes en PDF; los gráficos para llevar
-  los da el servidor MCP (ADR-020).
-  El mapa va en la página principal y debe mantener la atribución a OpenStreetMap.
+**La seguridad**
 
-## Steering Files
+- Hacia fuera solo se lee. nginx es la única puerta y no deja escribir; ningún otro puerto se publica fuera
+  de `127.0.0.1` (ADR-018). La API no tiene claves (ADR-024).
+- El único secreto es la contraseña de la base. `.env` no se sube.
+- Todas las tablas con RLS y sin políticas de escritura. Las funciones que escriben, cerradas a `anon`.
 
-Estas son las normas y guías técnicas que definen cómo trabajar en Open Tren.
-**Deben seguirse obligatoriamente** en todo nuevo código.
+**El esquema**
 
-- [`docs/steering/convenciones-estilo.md`](docs/steering/convenciones-estilo.md) - Convenciones de código
-- [`docs/steering/arquitectura.md`](docs/steering/arquitectura.md) - Arquitectura y patrones
-- [`docs/steering/decisiones.md`](docs/steering/decisiones.md) - Decisiones técnicas (ADRs)
-- [`docs/steering/testing.md`](docs/steering/testing.md) - Guía de testing
+- Solo cambia con un archivo nuevo en `supabase/migrations/`. Los aplicados no se tocan.
+- Una tabla nueva entra también en la copia diaria, `src/storage/historico.py` (ADR-022).
 
-**Importante:** Estos archivos son **documentación viva**. Si necesitas cambiar
-una convención, actualiza primero el steering file correspondiente.
+**El despliegue**
 
-## Recursos
+- Railway no lee `compose.yaml`: un cambio en `db`, `rest`, `front`, `ingest` o `mcp` va también en
+  `.railway/railway.ts` (ADR-021). Lo que se fusiona en `main` se despliega solo.
 
-- **Pendiente:** [`TODO.md`](TODO.md)
-- **Histórico:** [`docs/historico/`](docs/historico/) guarda la consolidación, las primeras fases y el
-  plan original. Para las reglas actuales, `docs/steering/`.
+**La web y los gráficos**
 
-## Licencia
-
-MIT (código) / CC-BY-4.0 (datos Renfe)
+- El mapa mantiene la atribución a OpenStreetMap, y los datos, la de Renfe.
+- Sin chat con IA, sin importar CSV y sin informes en PDF: para eso está el servidor MCP (ADR-020).
+- `src/servidor_mcp/grafico.html` no lleva dependencias y nunca se le insertan datos en el servidor. Tiene la
+  apariencia de la web, y un test compara los colores.
