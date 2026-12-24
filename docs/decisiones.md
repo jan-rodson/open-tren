@@ -755,7 +755,9 @@ los trenes que llegan con menos de 5, 15, 30 y 60 minutos. Y tres reglas no agua
 - **Retrasado es llegar con 5 minutos o más**, y las franjas del mapa, de las listas y del gráfico de distribución
   son las de Renfe. Renfe da minutos enteros, así que no hay nada entre «menos de 5» y «5 o más».
 - **Solo cuentan los trenes que ya han llegado**: los que han pasado su hora de llegada más el retraso.
-- **El retraso de un tren es el último que anunció Renfe.** Ya no se pone ninguno a 0.
+- **El retraso de un tren es el último que anunció Renfe.** Ya no se pone ninguno a 0. Las cifras prefieren el de la
+  última parada, si se llegó a anunciar: después Renfe puede seguir con el mismo número fuera de su recorrido. Solo es
+  distinto en 28 trenes de 21.036.
 - **Un adelanto de 30 minutos o más es un fallo** y queda sin datos. Casi siempre es el primer valor, antes de que el
   tren salga. Entre los retrasos finales no hay ninguno entre los 19 y los 30 minutos de adelanto.
 - Lo que se estima en una parada va en minutos enteros, como lo que da Renfe.

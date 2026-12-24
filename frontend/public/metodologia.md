@@ -36,7 +36,8 @@ Renfe dice en cada momento cuántos minutos de retraso lleva un tren y cuál es 
 negativos si va adelantado. A partir de ahí:
 
 1. El retraso en una parada es **el último que se anunció** mientras el tren iba hacia ella.
-2. El retraso de un tren es el último que se anunció de él.
+2. El retraso de un tren es **el de su última parada**. Si no se anunció ninguno mientras iba hacia ella, vale el último
+   que se anunció de él.
 3. En las cifras solo entran **los trenes que ya han llegado**, porque hasta entonces el retraso puede cambiar. Un tren se
    da por llegado cuando pasa su hora de llegada más el retraso que lleva.
 4. Si se eligen un origen y un destino, las horas y el retraso son los de ese trayecto, no los del recorrido entero.
