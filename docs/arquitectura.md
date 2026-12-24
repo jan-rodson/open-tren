@@ -68,7 +68,6 @@ En un equipo, `front` se ve en `127.0.0.1:8080`. En internet solo se publica `ca
 
 - Un fallo se registra y la tarea se repite en su siguiente turno. `descargar()` ya ha reintentado antes los
   cortes de red y los errores del servidor.
-- Un feed vacío es un fallo de Renfe: no borra ningún retraso.
 - De qué día es cada tren lo decide la base, que conoce los horarios: el feed no lo dice (ADR-011).
 - Con `PING_INGESTA_URL`, avisa a un servicio externo tras cada captura. Si deja de hacerlo, ese servicio
   te avisa a ti.
@@ -102,9 +101,9 @@ Las consultas útiles ya están hechas en funciones, que cualquiera puede llamar
 - `destinos_desde`: a qué estaciones se llega sin transbordo.
 - `cobertura`: de cuántos trenes de cada día hay datos.
 
-Las que escriben (`cargar_dia`, `actualizar_delays`, `reiniciar_delays_ausentes`, `actualizar_posiciones`,
-`agrupar_numeros` y `calcular_retrasos`) solo las puede ejecutar la ingesta. Todas las tablas tienen RLS, con
-una única política: leer.
+Las que escriben (`cargar_dia`, `actualizar_delays`, `actualizar_posiciones`, `agrupar_numeros` y
+`calcular_retrasos`) solo las puede ejecutar la ingesta. Todas las tablas tienen RLS, con una única política:
+leer.
 
 El esquema solo cambia con un archivo nuevo en `supabase/migrations/`. `src/storage/migrations.py` los aplica
 en orden y apunta los aplicados.

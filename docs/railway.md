@@ -44,7 +44,7 @@ mostrarla. No es la de tu `.env`.
 ## Vigilarlo
 
 ```bash
-railway logs --service ingest              # cada minuto: «Retrasos: N trenes, N cambios, N a cero»
+railway logs --service ingest              # cada minuto: «Retrasos: N trenes, N cambios»
 railway metrics --all                      # memoria, procesador y disco
 railway usage                              # lo gastado este periodo
 ```
