@@ -5,8 +5,6 @@ import { distribucion, ejeX, ejeY, Intervalo, REJILLA, tiposDe } from "@/lib/gra
 import { TrenMedido } from "@/tipos";
 import { Globo, Grafico, Muestra } from "./comunes";
 
-const minutos = ({ nombre }: Intervalo) => (nombre === "Antes" ? "Antes de su hora" : `${nombre} minutos`);
-
 /** Cuántos trenes hay de cada retraso. */
 export function Distribucion({ trenes }: { trenes: TrenMedido[] }) {
   const intervalos = useMemo(() => distribucion(trenes), [trenes]);
@@ -16,16 +14,22 @@ export function Distribucion({ trenes }: { trenes: TrenMedido[] }) {
     <Grafico
       titulo="Distribución de retrasos"
       leyenda={tipos}
-      columnas={["Retraso", "Trenes", ...tipos]}
+      columnas={["Retraso (min)", "Trenes", ...tipos]}
       filas={intervalos.map((intervalo) => [
-        minutos(intervalo),
+        intervalo.nombre,
         intervalo.total,
         ...tipos.map((tipo) => intervalo.trenes[tipo] ?? 0),
       ])}
     >
       <BarChart data={intervalos}>
         <CartesianGrid {...REJILLA} vertical={false} />
-        <XAxis dataKey="nombre" {...ejeX("Retraso (min)")} interval="preserveStartEnd" />
+        <XAxis
+          dataKey="nombre"
+          {...ejeX("Retraso (min)")}
+          interval={0}
+          // En un móvil no caben los nombres enteros.
+          tickFormatter={(nombre: string) => nombre.replace("Menos de ", "<").replace(" o más", "+")}
+        />
         <YAxis {...ejeY("Nº de trenes")} allowDecimals={false} />
         <Tooltip
           content={({ active, payload }) => {
@@ -33,7 +37,7 @@ export function Distribucion({ trenes }: { trenes: TrenMedido[] }) {
             if (!active || !intervalo) return null;
             const cuentas = Object.entries(intervalo.trenes).sort(([, a], [, b]) => b - a);
             return (
-              <Globo titulo={minutos(intervalo)}>
+              <Globo titulo={`${intervalo.nombre} minutos`}>
                 <p>Total: {intervalo.total}</p>
                 {cuentas.map(([tipo, cuantos]) => (
                   <p key={tipo} className="flex items-center gap-1.5">

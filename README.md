@@ -6,18 +6,17 @@ La puntualidad de los trenes de Renfe en España: qué retraso lleva cada uno ah
 día.
 
 Renfe publica los retrasos en directo, pero no los guarda. Open Tren los recoge cada minuto y los convierte en
-un histórico abierto, que se puede consultar de cuatro formas:
+un histórico abierto, que se puede consultar de tres formas:
 
 - **La web**, con un mapa de los trenes en marcha y gráficos por fechas, trayecto o tipo de tren.
 - **Un asistente de IA**, como Claude o ChatGPT, [conectado a los datos o solo abriendo una
   dirección](docs/mcp.md).
-- **La API**, de solo lectura y sin registro.
 - **Los datos**, en CSV: [un archivo por día](https://github.com/jan-rodson/open-tren/releases).
 
 Incluye la alta velocidad, la larga y media distancia y los regionales de Renfe, no Cercanías ni otras
-compañías. Hay datos del 17 de febrero al 13 de marzo de 2026 y desde el 21 de diciembre de 2026.
+compañías. Se recoge a diario desde el 21 de diciembre de 2026; de antes hay días sueltos.
 
-De dónde salen, qué significa cada cifra, qué falta y por qué no coinciden con las oficiales de Renfe:
+De dónde salen los datos, qué significa cada cifra, qué falta y por qué no son las oficiales de Renfe:
 **[Metodología y fuentes](frontend/public/metodologia.md)**.
 
 ## Probarlo

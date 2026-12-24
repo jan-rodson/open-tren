@@ -39,8 +39,8 @@ from src.servidor_mcp.api import ApiPublica, Catalogo, Tren
 #: Días que se pueden pedir de una vez: la búsqueda de un mes ya tarda cerca de un segundo.
 MAX_DIAS = 31
 
-#: A partir de aquí la web cuenta un tren como retrasado.
-SEGUNDOS_RETRASO = 120
+#: Con este retraso o más, un tren no es puntual: el límite del informe de Renfe, como en la web.
+SEGUNDOS_RETRASO = 300
 
 #: Trayectos que caben en una respuesta de estadísticas.
 MAX_GRUPOS = 60
@@ -66,13 +66,14 @@ regionales. No incluye Cercanías ni otras compañías (Iryo, Ouigo).
 se sabe, no que fuera puntual: no lo cuentes como puntual y dilo si afecta a la respuesta.
 - `dias_sin_datos` son días en los que Open Tren no registró nada. No digas que no hubo trenes ni \
 retrasos esos días.
-- Un tren cuenta como retrasado con más de 2 minutos. Los cancelados se cuentan aparte.
+- Un tren cuenta como retrasado si llega con 5 minutos o más, el límite que usa Renfe. En las \
+estadísticas solo entran los que ya han llegado, y los cancelados se cuentan aparte.
 - Las horas son las de Madrid. Los horarios llegan hasta 7 días por delante de hoy.
 - Para enseñar una tendencia o una comparación, usa `grafico_puntualidad` o `grafico_tren`, y da \
 siempre su `enlace`: no todos los clientes muestran el gráfico.
 - Las ciudades grandes tienen varias estaciones y cada consulta admite una por extremo.
-- Es un proyecto independiente, sin relación con Renfe. Cita la fuente así: «Origen de los datos: \
-Renfe Operadora, vía Open Tren».
+- Es un proyecto independiente, sin relación con Renfe, y sus cifras no son las oficiales. Cita la \
+fuente así: «Origen de los datos: Renfe Operadora, vía Open Tren».
 """
 
 Estado = Literal["programado", "en_marcha", "llegado", "cancelado", "sin_datos"]
@@ -147,10 +148,10 @@ class DetalleTren(BaseModel):
 
 
 class Puntualidad(BaseModel):
-    """Cifras de un grupo de trenes. Solo cuentan los medidos: con datos y que ya han salido."""
+    """Cifras de un grupo de trenes. Solo cuentan los medidos: con datos y que ya han llegado."""
 
     trenes_medidos: int
-    con_retraso: Annotated[int, Field(description="Medidos con más de 2 minutos de retraso.")]
+    con_retraso: Annotated[int, Field(description="Medidos con 5 minutos o más de retraso.")]
     pct_con_retraso: float | None
     retraso_medio_min: float | None
     retraso_mediano_min: float | None
@@ -386,9 +387,9 @@ def _puntualidad(trenes: Sequence[Tren], ahora: datetime) -> Puntualidad:
     retrasos = [
         tren.delay_segundos
         for tren in trenes
-        if tren.delay_segundos is not None and _estado(tren, ahora) in ("en_marcha", "llegado")
+        if tren.delay_segundos is not None and _estado(tren, ahora) == "llegado"
     ]
-    con_retraso = sum(retraso > SEGUNDOS_RETRASO for retraso in retrasos)
+    con_retraso = sum(retraso >= SEGUNDOS_RETRASO for retraso in retrasos)
     return Puntualidad(
         trenes_medidos=len(retrasos),
         con_retraso=con_retraso,
@@ -664,8 +665,8 @@ async def grafico_puntualidad(
     )
     if not cifras.trenes_medidos:
         raise ToolError(
-            f"No hay retrasos conocidos entre el {cifras.desde} y el {cifras.hasta} con esos "
-            + "filtros: no hay nada que dibujar. No significa que los trenes fueran puntuales."
+            f"Entre el {cifras.desde} y el {cifras.hasta} no ha llegado ningún tren con datos con "
+            + "esos filtros: no hay nada que dibujar. No significa que los trenes fueran puntuales."
         )
     api, visitante = _contexto(ctx)
     catalogo = await api.catalogo(visitante)
@@ -695,7 +696,7 @@ async def grafico_puntualidad(
         f"{cifras.trenes_medidos} trenes medidos",
     ]
     return Grafico(
-        titulo="Trenes con más de 2 minutos de retraso"
+        titulo="Trenes con 5 minutos o más de retraso"
         if medida == "pct_con_retraso"
         else "Retraso medio",
         subtitulo=" · ".join(parte for parte in partes if parte),

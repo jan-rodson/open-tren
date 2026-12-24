@@ -3,9 +3,9 @@ import { circulacion, horarios, posicion } from "@/test/datos";
 import { Observacion } from "@/tipos";
 import {
   decodificarPolilinea,
+  franjaPosicion,
   posicionesRecientes,
   seguirParadas,
-  severidadPosicion,
   tramosRecorrido,
   tramosRed,
   viaEntre,
@@ -158,9 +158,9 @@ describe("posiciones", () => {
   });
 
   it("no da por puntual un tren del que Renfe no informa", () => {
-    expect(severidadPosicion(posicion({ circulacion: null }))).toBeNull();
-    expect(severidadPosicion(posicion({ circulacion: circulacion({ con_datos: false }) }))).toBeNull();
-    expect(severidadPosicion(posicion())).toBe("ok");
-    expect(severidadPosicion(posicion({ circulacion: circulacion({ delay_segundos: 900 }) }))).toBe("severe");
+    expect(franjaPosicion(posicion({ circulacion: null }))).toBeNull();
+    expect(franjaPosicion(posicion({ circulacion: circulacion({ con_datos: false }) }))).toBeNull();
+    expect(franjaPosicion(posicion())).toBe(0);
+    expect(franjaPosicion(posicion({ circulacion: circulacion({ delay_segundos: 900 }) }))).toBe(2);
   });
 });

@@ -3,18 +3,18 @@ import { useDetalleTren, usePosiciones, useTrazados } from "@/hooks/use-mapa";
 import { elegirTren, useTrenElegido } from "@/hooks/use-direccion";
 import { instanteMadrid, rangoConsulta, textoPeriodo } from "@/lib/fechas";
 import {
+  franjaPosicion,
   posicionesRecientes,
   seguirParadas,
-  severidadPosicion,
   tramosRecorrido,
   tramosRed,
 } from "@/lib/mapa";
 import { esBusqueda, hayFiltros, idTren } from "@/lib/trenes";
 import { Filtros, Parada, Posicion, RetrasoTramo, Tren } from "@/tipos";
+import { ASPECTOS } from "./aspecto";
 import { MapaTrenes } from "./MapaTrenes";
 import { PanelTren } from "./PanelTren";
 import { PanelTrenes } from "./PanelTrenes";
-import { NIVELES } from "./severidad";
 
 const SIN_POSICIONES: Posicion[] = [];
 
@@ -112,11 +112,12 @@ export default function SeccionMapa({ filtros, trenes, tramos, paradas, cargando
             />
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {NIVELES.filter(({ nivel }) => incluyeHoy || nivel !== null).map(({ nivel, nombre, color, radio }) => (
+            <li>Minutos de retraso</li>
+            {ASPECTOS.filter(({ franja }) => incluyeHoy || franja !== null).map(({ franja, nombre, color, radio }) => (
               <li key={nombre} className="flex items-center gap-1.5">
                 <span className="rounded-full" style={{ backgroundColor: color, width: radio * 2, height: radio * 2 }} />
                 {nombre}
-                {incluyeHoy && `: ${visibles.filter((p) => severidadPosicion(p) === nivel).length}`}
+                {incluyeHoy && `: ${visibles.filter((p) => franjaPosicion(p) === franja).length}`}
               </li>
             ))}
             <li>

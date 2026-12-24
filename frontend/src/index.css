@@ -23,9 +23,12 @@
     --border: 0 0% 89%;
     --ring: 0 0% 45%;
 
-    --delay-ok: 152 55% 42%;
-    --delay-warn: 38 65% 50%;
-    --delay-severe: 4 80% 52%;
+    /* Uno por franja de retraso. Cualquier pareja se distingue también con daltonismo. */
+    --delay-0: 152 60% 36%;
+    --delay-1: 53 100% 35%;
+    --delay-2: 26 95% 41%;
+    --delay-3: 353 96% 33%;
+    --delay-4: 286 89% 28%;
 
     --chart-grid: 0 0% 88%;
     --chart-axis: 0 0% 55%;
@@ -47,8 +50,11 @@
     --destructive: 0 72% 60%;
     --border: 0 0% 14%;
 
-    --delay-ok: 152 55% 50%;
-    --delay-warn: 38 65% 60%;
+    --delay-0: 161 60% 44%;
+    --delay-1: 52 91% 47%;
+    --delay-2: 29 78% 53%;
+    --delay-3: 353 86% 54%;
+    --delay-4: 292 49% 59%;
 
     --chart-grid: 0 0% 14%;
     --chart-axis: 0 0% 35%;

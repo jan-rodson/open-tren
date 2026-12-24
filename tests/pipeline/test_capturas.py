@@ -46,7 +46,7 @@ def datos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_aplicar_retrasos(almacen: Any):
-    """Given: un tren del que no se dice el retraso. When: se aplica. Then: solo está presente."""
+    """Given: un tren del que no se dice el retraso. When: se aplica. Then: no llega a la base."""
     modulo.aplicar_retrasos(FEED, AHORA, almacen)
 
     almacen.actualizar_retrasos.assert_called_once_with(
@@ -56,15 +56,6 @@ def test_aplicar_retrasos(almacen: Any):
         ],
         AHORA,
     )
-    almacen.reiniciar_ausentes.assert_called_once_with({"001901", "002001", "002101"}, AHORA)
-
-
-@pytest.mark.parametrize("feed", [{}, {"entity": []}])
-def test_un_feed_sin_trenes_no_toca_los_retrasos(almacen: Any, feed: dict[str, Any]):
-    """Given: un fallo de Renfe. When: se aplica. Then: no se da a toda la red por puntual."""
-    modulo.aplicar_retrasos(feed, AHORA, almacen)
-
-    assert almacen.method_calls == []
 
 
 @pytest.mark.parametrize("guardar_copia", [True, False])

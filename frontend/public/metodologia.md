@@ -5,13 +5,13 @@ De dónde salen los datos de Open Tren, qué significa cada cifra y qué no se p
 ## Lo esencial
 
 - **Qué trenes.** Los de Renfe de alta velocidad, larga y media distancia y regionales. No están Cercanías ni otras
-  compañías, como Iryo u Ouigo.
-- **Qué días.** Del 17 de febrero al 13 de marzo de 2026 y desde el 21 de diciembre de 2026.
-- **Qué es un retraso.** Un tren cuenta como retrasado si lleva más de 2 minutos.
-- **Qué falta.** Renfe no informa de uno de cada cuatro trenes. No entran en ninguna cifra: no saber si un tren ha
-  llegado tarde no es lo mismo que llegar puntual.
-- **No son las cifras oficiales.** Renfe mide la llegada de otra manera y las suyas salen mejores. Más abajo están
-  comparadas.
+  compañías: Iryo y Ouigo no publican sus retrasos.
+- **Qué es un retraso.** Un tren cuenta como retrasado si llega con 5 minutos o más. Es el límite que usa Renfe en
+  [su informe de puntualidad](https://grupo.renfe.com/es/es/gobierno-y-transparencia/puntualidad-en-los-servicios/nota-metodologica-informe-puntualidad).
+- **Cómo se mide.** Con el último retraso que Renfe anuncia de cada tren. La hora a la que llega de verdad no la publica.
+- **Qué falta.** Renfe no informa de uno de cada siete trenes. Más de la mitad son de líneas cortadas por obras, en las
+  que se viaja por carretera. No entran en ninguna cifra: no saber si un tren ha llegado tarde no es lo mismo que llegar
+  puntual.
 
 ## Fuentes
 
@@ -24,19 +24,25 @@ De dónde salen los datos de Open Tren, qué significa cada cifra y qué no se p
 
 No hay más: ni datos de otras webs, ni avisos de viajeros, ni correcciones a mano.
 
+**Por qué no hay otras compañías.** Los datos de todas se reúnen en el
+[Punto de Acceso Nacional](https://nap.transportes.gob.es/) del Ministerio de Transportes. De Ouigo solo están los
+horarios y de Iryo no hay nada (comprobado el 24 de diciembre de 2026). Si publican sus retrasos, se podrán añadir.
+
+**Por qué no está Cercanías.** Renfe publica sus datos aparte y de momento no se recogen.
+
 ## Cómo se mide el retraso
 
 Renfe dice en cada momento cuántos minutos de retraso lleva un tren y cuál es su próxima parada. Son minutos enteros, y
 negativos si va adelantado. A partir de ahí:
 
 1. El retraso en una parada es **el último que se anunció** mientras el tren iba hacia ella.
-2. El retraso de un tren es el de su última parada. Si aún no ha llegado, el último conocido.
-3. Si se elige un origen y un destino, las horas y el retraso son los de ese trayecto, no los del recorrido entero.
-4. De una parada por la que se pasó sin recoger nada, se estima el retraso con los de las paradas de antes y de después.
-   En la web lleva el signo «≈».
-5. Si un tren retrasado desaparece de los datos antes de su hora de llegada, y 10 minutos después sigue sin aparecer, se
-   da por recuperado: su retraso pasa a 0. Es una suposición. Le pasa a uno de cada 20 trenes y, de los que luego vuelven
-   a aparecer, la mitad lo hace en hora.
+2. El retraso de un tren es **el de su última parada**. Si no se anunció ninguno mientras iba hacia ella, vale el último
+   que se anunció de él.
+3. En las cifras solo entran **los trenes que ya han llegado**, porque hasta entonces el retraso puede cambiar. Un tren se
+   da por llegado cuando pasa su hora de llegada más el retraso que lleva.
+4. Si se eligen un origen y un destino, las horas y el retraso son los de ese trayecto, no los del recorrido entero.
+5. De una parada por la que se pasó sin recoger nada, se estima el retraso con los de las paradas de antes y de después.
+   En la web lleva el signo «≈». Solo entra en las cifras si se elige esa parada como destino.
 
 Renfe vende a menudo el mismo tren con varios números. El Avant 34262 de Figueres a Barcelona es el AVE 03162 de Figueres
 a Madrid. Aquí **cada tren cuenta una vez**, aunque se puede buscar por cualquiera de sus números. Dos números son el
@@ -46,81 +52,54 @@ mismo tren si todas las paradas de uno están en el otro a la misma hora, con 5 
 
 | Cifra | Qué es |
 | --- | --- |
-| Trenes con datos | Los que ya han salido, no se han cancelado y tienen un retraso conocido. Las demás cifras salen de estos |
-| Con retraso | Los que llevan más de 2 minutos |
-| % con retraso | Con retraso, de cada 100 trenes con datos |
-| Retraso medio | La media en minutos de todos los trenes con datos. Los que van adelantados restan |
-| % del trayecto | Qué parte de la duración del viaje supone el retraso, de media. 10 minutos en un viaje de 100 son un 10 % |
-| Cancelados | Los que Renfe marca como cancelados. Se cuentan aparte, y no son ni puntuales ni retrasados. Si solo se suprime una parte del recorrido, el tren cuenta como los demás |
+| Trenes medidos | Los que ya han llegado y tienen un retraso conocido, sin los cancelados. Las demás cifras salen de estos |
+| Con 5 min o más de retraso | Cuántos de cada 100 trenes medidos. Renfe da la cifra al revés: los que llegan con menos de 5 |
+| Retraso medio | La media de todos los trenes medidos. Los que se adelantan restan, como en el informe de Renfe |
+| Retraso mediano | El del tren que queda en el centro al ordenarlos por retraso: la mitad llegó con menos y la otra mitad, con más. Unos pocos trenes con horas de retraso suben mucho la media, pero no la mediana |
+| Retraso medio sobre el trayecto | El retraso de cada tren dividido entre lo que dura su viaje, y la media de todos. 10 minutos en un viaje de 100 son un 10 % |
+| Cancelados | Los que Renfe marca como cancelados, sin decir por qué. No son ni puntuales ni retrasados. Si solo se suprime una parte del recorrido, el tren cuenta como los demás |
 
-En el mapa y en las listas, el verde llega hasta 2 minutos, el amarillo va de 3 a 10 y el rojo es más de 10.
+El mapa, las listas y el gráfico de distribución usan cinco franjas: menos de 5 minutos, de 5 a 14, de 15 a 29, de 30 a 59
+y 60 o más. Son los límites del informe de Renfe.
 
 ## Qué falta y qué puede fallar
 
-**Trenes de los que Renfe no informa.** El 11 de marzo de 2026 circularon 1.181 trenes y faltaban los datos de 278. De
-177 no se supo nada ningún día de febrero ni de marzo. Más de la mitad son de líneas en las que Renfe anunciaba
-transporte por carretera: Antequera–Málaga y Algeciras, Zaragoza–Guadalajara, Zaragoza–Teruel–Sagunto y Soria. Del resto
-no se conoce el motivo. Los otros 101 se habían visto otros días: la mayoría eran viajes cortos, que cabían entre dos
-recogidas.
+**La llegada real no se ve.** Renfe la mide con un sistema interno que no es público. Aquí vale el último anuncio, y
+después el tren aún puede ganar o perder minutos. El 23 de diciembre de 2026, en tres de cada cuatro trenes ese anuncio
+fue ya de camino a la última parada; a uno de cada 14 le quedaba más de media hora de viaje. Por eso estas no son las
+cifras oficiales ni tienen por qué coincidir con ellas. En las dos semanas que se han podido comparar, con el mismo
+límite, aquí salían más trenes con retraso.
 
-**Días sin datos o con pocos.** Renfe no guarda el histórico: lo que no se recoge en el momento se pierde.
+**Trenes de los que Renfe no informa.** Ese mismo día, desde las 10:00, faltaban los datos de 112 trenes de 803. De 90
+tampoco los hay en ninguno de los otros 27 días guardados.
 
-| Días | Qué pasó |
+| Trenes | Por qué no hay datos |
 | --- | --- |
-| Del 17 de febrero al 13 de marzo de 2026 | Se recogía cada 30-60 minutos. Hay datos de tres de cada cuatro trenes, menos el 17 de febrero (20 %) y el 7 de marzo (31 %) |
-| Del 14 de marzo al 20 de diciembre de 2026 | No se recogió nada |
-| 21 y 22 de diciembre de 2026 | Se recogió una parte del día: hay datos del 25 % y del 60 % de los trenes |
-| Desde el 23 de diciembre de 2026 | Se recoge cada minuto |
+| 65 | Su línea está cortada por obras y se viaja por carretera, pero Renfe mantiene el tren en sus horarios: [Soria–Madrid](https://www.renfe.com/es/es/grupo-renfe/comunicacion/renfe-al-dia/avisos/plan-alternativo-carretera-soria-madrid-obras-infraestructura), [Zaragoza–Guadalajara](https://www.renfe.com/es/es/grupo-renfe/comunicacion/renfe-al-dia/avisos/plan-alternativo-carretera-zaragoza-guadalajara-obras-infraestructura), [Zaragoza–Teruel–València](https://www.renfe.com/es/es/grupo-renfe/comunicacion/renfe-al-dia/avisos/plan-alternativo-carretera-zaragoza-teruel-sagunto-valencia-obras), Antequera–Ronda–Algeciras y [Xàtiva–Alcoi](https://alicanteplaza.es/alicanteplaza/alcoy-el-comtat/las-obras-del-tren-alcoy-xativa-se-alargan-nueve-meses-se-preve-su-finalizacion-en-septiembre-de-2027) |
+| 8 | Son otro número de un tren que sí tiene datos, con alguna parada distinta |
+| 6 | Renfe los incluye también en los horarios de Cercanías, cuyos datos no se recogen |
+| 33 | No se sabe |
 
-**Adelantos imposibles.** Renfe da a veces retrasos muy negativos, de hasta nueve horas. Son dos de cada mil trenes y de
-momento cuentan en las medias, que bajan unas dos décimas de minuto.
+**Adelantos imposibles.** Renfe da a veces adelantos de varias horas, sobre todo antes de que el tren salga. Los de 30
+minutos o más se descartan, como si no hubiera informado. Hasta ahora, el mayor de los que quedan es de 19 minutos.
 
-**Trenes especiales y paradas suprimidas.** Los trenes que no están en los horarios publicados no aparecen. Si un tren
-deja de parar en una estación, aquí la parada sigue en su recorrido.
+**Días anteriores.** Se recoge cada minuto desde el 23 de diciembre de 2026. De antes hay días sueltos, recogidos con menos
+frecuencia: tienen menos trenes y menos precisión. Renfe no publica los retrasos pasados, así que lo que no se recogió no
+se puede recuperar.
 
-## Comparación con las cifras de Renfe
-
-Renfe publica cada mes un [informe de puntualidad](https://grupo.renfe.com/es/es/gobierno-y-transparencia/puntualidad-en-los-servicios),
-con [su propia metodología](https://grupo.renfe.com/es/es/gobierno-y-transparencia/puntualidad-en-los-servicios/nota-metodologica-informe-puntualidad).
-No miden lo mismo:
-
-| | Renfe | Open Tren |
-| --- | --- | --- |
-| Qué mide | La llegada al destino, según su sistema interno | El último retraso que Renfe anunció en directo antes de llegar |
-| Cuándo es puntual | Con menos de 5 minutos. También da 10, 15, 30 y 60 | Con 2 minutos o menos |
-| Detalle | Por meses y grupos de trenes | Cada tren, cada día |
-
-Con el mismo margen, esto es lo que sale en las dos semanas completas que se pueden comparar, del 23 de febrero al 8 de
-marzo de 2026. Las cifras de Renfe son las de su informe, consultado el 23 de diciembre:
-
-| Trenes que llegan con menos de… | 5 min | 10 min | 30 min | 60 min |
-| --- | --- | --- | --- | --- |
-| AVE y larga distancia, según Renfe | 48 % | 64 % | 90 % | 98 % |
-| AVE y larga distancia, según Open Tren | 31 % | 50 % | 87 % | 97 % |
-| Avant, según Renfe | 77 % | 87 % | 98 % | 100 % |
-| Avant, según Open Tren | 58 % | 81 % | 97 % | 99 % |
-| Regionales y media distancia, según Renfe | 45 % | 67 % | 90 % | 98 % |
-| Regionales y media distancia, según Open Tren | 33 % | 49 % | 80 % | 95 % |
-
-Las dos coinciden en que los Avant son los más puntuales, y se parecen en los retrasos largos. En los cortos, aquí salen
-más. Recoger cada 30-60 minutos explica una parte. Lo demás no se sabe con certeza: lo más probable es que muchos trenes
-recuperen unos minutos justo antes de llegar, y eso no se ve en directo. Tampoco sabemos qué trenes incluye Renfe en cada
-grupo; el reparto de los de aquí es nuestro.
-
-En la práctica: para saber qué porcentaje llegó a su hora, vale más la cifra de Renfe. Para comparar trenes, trayectos y
-días, o ver qué pasó con uno concreto, sirven estos datos.
+**Trenes especiales y paradas suprimidas.** Los trenes que no están en los horarios publicados no entran en las cifras. Si
+un tren deja de parar en una estación, aquí la parada sigue en su recorrido.
 
 ## Usar los datos
 
-Son abiertos, sin cuenta ni clave. En la web están en:
+Son abiertos, sin cuenta ni clave. Hay dos maneras:
 
-- `/consulta/`: preguntas con una dirección, como `/consulta/estadisticas_puntualidad?agrupar_por=tipo`. Contestan en JSON
-  y con las reglas de esta página ya aplicadas.
-- `/mcp`: las mismas preguntas para un asistente de IA con
-  [MCP](https://github.com/jan-rodson/open-tren/blob/main/docs/mcp.md).
-- `/rest/v1/`: las tablas enteras. Esa misma dirección las explica y da las tres reglas para no equivocarse con ellas.
-
-Y en GitHub, [un archivo CSV por cada día terminado](https://github.com/jan-rodson/open-tren/releases).
+- **Preguntar.** Cada pregunta es una dirección que contesta en JSON, con las reglas de esta página ya aplicadas, como
+  `/consulta/estadisticas_puntualidad?agrupar_por=tipo`. En [`/consulta/`](/consulta/) están todas. Un asistente de IA
+  puede abrirlas o [conectarse por MCP](https://github.com/jan-rodson/open-tren/blob/main/docs/mcp.md), que contesta lo
+  mismo.
+- **Descargar.** [Un archivo por cada día terminado](https://github.com/jan-rodson/open-tren/releases), con sus trenes,
+  paradas y retrasos en CSV.
 
 La licencia es [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es), la misma de Renfe. Cita la fuente así:
 «Origen de los datos: Renfe Operadora, vía Open Tren», con la fecha de los datos.

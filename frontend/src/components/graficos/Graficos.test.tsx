@@ -11,7 +11,7 @@ const tren = (fecha: string, minutos: number) =>
 it("sin trenes lo dice, en vez de dibujar ejes vacíos", () => {
   render(<Graficos trenes={[]} />);
 
-  expect(screen.getByText(/No hay retrasos conocidos/)).toBeInTheDocument();
+  expect(screen.getByText(/no ha llegado ningún tren con datos/)).toBeInTheDocument();
   expect(screen.queryByRole("figure")).not.toBeInTheDocument();
 });
 
@@ -23,18 +23,15 @@ it("da en una tabla lo que dibuja cada gráfico", () => {
     .getAllByRole<HTMLTableElement>("table")
     .map((tabla) => Array.from(tabla.rows, (fila) => Array.from(fila.cells, (celda) => celda.textContent).join(" | ")));
   expect(tablas).toEqual([
-    ["Ruta | Tipo | Trenes | Con retraso | Retraso medio de esos, en % del viaje", "Madrid → Sevilla | AVE | 2 | 1 | 10%"],
+    ["Ruta | Tipo | Trenes | Con 5 min o más | Retraso medio de esos, en % del viaje", "Madrid → Sevilla | AVE | 2 | 1 | 10%"],
     ["Tipo de servicio | Retraso medio (min)", "AVE | 4,5"],
     [
-      "Retraso | Trenes | AVE",
-      "Antes de su hora | 1 | 1",
-      "0–9 minutos | 0 | 0",
-      "10–19 minutos | 1 | 1",
-      "20–29 minutos | 0 | 0",
-      "30–39 minutos | 0 | 0",
-      "40–49 minutos | 0 | 0",
-      "50–59 minutos | 0 | 0",
-      "60 o más minutos | 0 | 0",
+      "Retraso (min) | Trenes | AVE",
+      "Menos de 5 | 1 | 1",
+      "5–14 | 1 | 1",
+      "15–29 | 0 | 0",
+      "30–59 | 0 | 0",
+      "60 o más | 0 | 0",
     ],
     ["Día | AVE (min)", "21/12/2026 | 12", "22/12/2026 | —", "23/12/2026 | -3"],
   ]);

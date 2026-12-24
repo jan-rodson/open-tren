@@ -91,8 +91,8 @@ muestran los 10 con más trenes.
 - **`null` no es 0.** Renfe no informa de todos los trenes. Los que no se conocen salen como `sin_datos` y
   no cuentan en los porcentajes.
 - **`dias_sin_datos`** son los días en los que la ingesta estuvo parada.
-- Las cifras usan los mismos criterios que la web: un tren cuenta como retrasado con más de 2 minutos. Están
-  explicados en la [metodología](../frontend/public/metodologia.md).
+- Las cifras usan los mismos criterios que la web: un tren cuenta como retrasado si llega con 5 minutos o más, y
+  hasta que no llega no cuenta. Están explicados en la [metodología](../frontend/public/metodologia.md).
 - Hasta 31 días por consulta y 100 trenes por respuesta.
 - **Límite por visitante**, el mismo que la web: una búsqueda por segundo, con margen para 10 seguidas.
   Quienes lo usan desde Claude en la web comparten las direcciones de sus servidores, y por tanto el

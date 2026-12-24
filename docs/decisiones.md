@@ -12,14 +12,14 @@ la sustituye.
 | [006](#adr-006-monorepo-con-el-frontend-traído-de-lovable) | Monorepo con el frontend traído de Lovable | Vigente. El PDF se retiró en 020 |
 | [007](#adr-007-supabase-auto-alojado-en-el-mismo-compose) | Supabase auto-alojado en el mismo compose | Cambiada por 018 y 024: solo quedan PostgreSQL y PostgREST |
 | [008](#adr-008-esquema-limpio-con-rls-y-función-actualizar_delays) | Esquema limpio con RLS y función `actualizar_delays` | Vigente. El día de servicio cambió en 011 y quién escribe, en 023 |
-| [009](#adr-009-viajes-ausentes-del-feed-y-métricas-solo-de-trenes-que-han-salido) | Viajes ausentes del feed y métricas solo de trenes que han salido | Cambiada por 010, 012 y 016 |
-| [010](#adr-010-cancelaciones-como-estado-propio-y-dos-ausencias-para-reiniciar) | Cancelaciones como estado propio y dos ausencias para reiniciar | Vigente. El plazo para reiniciar cambió en 012 |
+| [009](#adr-009-viajes-ausentes-del-feed-y-métricas-solo-de-trenes-que-han-salido) | Viajes ausentes del feed y métricas solo de trenes que han salido | Cambiada por 010, 012, 016 y 026 |
+| [010](#adr-010-cancelaciones-como-estado-propio-y-dos-ausencias-para-reiniciar) | Cancelaciones como estado propio y dos ausencias para reiniciar | Vigente. Lo de reiniciar se retiró en 026 |
 | [011](#adr-011-el-día-de-servicio-sale-del-calendario-y-no-del-trip_id) | El día de servicio sale del calendario y no del `trip_id` | Vigente |
-| [012](#adr-012-histórico-de-retrasos-por-parada) | Histórico de retrasos por parada | Vigente. Lo que falta se estima desde 015 |
+| [012](#adr-012-histórico-de-retrasos-por-parada) | Histórico de retrasos por parada | Vigente. Lo que falta se estima desde 015, y las ausencias se retiraron en 026 |
 | [013](#adr-013-mapa-con-posiciones-en-vivo) | Mapa con posiciones en vivo | Vigente |
 | [014](#adr-014-trazados-entre-paradas-calculados-con-openstreetmap) | Trazados entre paradas calculados con OpenStreetMap | Vigente |
 | [015](#adr-015-capturas-de-respaldo-en-github-e-importación-de-históricos) | Capturas de respaldo en GitHub e importación de históricos | Vigente, como respaldo de 021 |
-| [016](#adr-016-solo-cuentan-los-trenes-con-datos-y-el-mapa-sigue-todos-los-filtros) | Solo cuentan los trenes con datos, y el mapa sigue todos los filtros | Vigente. El retraso por tramo cambió en 017 |
+| [016](#adr-016-solo-cuentan-los-trenes-con-datos-y-el-mapa-sigue-todos-los-filtros) | Solo cuentan los trenes con datos, y el mapa sigue todos los filtros | Vigente. El retraso por tramo cambió en 017, y desde 026 solo cuentan los que han llegado |
 | [017](#adr-017-un-tren-con-varios-números-cuenta-una-vez-y-se-busca-por-cualquier-trayecto) | Un tren con varios números cuenta una vez y se busca por cualquier trayecto | Vigente |
 | [018](#adr-018-una-sola-puerta-de-entrada-de-solo-lectura-y-sin-los-servicios-de-supabase-que-no-se-usan) | Una sola puerta de entrada de solo lectura y sin los servicios de Supabase que no se usan | Vigente. El segundo puerto se retiró en 023 y 024 |
 | [019](#adr-019-servidor-mcp-público-sobre-la-misma-api-que-la-web) | Servidor MCP público sobre la misma API que la web | Vigente |
@@ -28,7 +28,8 @@ la sustituye.
 | [022](#adr-022-el-histórico-se-publica-en-las-releases-de-github) | El histórico se publica en las releases de GitHub | Vigente |
 | [023](#adr-023-la-ingesta-escribe-directamente-en-la-base) | La ingesta escribe directamente en la base | Vigente |
 | [024](#adr-024-una-api-pública-sin-claves) | Una API pública sin claves | Vigente |
-| [025](#adr-025-los-datos-se-entienden-y-se-consultan-abriendo-una-dirección) | Los datos se entienden y se consultan abriendo una dirección | Vigente |
+| [025](#adr-025-los-datos-se-entienden-y-se-consultan-abriendo-una-dirección) | Los datos se entienden y se consultan abriendo una dirección | Vigente. El límite para contar un retraso cambió en 026 |
+| [026](#adr-026-los-límites-de-renfe-y-el-retraso-tal-como-lo-anuncia) | Los límites de Renfe y el retraso tal como lo anuncia | Vigente |
 
 ---
 
@@ -732,3 +733,54 @@ de dónde salen los datos y qué significa cada cifra.
   asistente no necesita.
 
 **Fecha**: 23 de diciembre de 2026
+
+---
+
+## ADR-026: Los límites de Renfe y el retraso tal como lo anuncia
+
+**Contexto**: Que un tren contase como retrasado con más de 2 minutos era un criterio nuestro, que no se podía
+comparar con nada. Renfe da en su
+[informe mensual](https://grupo.renfe.com/es/es/gobierno-y-transparencia/puntualidad-en-los-servicios/nota-metodologica-informe-puntualidad)
+los trenes que llegan con menos de 5, 15, 30 y 60 minutos. Y tres reglas no aguantaban una revisión con los datos:
+
+- Un tren retrasado que faltaba 10 minutos en el feed pasaba a 0, como si se hubiera recuperado (ADR-009, 010 y
+  012). Pero los puntuales desaparecen igual de pronto: el 25 % lo hace más de 15 minutos antes de llegar, y entre
+  los retrasados, del 17 al 23 %. En 28 días se habían puesto a 0 1.171 trenes de 21.050, 570 de ellos con 5
+  minutos o más.
+- Un tren contaba en cuanto salía, con un retraso que todavía podía cambiar.
+- Los adelantos imposibles, de horas, contaban en las medias.
+
+**Decisión**:
+
+- **Retrasado es llegar con 5 minutos o más**, y las franjas del mapa, de las listas y del gráfico de distribución
+  son las de Renfe. Renfe da minutos enteros, así que no hay nada entre «menos de 5» y «5 o más».
+- **Solo cuentan los trenes que ya han llegado**: los que han pasado su hora de llegada más el retraso.
+- **El retraso de un tren es el último que anunció Renfe.** Ya no se pone ninguno a 0. Las cifras prefieren el de la
+  última parada, si se llegó a anunciar: después Renfe puede seguir con el mismo número fuera de su recorrido. Solo es
+  distinto en 28 trenes de 21.036.
+- **Un adelanto de 30 minutos o más es un fallo** y queda sin datos. Casi siempre es el primer valor, antes de que el
+  tren salga. Entre los retrasos finales no hay ninguno entre los 19 y los 30 minutos de adelanto.
+- Lo que se estima en una parada va en minutos enteros, como lo que da Renfe.
+- `calcular_retrasos` rehace también el retraso de cada tren, para que todos los días sigan las mismas reglas: los ya
+  guardados y los que se cargan del histórico publicado.
+- La web da la media y la mediana: unos pocos trenes con horas de retraso suben mucho la primera.
+- A quien quiera los datos se le ofrecen dos maneras: preguntar, en `/consulta/` o con las mismas herramientas por MCP,
+  y descargar un archivo por día. `/rest/v1/` sigue abierta, porque de ella leen la web, el servidor MCP y la copia
+  diaria, pero ya solo se explica en la documentación técnica.
+
+**Alternativas**:
+
+- Contar solo los trenes de los que se sabe algo hasta la última parada: su retraso es más seguro, pero son los que van
+  mejor. El 23 de diciembre llegaron con 5 minutos o más el 57 %, y de los que se dejan de ver antes, el 71 %.
+
+**Consecuencias**:
+
+- Las cifras cambian: en febrero y marzo, un 67 % de los trenes llegó con 5 minutos o más, donde antes se daba un 74 %
+  con más de 2.
+- Siguen sin coincidir con las de Renfe, que mide la llegada con un sistema interno. Del 23 de febrero al 8 de marzo
+  llegaron con menos de 5 minutos, según Renfe y según Open Tren: AVE y larga distancia, 48 % y 28 %; Avant, 77 % y
+  56 %; regionales y media distancia, 45 % y 30 %. Entonces se recogía cada 30-60 minutos.
+- Por la mañana, las cifras de «hoy» tardan en aparecer: hasta que llega el primer tren no hay nada que contar.
+- Los archivos publicados antes de este cambio llevan los retrasos con las reglas antiguas.
+
+**Fecha**: 24 de diciembre de 2026

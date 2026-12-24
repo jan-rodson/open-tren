@@ -53,15 +53,10 @@ def aplicar_retrasos(feed: dict[str, Any], instante: datetime, almacen: Almacen)
         almacen: Base donde se escribe.
     """
     trenes = parsear_retrasos(feed)
-    if not trenes:
-        # Es un fallo de Renfe, no una red entera puntual: no se pone a cero ningún retraso.
-        logger.warning("El feed de retrasos no trae ningún tren")
-        return
     # Un retraso que no se sabe no es un 0.
     con_novedad = [t for t in trenes if t.cancelado or t.delay_segundos is not None]
     cambiados = almacen.actualizar_retrasos(con_novedad, instante)
-    a_cero = almacen.reiniciar_ausentes({tren.codigo_tren for tren in trenes}, instante)
-    logger.info("Retrasos: %d trenes, %d cambios, %d a cero", len(trenes), cambiados, a_cero)
+    logger.info("Retrasos: %d trenes, %d cambios", len(trenes), cambiados)
 
 
 def capturar_posiciones(almacen: Almacen) -> None:

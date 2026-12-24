@@ -34,20 +34,34 @@ export function completar(viaje: Viaje, ruta: Ruta | null, ahora: Date): Tren {
 /**
  * Separa lo que cuenta en las métricas de puntualidad de lo que no.
  *
- * - `medidos`: trenes con datos cuya salida programada ya ha pasado. Uno que aún no ha salido no es
- *   puntual, y uno del que Renfe no informa, tampoco se sabe.
+ * - `medidos`: trenes con datos que ya han llegado. Hasta entonces el retraso puede cambiar, y de los
+ *   que Renfe no informa no se sabe.
  * - `cancelados`: no son puntuales ni llegan tarde; se cuentan aparte, hayan debido salir o no.
  */
 export function clasificar(trenes: Tren[]): { medidos: TrenMedido[]; cancelados: Tren[] } {
   return {
-    medidos: trenes.filter((t): t is TrenMedido => t.delay_segundos !== null && t.ha_salido && !t.cancelado),
+    medidos: trenes.filter((t): t is TrenMedido => t.delay_segundos !== null && t.ha_llegado && !t.cancelado),
     cancelados: trenes.filter((t) => t.cancelado),
   };
 }
 
-/** Si un tren no es puntual: más de 2 minutos, como en el servidor MCP. */
+/** Franjas de retraso en minutos, con los límites del informe de puntualidad de Renfe. */
+export const FRANJAS = [
+  { desde: -Infinity, nombre: "Menos de 5" },
+  { desde: 5, nombre: "5–14" },
+  { desde: 15, nombre: "15–29" },
+  { desde: 30, nombre: "30–59" },
+  { desde: 60, nombre: "60 o más" },
+];
+
+/** Posición en `FRANJAS` de un retraso en minutos. La primera es la de los trenes puntuales. */
+export function franja(minutos: number): number {
+  return FRANJAS.findLastIndex(({ desde }) => minutos >= desde);
+}
+
+/** Si un tren no es puntual: 5 minutos o más, como en el servidor MCP. */
 export function vaTarde({ delay_segundos }: TrenMedido): boolean {
-  return delay_segundos > 120;
+  return franja(delay_segundos / 60) > 0;
 }
 
 /** Retraso en relación con la duración programada del trayecto, en %. */
@@ -56,7 +70,7 @@ export function porcentajeTrayecto({ salida, llegada, delay_segundos }: TrenMedi
   return duracion > 0 ? (delay_segundos / duracion) * 100 : 0;
 }
 
-/** Retraso medio en minutos. */
+/** Retraso medio en minutos. Cuenta también los trenes que llegan antes de su hora. */
 export function retrasoMedio(trenes: TrenMedido[]): number {
   return media(trenes.map((t) => t.delay_segundos / 60));
 }
@@ -65,12 +79,10 @@ export function media(valores: number[]): number {
   return valores.reduce((suma, valor) => suma + valor, 0) / valores.length;
 }
 
-export type Severidad = "ok" | "warn" | "severe";
-
-/** Nivel de un retraso en minutos enteros. `ok` es el de los trenes puntuales. */
-export function severidad(minutos: number): Severidad {
-  if (minutos <= 2) return "ok";
-  return minutos <= 10 ? "warn" : "severe";
+export function mediana(valores: number[]): number {
+  const ordenados = valores.toSorted((a, b) => a - b);
+  const mitad = Math.floor(ordenados.length / 2);
+  return ordenados.length % 2 ? ordenados[mitad] : (ordenados[mitad - 1] + ordenados[mitad]) / 2;
 }
 
 const DECIMAL = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1, signDisplay: "negative" });

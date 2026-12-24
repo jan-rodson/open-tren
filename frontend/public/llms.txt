@@ -1,14 +1,14 @@
 # Open Tren
 
-> Puntualidad de los trenes de Renfe en España: qué retraso lleva cada tren ahora y cuál ha llevado cada día. Alta velocidad, larga y media distancia y regionales; no Cercanías ni otras compañías. Datos del 17 de febrero al 13 de marzo de 2026 y desde el 21 de diciembre de 2026.
+> Puntualidad de los trenes de Renfe en España: qué retraso lleva cada tren ahora y cuál ha llevado cada día. Alta velocidad, larga y media distancia y regionales; no Cercanías ni otras compañías. Se recoge a diario desde el 21 de diciembre de 2026; de antes hay días sueltos.
 
 Todo se lee abriendo una dirección, sin cuenta ni clave. Las respuestas van en JSON y en español.
 
 Antes de dar una cifra, ten en cuenta:
 
-- Un tren cuenta como retrasado con más de 2 minutos.
-- `null` y `sin_datos` quieren decir que no se sabe, no que el tren fuera puntual. Renfe no informa de uno de cada cuatro trenes.
-- No son las cifras oficiales de Renfe, que mide la llegada de otra manera y salen mejores.
+- Un tren cuenta como retrasado si llega con 5 minutos o más, el límite que usa Renfe. En las estadísticas solo entran los que ya han llegado.
+- `null` y `sin_datos` quieren decir que no se sabe, no que el tren fuera puntual: Renfe no informa de todos.
+- No son las cifras oficiales de Renfe. El retraso es el último que anunció en directo, no la hora real de llegada, que no publica.
 - Cita la fuente: «Origen de los datos: Renfe Operadora, vía Open Tren».
 
 ## Preguntas
@@ -23,13 +23,10 @@ Antes de dar una cifra, ten en cuenta:
 - [Estaciones de Madrid](/consulta/buscar_estaciones?texto=madrid): el nombre que hay que usar en `origen` y `destino`
 - [Un tren, parada a parada](/consulta/consultar_tren?numero=03162): el de hoy, o el de otro día con `fecha`
 
-## Documentación
+Si puedes conectarte a un [servidor MCP](https://github.com/jan-rodson/open-tren/blob/main/docs/mcp.md), en `/mcp` están las mismas consultas.
+
+## Documentación y descargas
 
 - [Metodología y fuentes](/metodologia.md): de dónde salen los datos, qué significa cada cifra y qué falta
-- [Código y documentación técnica](https://github.com/jan-rodson/open-tren)
-
-## Otras formas de leer los datos
-
-- [Servidor MCP](https://github.com/jan-rodson/open-tren/blob/main/docs/mcp.md): en `/mcp`, las mismas consultas para quien pueda conectarse
 - [Un archivo CSV por día](https://github.com/jan-rodson/open-tren/releases): cada día terminado, con sus trenes, paradas y retrasos
-- [Tablas](/rest/v1/): la base entera, con cada tabla explicada. Se consulta con la sintaxis de PostgREST
+- [Código y documentación técnica](https://github.com/jan-rodson/open-tren)

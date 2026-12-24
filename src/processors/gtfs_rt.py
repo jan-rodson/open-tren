@@ -12,6 +12,9 @@ logger = logging.getLogger(__name__)
 #: Un objeto JSON del feed.
 Objeto = dict[str, Any]
 
+#: Media hora o más de adelanto es un fallo del feed, que ha llegado a dar nueve horas (ADR-026).
+ADELANTO_IMPOSIBLE = -30 * 60
+
 
 def _entidades(feed: Objeto, contenido: str) -> Iterator[Objeto]:
     """Los objetos de un tipo (`tripUpdate` o `vehicle`) que trae el feed."""
@@ -39,16 +42,18 @@ def parsear_retrasos(feed: Objeto) -> list[Actualizacion]:
             p.get("stopId") for p in paradas if p.get("scheduleRelationship") != "SKIPPED"
         ]
         try:
-            actualizaciones.append(
-                Actualizacion(
-                    codigo_tren=extraer_codigo(str(trip.get("tripId"))),
-                    delay_segundos=viaje.get("delay"),
-                    cancelado=trip.get("scheduleRelationship") == "CANCELED",
-                    proxima_parada=next(filter(None, siguientes), None),
-                )
+            actualizacion = Actualizacion(
+                codigo_tren=extraer_codigo(str(trip.get("tripId"))),
+                delay_segundos=viaje.get("delay"),
+                cancelado=trip.get("scheduleRelationship") == "CANCELED",
+                proxima_parada=next(filter(None, siguientes), None),
             )
         except ValueError as error:
             logger.debug("Viaje descartado: %s", error)
+            continue
+        if (actualizacion.delay_segundos or 0) <= ADELANTO_IMPOSIBLE:
+            actualizacion.delay_segundos = None
+        actualizaciones.append(actualizacion)
     return actualizaciones
 
 

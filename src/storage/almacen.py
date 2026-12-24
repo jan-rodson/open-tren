@@ -1,6 +1,6 @@
 """Escritura en la base de lo que captura la ingesta, con las funciones de `supabase/migrations`."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from itertools import groupby
 from typing import LiteralString, cast
@@ -75,20 +75,6 @@ class Almacen:
         """
         filas = [actualizacion.model_dump() for actualizacion in actualizaciones]
         return self._llamar("select public.actualizar_delays(%s, %s)", Jsonb(filas), instante)
-
-    def reiniciar_ausentes(self, presentes: Collection[str], instante: datetime) -> int:
-        """Pone a cero el retraso de los trenes que siguen sin aparecer en el feed.
-
-        Args:
-            presentes: Códigos de todos los trenes del feed.
-            instante: Momento de la captura.
-
-        Returns:
-            Número de retrasos puestos a cero.
-        """
-        return self._llamar(
-            "select public.reiniciar_delays_ausentes(%s, %s)", list(presentes), instante
-        )
 
     def actualizar_posiciones(self, posiciones: Sequence[Posicion], instante: datetime) -> int:
         """Sustituye las posiciones por las de esta captura.

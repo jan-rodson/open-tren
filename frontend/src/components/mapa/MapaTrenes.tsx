@@ -1,10 +1,10 @@
 import { memo, useEffect } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { ParadaSeguida, Punto, retrasoPosicion, severidadPosicion, Tramo, TramoRed } from "@/lib/mapa";
-import { idTren, numeroComercial, severidad, textoRetraso, textoRuta } from "@/lib/trenes";
+import { franjaPosicion, ParadaSeguida, Punto, retrasoPosicion, Tramo, TramoRed } from "@/lib/mapa";
+import { franja, idTren, numeroComercial, textoRetraso, textoRuta } from "@/lib/trenes";
 import { ClaveTren, Posicion } from "@/tipos";
-import { aspecto } from "./severidad";
+import { aspecto } from "./aspecto";
 
 const PENINSULA: [[number, number], [number, number]] = [
   [36, -9.3],
@@ -64,7 +64,7 @@ const SIN_MANO = "![cursor:inherit]";
 
 /** Color de un tramo o de una parada; sin dato, el del texto, que destaca sobre el mapa gris. */
 const colorRetraso = (retraso: number | null) =>
-  retraso === null ? "hsl(var(--foreground))" : aspecto(severidad(retraso)).color;
+  retraso === null ? "hsl(var(--foreground))" : aspecto(franja(retraso)).color;
 
 /** Retraso medio de la red. Son cientos de tramos: no se repintan al moverse los trenes. */
 const Red = memo(function Red({ tramos }: { tramos: TramoRed[] }) {
@@ -162,7 +162,7 @@ export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos
       ))}
 
       {ordenadas.map((p) => {
-        const { color, radio } = aspecto(severidadPosicion(p));
+        const { color, radio } = aspecto(franjaPosicion(p));
         const elegido = esElegido(p);
         const opacidad = seleccion && !elegido ? 0.35 : 1;
         const { fecha, circulacion } = p;

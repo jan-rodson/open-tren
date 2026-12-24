@@ -11,7 +11,7 @@ export default function Graficos({ trenes }: { trenes: TrenMedido[] }) {
   if (trenes.length === 0) {
     return (
       <p className="px-6 py-5 text-sm text-muted-foreground md:px-10">
-        No hay retrasos conocidos con estos filtros: no hay nada que dibujar.
+        Con estos filtros no ha llegado ningún tren con datos: no hay nada que dibujar.
       </p>
     );
   }

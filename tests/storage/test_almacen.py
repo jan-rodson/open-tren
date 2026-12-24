@@ -1,11 +1,11 @@
 """Tests de la escritura de la ingesta, contra un PostgreSQL real.
 
-Lo que decide la base (de qué día es cada tren, qué se pone a cero...) se prueba en
+Lo que decide la base (de qué día es cada tren, qué se estima...) se prueba en
 `test_esquema_sql.py`.
 """
 
 from collections.abc import Callable, Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import psycopg
@@ -104,14 +104,6 @@ def test_una_captura_de_retrasos(almacen: Almacen, base: Conexion):
         (DIA,),
     ).fetchall()
     assert en_paradas == [("17000", None), ("04040", 300), ("71801", None)]
-
-
-def test_reiniciar_ausentes(almacen: Almacen, base: Conexion):
-    """Given: un tren con retraso. When: falta en el feed más de 10 minutos. Then: vuelve a cero."""
-    almacen.actualizar_retrasos([Actualizacion(codigo_tren="001901", delay_segundos=300)], AHORA)
-
-    assert almacen.reiniciar_ausentes({"006011"}, AHORA + timedelta(minutes=1)) == 0
-    assert almacen.reiniciar_ausentes({"006011"}, AHORA + timedelta(minutes=12)) == 1
 
 
 def test_actualizar_posiciones(almacen: Almacen, base: Conexion):

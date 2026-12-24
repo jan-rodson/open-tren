@@ -1,9 +1,9 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { decimal, media, porcentajeTrayecto, retrasoMedio, vaTarde } from "@/lib/trenes";
+import { decimal, media, mediana, porcentajeTrayecto, retrasoMedio, vaTarde } from "@/lib/trenes";
 import { TrenMedido } from "@/tipos";
 
 interface IndicadoresProps {
-  /** Trenes con datos que ya han salido, sin los cancelados. */
+  /** Trenes con datos que ya han llegado, sin los cancelados. */
   trenes: TrenMedido[];
   cancelados: number;
   cargando: boolean;
@@ -12,14 +12,13 @@ interface IndicadoresProps {
 /** Cifras del periodo. Sin trenes que medir, los porcentajes y las medias no se saben: no son 0. */
 export function Indicadores({ trenes, cancelados, cargando }: IndicadoresProps) {
   const total = trenes.length;
-  const tarde = trenes.filter(vaTarde).length;
   const entero = (valor: number) => valor.toLocaleString("es-ES");
   const cifras = {
-    "Trenes con datos": entero(total),
-    "Con retraso": entero(tarde),
-    "% con retraso": total ? `${decimal((tarde / total) * 100)}%` : "—",
+    "Trenes medidos": entero(total),
+    "Con 5 min o más de retraso": total ? `${decimal((trenes.filter(vaTarde).length / total) * 100)}%` : "—",
     "Retraso medio": total ? `${decimal(retrasoMedio(trenes))} min` : "—",
-    "% del trayecto": total ? `${decimal(media(trenes.map(porcentajeTrayecto)))}%` : "—",
+    "Retraso mediano": total ? `${decimal(mediana(trenes.map((t) => t.delay_segundos / 60)))} min` : "—",
+    "Retraso medio sobre el trayecto": total ? `${decimal(media(trenes.map(porcentajeTrayecto)))}%` : "—",
     Cancelados: entero(cancelados),
   };
 

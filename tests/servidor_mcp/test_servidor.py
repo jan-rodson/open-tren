@@ -244,15 +244,15 @@ async def test_por_retraso_van_primero_los_peores_y_al_final_los_desconocidos(
 
 
 async def test_estadisticas_solo_cuentan_los_medidos(api: respx.MockRouter):
-    """Given: trenes sin datos, cancelados y por salir. When: se resume. Then: no son puntuales."""
+    """Given: trenes sin datos, cancelados y sin llegar. When: se resume. Then: no cuentan."""
     _con_trenes(
         api,
-        _tren("000001", "2026-12-21T05:00", 120),
-        _tren("000002", "2026-12-21T06:00", 121),
+        _tren("000001", "2026-12-21T05:00", 240),
+        _tren("000002", "2026-12-21T06:00", 300),
         _tren("000003", "2026-12-22T06:00", 1800, route_id="R2"),
         _tren("000004", "2026-12-22T06:00", None),
         _tren("000005", "2026-12-22T07:00", None, cancelado=True),
-        _tren("000006", "2026-12-22T18:00", 3600),
+        _tren("000006", "2026-12-22T09:00", 600),
     )
 
     datos = await _llamar(
@@ -262,8 +262,8 @@ async def test_estadisticas_solo_cuentan_los_medidos(api: respx.MockRouter):
     assert datos["trenes_medidos"] == 3
     assert datos["con_retraso"] == 2
     assert datos["pct_con_retraso"] == 66.7
-    assert datos["retraso_medio_min"] == 11.3
-    assert datos["retraso_mediano_min"] == 2.0
+    assert datos["retraso_medio_min"] == 13.0
+    assert datos["retraso_mediano_min"] == 5.0
     assert datos["cancelados"] == 1
     assert datos["sin_datos"] == 1
     assert [(g["grupo"], g["trenes_medidos"]) for g in datos["grupos"]] == [
@@ -523,7 +523,7 @@ async def test_una_direccion_contesta_lo_mismo_que_la_herramienta(api: respx.Moc
 
 async def test_el_enlace_del_grafico_es_de_la_web_por_la_que_se_entra(api: respx.MockRouter):
     """Given: una web con HTTPS. When: se pide un gráfico. Then: el enlace es de esa web."""
-    _con_trenes(api, _tren("031621", "2026-12-22T08:00", 600))
+    _con_trenes(api, _tren("031621", "2026-12-22T05:00", 600))
 
     respuesta = await _abrir(
         "/consulta/grafico_puntualidad", **{"Host": "localhost:443", "X-Forwarded-Proto": "https"}
