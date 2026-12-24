@@ -30,22 +30,17 @@ describe("evolucion", () => {
 });
 
 describe("distribucion", () => {
-  it("junta los trenes que llegan antes de su hora y los que se retrasan una hora o más", () => {
-    const minutos = [-500, -3, 0, 9, 10, 59, 60, 500];
-
-    const intervalos = distribucion([...minutos.map((m) => tren(m)), tren(35, "MD")]);
+  it("reparte los trenes por franjas, también las vacías", () => {
+    const intervalos = distribucion([...[-3, 0, 4, 14, 60, 500].map((m) => tren(m)), tren(35, "MD")]);
 
     expect(intervalos.map(({ nombre, total }) => `${nombre}: ${total}`)).toEqual([
-      "Antes: 2",
-      "0–9: 2",
-      "10–19: 1",
-      "20–29: 0",
-      "30–39: 1",
-      "40–49: 0",
-      "50–59: 1",
+      "Menos de 5: 3",
+      "5–14: 1",
+      "15–29: 0",
+      "30–59: 1",
       "60 o más: 2",
     ]);
-    expect(intervalos[4].trenes).toEqual({ MD: 1 });
+    expect(intervalos[3].trenes).toEqual({ MD: 1 });
   });
 });
 

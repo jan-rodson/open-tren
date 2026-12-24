@@ -18,7 +18,7 @@ export function FiabilidadRutas({ trenes }: { trenes: TrenMedido[] }) {
     <Grafico
       titulo="Fiabilidad por ruta"
       leyenda={tipos}
-      columnas={["Ruta", "Tipo", "Trenes", "Con retraso", "Retraso medio de esos, en % del viaje"]}
+      columnas={["Ruta", "Tipo", "Trenes", "Con 5 min o más", "Retraso medio de esos, en % del viaje"]}
       filas={rutas.map(({ ruta, tipo, total, tarde, porcentaje }) => [
         ruta ? textoRuta(ruta) : "Sin ruta",
         tipo,
@@ -30,7 +30,7 @@ export function FiabilidadRutas({ trenes }: { trenes: TrenMedido[] }) {
       {/* Con menos margen, los círculos de los bordes salen cortados. */}
       <ScatterChart margin={{ top: 10, right: 15, bottom: 5, left: 5 }}>
         <CartesianGrid {...REJILLA} />
-        <XAxis type="number" dataKey="tarde" {...ejeX("Viajes con retraso")} allowDecimals={false} />
+        <XAxis type="number" dataKey="tarde" {...ejeX("Trenes con 5 min o más de retraso")} allowDecimals={false} />
         <YAxis
           type="number"
           dataKey={({ porcentaje }: Fiabilidad) => Math.min(porcentaje, TOPE)}
@@ -48,7 +48,7 @@ export function FiabilidadRutas({ trenes }: { trenes: TrenMedido[] }) {
             if (!active || !ruta) return null;
             return (
               <Globo titulo={ruta.ruta ? textoRuta(ruta.ruta) : ruta.tipo}>
-                {ruta.tipo} · Total: {ruta.total} · Con retraso: {ruta.tarde} · Media: {decimal(ruta.porcentaje)}%
+                {ruta.tipo} · Total: {ruta.total} · Con 5 min o más: {ruta.tarde} · Media: {decimal(ruta.porcentaje)}%
               </Globo>
             );
           }}

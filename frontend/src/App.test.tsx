@@ -61,12 +61,13 @@ describe("App", () => {
     dobles.consulta = consultaA("2026-12-21T12:00:00Z");
   });
 
-  it("solo cuenta en los indicadores los trenes con datos que han salido y no están cancelados", () => {
+  it("solo cuenta en los indicadores los trenes con datos que han llegado y no están cancelados", () => {
     render(<App />);
 
-    expect(indicador("Trenes con datos")).toBe("2");
-    expect(indicador("% con retraso")).toBe("50%");
-    expect(indicador("% del trayecto")).toBe("4,2%");
+    expect(indicador("Trenes medidos")).toBe("2");
+    expect(indicador("Con 5 min o más de retraso")).toBe("50%");
+    expect(indicador("Retraso mediano")).toBe("5 min");
+    expect(indicador("Retraso medio sobre el trayecto")).toBe("4,2%");
     expect(indicador("Cancelados")).toBe("1");
   });
 
@@ -80,7 +81,7 @@ describe("App", () => {
     render(<App />);
 
     const mapa = await screen.findByText("Mapa de todos");
-    expect(screen.getByText("Trenes con datos").compareDocumentPosition(mapa)).toBe(
+    expect(screen.getByText("Trenes medidos").compareDocumentPosition(mapa)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(dobles.mapa.trenes).toHaveLength(TRENES.length);
@@ -157,14 +158,14 @@ describe("App", () => {
     expect(campo).toHaveValue("");
   });
 
-  it("cuenta un tren como salido al recargar después de su hora, aunque los datos no cambien", () => {
+  it("cuenta un tren como llegado al recargar después de su hora, aunque los datos no cambien", () => {
     const { rerender } = render(<App />);
-    expect(indicador("Trenes con datos")).toBe("2");
+    expect(indicador("Trenes medidos")).toBe("2");
 
-    dobles.consulta = consultaA("2026-12-21T19:05:00Z"); // 20:05 en Madrid
+    dobles.consulta = consultaA("2026-12-21T21:05:00Z"); // 22:05 en Madrid
     rerender(<App />);
 
-    expect(indicador("Trenes con datos")).toBe("3");
+    expect(indicador("Trenes medidos")).toBe("3");
   });
 
   it("sin trenes medidos no da un 0 por bueno", () => {
@@ -172,7 +173,8 @@ describe("App", () => {
 
     render(<App />);
 
-    expect(["% con retraso", "Retraso medio", "% del trayecto"].map(indicador)).toEqual(["—", "—", "—"]);
+    const sinDato = ["Con 5 min o más de retraso", "Retraso medio", "Retraso mediano", "Retraso medio sobre el trayecto"];
+    expect(sinDato.map(indicador)).toEqual(["—", "—", "—", "—"]);
   });
 
   it("muestra el error en vez de decir que no hay datos", () => {
@@ -191,7 +193,7 @@ describe("App", () => {
     render(<SinMapa />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Esta parte no se ha podido cargar");
-    expect(indicador("Trenes con datos")).toBe("2");
+    expect(indicador("Trenes medidos")).toBe("2");
   });
 
   it("recuerda el tema elegido", () => {

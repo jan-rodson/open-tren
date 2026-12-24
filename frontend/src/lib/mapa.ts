@@ -1,4 +1,4 @@
-import { Severidad, severidad } from "@/lib/trenes";
+import { franja } from "@/lib/trenes";
 import { Horario, Observacion, Parada, Posicion, RetrasoTramo } from "@/tipos";
 
 /** Latitud y longitud en grados. */
@@ -197,10 +197,10 @@ export function retrasoPosicion({ circulacion }: Posicion): number | null {
   return circulacion?.con_datos ? enMinutos(circulacion.delay_segundos) : null;
 }
 
-/** Severidad del retraso de un vehículo, o `null` si no se sabe. */
-export function severidadPosicion(posicion: Posicion): Severidad | null {
+/** Franja del retraso de un vehículo, o `null` si no se sabe. */
+export function franjaPosicion(posicion: Posicion): number | null {
   const minutos = retrasoPosicion(posicion);
-  return minutos === null ? null : severidad(minutos);
+  return minutos === null ? null : franja(minutos);
 }
 
 /** Descarta las posiciones que ya no dicen dónde está el tren. */

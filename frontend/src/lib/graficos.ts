@@ -1,6 +1,6 @@
 import { eachDayOfInterval, parseISO } from "date-fns";
 import { fechaLocalISO } from "@/lib/fechas";
-import { media, porcentajeTrayecto, retrasoMedio, vaTarde } from "@/lib/trenes";
+import { franja, FRANJAS, media, porcentajeTrayecto, retrasoMedio, vaTarde } from "@/lib/trenes";
 import { Ruta, TrenMedido } from "@/tipos";
 
 /** Aspecto común de los ejes. */
@@ -74,23 +74,19 @@ export function evolucion(trenes: TrenMedido[]): Dia[] {
   });
 }
 
-/** Trenes con un retraso parecido. */
+/** Trenes de una franja de retraso. */
 export interface Intervalo {
-  /** `10–19`, en minutos, o `Antes` para los que llegan antes de su hora. */
+  /** `5–14`, en minutos. */
   nombre: string;
   total: number;
   /** Cuántos hay de cada tipo de servicio. */
   trenes: Record<string, number>;
 }
 
-const INTERVALOS = ["Antes", "0–9", "10–19", "20–29", "30–39", "40–49", "50–59", "60 o más"];
-
-/** Reparte los trenes según su retraso. Los de una hora o más van juntos: son pocos y están muy repartidos. */
+/** Reparte los trenes según su retraso. */
 export function distribucion(trenes: TrenMedido[]): Intervalo[] {
-  const grupos = Map.groupBy(trenes, ({ delay_segundos }) =>
-    Math.min(Math.max(0, Math.floor(delay_segundos / 600) + 1), INTERVALOS.length - 1),
-  );
-  return INTERVALOS.map((nombre, i) => {
+  const grupos = Map.groupBy(trenes, ({ delay_segundos }) => franja(delay_segundos / 60));
+  return FRANJAS.map(({ nombre }, i) => {
     const suyos = grupos.get(i) ?? [];
     return {
       nombre,
