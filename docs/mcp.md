@@ -77,7 +77,7 @@ muestran los 10 con más trenes.
   ([por qué](investigacion/trenes-sin-datos.md)). Los que no se conocen salen como `sin_datos` y no
   cuentan en los porcentajes.
 - **`dias_sin_datos`** son los días en los que la ingesta estuvo parada.
-- Las cifras usan los mismos criterios que la web: un tren va con retraso a partir de 2 minutos.
+- Las cifras usan los mismos criterios que la web: un tren va con retraso con más de 2 minutos.
 - Hasta 31 días por consulta y 100 trenes por respuesta.
 - **Límite por visitante**, el mismo que la web: una búsqueda por segundo, con margen para 10 seguidas.
   Quienes lo usan desde Claude en la web comparten las direcciones de sus servidores, y por tanto el

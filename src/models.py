@@ -1,10 +1,12 @@
-from datetime import date, time
+"""Datos de Renfe ya interpretados."""
+
+from datetime import date
 
 from pydantic import BaseModel
 
 
 class Ruta(BaseModel):
-    """Ruta con origen y destino como texto."""
+    """Ruta con los nombres de su primera y su última estación."""
 
     route_id: str
     tipo_servicio: str
@@ -13,7 +15,7 @@ class Ruta(BaseModel):
 
 
 class Parada(BaseModel):
-    """Estación o apeadero con sus coordenadas."""
+    """Estación o apeadero."""
 
     parada_id: str
     nombre: str
@@ -34,7 +36,7 @@ class Horario(BaseModel):
 
 
 class Viaje(BaseModel):
-    """Circulación de un tren en un día de servicio, con datos estáticos y dinámicos.
+    """Circulación programada de un tren en un día de servicio.
 
     La identifican `codigo_tren` y `fecha`; el `trip_id` cambia con cada GTFS publicado.
     """
@@ -43,41 +45,28 @@ class Viaje(BaseModel):
     codigo_tren: str
     fecha: date
     route_id: str
+    horarios: tuple[Horario, ...]
 
-    # Horarios específicos del viaje
-    hora_salida: time
-    hora_llegada: time
 
-    # Delay (dinámico, desde GTFS-RT)
-    delay_segundos: int
+class Actualizacion(BaseModel):
+    """Lo que dice el feed de retrasos de un tren."""
 
-    # Paradas del recorrido, en orden
-    horarios: tuple[Horario, ...] = ()
+    codigo_tren: str
+    #: `None` si no lo dice, como en los cancelados.
+    delay_segundos: int | None = None
+    cancelado: bool = False
+    #: Parada a la que se refiere el retraso.
+    proxima_parada: str | None = None
 
 
 class Posicion(BaseModel):
-    """Posición de un vehículo en el feed VehiclePositions."""
+    """Situación de un vehículo en el feed de posiciones."""
 
     vehiculo_id: str
-    trip_id: str
+    codigo_tren: str
     latitud: float
     longitud: float
     #: `STOPPED_AT`, `IN_TRANSIT_TO` o `INCOMING_AT`.
     estado: str | None = None
     #: Parada en la que está o a la que se dirige.
     parada_id: str | None = None
-
-
-class Actualizacion(BaseModel):
-    """Actualización de tiempo real de GTFS-RT."""
-
-    trip_id: str
-    delay_segundos: int
-    schedule_relationship: str
-    #: Próxima parada, a la que se refiere el retraso.
-    proxima_parada: str | None = None
-
-    @property
-    def cancelado(self) -> bool:
-        """Si el feed marca el viaje como cancelado."""
-        return self.schedule_relationship == "CANCELED"

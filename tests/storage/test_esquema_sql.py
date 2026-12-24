@@ -624,8 +624,8 @@ def _tren(conn: Conexion, codigo: str, **horas: str) -> None:
             "insert into paradas values (%s, %s, 40, -3) on conflict do nothing", (parada, parada)
         )
         conn.execute(
-            "insert into horarios select %s, '2026-12-21', %s, %s, h, h"
-            " from (select ('2026-12-21 ' || %s)::timestamp at time zone 'Europe/Madrid' as h) as x",
+            "insert into horarios select %s, '2026-12-21', %s, %s, h, h from"
+            " (select ('2026-12-21 ' || %s)::timestamp at time zone 'Europe/Madrid' as h) as x",
             (codigo, orden, parada, hora),
         )
 
@@ -636,7 +636,7 @@ def _agrupar(conn: Conexion) -> dict[object, object]:
     filas = conn.execute(
         "select codigo_tren, principal from circulaciones where principal is not null"
     ).fetchall()
-    return {numero: principal for numero, principal in filas}
+    return dict(cast(list[tuple[object, object]], filas))
 
 
 def _tren_con_dos_numeros(conn: Conexion) -> None:
@@ -856,7 +856,7 @@ def test_destinos_desde_una_parada_intermedia(conn: Conexion):
 
 
 def test_cobertura_cuenta_los_que_debieron_salir(conn: Conexion):
-    """Given: dos días guardados. When: lo consulta anon. Then: ni cancelados, ni repetidos, ni futuros."""
+    """Given: dos días. When: consulta anon. Then: ni cancelados, ni repetidos, ni futuros."""
     _insertar(conn, "visto", "2026-02-20", "12:00", "14:00", 0)
     _insertar(conn, "no_visto", "2026-02-20", "12:00", "14:00", 0)
     _insertar(conn, "cancelado", "2026-02-20", "12:00", "14:00", 0)

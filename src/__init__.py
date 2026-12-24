@@ -1,3 +1,1 @@
-"""Open Tren - Dashboard de puntualidad ferroviaria en España."""
-
-__version__ = "0.1.0"
+"""Open Tren: puntualidad de los trenes de Renfe."""

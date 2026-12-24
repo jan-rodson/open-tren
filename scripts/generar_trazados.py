@@ -6,7 +6,8 @@ librería `osmium`, que no es una dependencia del proyecto:
 
     curl -L -o data/osm/spain-latest.osm.pbf \
         https://download.geofabrik.de/europe/spain-latest.osm.pbf
-    uv run --with osmium python scripts/generar_trazados.py
+    curl -L -o data/gtfs/latest.zip https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip
+    uv run --with osmium python -m scripts.generar_trazados --gtfs data/gtfs/latest.zip
 
 Los datos son © colaboradores de OpenStreetMap, con licencia ODbL.
 """
@@ -18,9 +19,8 @@ from collections import defaultdict
 from itertools import pairwise
 from pathlib import Path
 
-from src.config import BASE_DIR, DATA_DIR, GTFS_DIR
-from src.pipeline.gtfs_estatico import DIRECTORIO_EXTRACCION
-from src.processors.gtfs_static import GtfsStaticLoader
+from src.config import RAIZ
+from src.processors.gtfs_static import leer_gtfs
 from src.processors.trazados import (
     Punto,
     RedFerroviaria,
@@ -31,7 +31,6 @@ from src.processors.trazados import (
     simplificar,
 )
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 #: Van por alta velocidad AVE, AVLO, AVANT… y cualquier tren cuya velocidad media programada, en
@@ -72,34 +71,31 @@ def leer_vias(pbf: Path) -> RedFerroviaria:
 
 
 def main() -> None:
-    """Función principal."""
+    """Punto de entrada del comando."""
     parser = argparse.ArgumentParser(description="Genera el trazado de las vías para el mapa")
-    parser.add_argument("--pbf", type=Path, default=DATA_DIR / "osm" / "spain-latest.osm.pbf")
+    parser.add_argument("--pbf", type=Path, default=RAIZ / "data/osm/spain-latest.osm.pbf")
     parser.add_argument(
         "--gtfs",
         type=Path,
         nargs="+",
-        default=[GTFS_DIR / DIRECTORIO_EXTRACCION],
-        help="Uno o varios GTFS (directorio o ZIP); se unen los pares de paradas de todos",
+        required=True,
+        help="Uno o varios GTFS en ZIP; se unen los pares de paradas de todos",
     )
-    parser.add_argument(
-        "--salida", type=Path, default=BASE_DIR / "frontend" / "public" / "trazados.json"
-    )
+    parser.add_argument("--salida", type=Path, default=RAIZ / "frontend/public/trazados.json")
     parser.add_argument("--tolerancia", type=float, default=25, help="Simplificación, en metros")
     args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
 
     puntos: dict[str, Punto] = {}
     alta_velocidad: set[tuple[str, str]] = set()
     segundos: dict[tuple[str, str], int] = defaultdict(lambda: 10**9)
-    for ruta in args.gtfs:
-        loader = GtfsStaticLoader(ruta)
-        puntos |= {p.parada_id: (p.latitud, p.longitud) for p in loader.cargar_paradas()}
+    for archivo in args.gtfs:
+        gtfs = leer_gtfs(archivo)
+        puntos |= {p.parada_id: (p.latitud, p.longitud) for p in gtfs.paradas}
         rapidas = {
-            r.route_id
-            for r in loader.cargar_rutas()
-            if r.tipo_servicio.startswith(PREFIJO_ALTA_VELOCIDAD)
+            r.route_id for r in gtfs.rutas if r.tipo_servicio.startswith(PREFIJO_ALTA_VELOCIDAD)
         }
-        for viaje in loader.cargar_viajes():
+        for viaje in gtfs.viajes:
             for a, b in pairwise(viaje.horarios):
                 if a.parada_id != b.parada_id:
                     par = (min(a.parada_id, b.parada_id), max(a.parada_id, b.parada_id))

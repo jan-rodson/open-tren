@@ -2,118 +2,85 @@
 
 Documentación de la arquitectura del sistema.
 
-## Flujo de Datos
+## Flujo de datos
 
 ```
-┌──────────────┐   ┌───────────┐   ┌────────────┐   ┌──────────┐   ┌──────────────┐
-│ APIs Renfe   │──▶│ Fetchers  │──▶│ Processors │──▶│ Pipeline │──▶│  PostgreSQL  │
-│ GTFS-RT,     │   │ (async)   │   │ y modelos  │   │ + storage│   │              │
-│ avisos, GTFS │   └───────────┘   └────────────┘   └──────────┘   │              │
-└──────────────┘                                                    └──────┬───────┘
-                                                                           │ PostgREST + RLS
-                                                                           ▼
-                                        ┌───────────┐   HTTPS     ┌──────────────┐
-                                        │ Navegador │◀── Caddy ───│ nginx: React │
-                                        │           │             │ y API pública│
-                                        └───────────┘             └──────────────┘
+ Renfe: retrasos, posiciones, avisos y GTFS
+        │  descargas
+        ▼
+ ┌──────────────┐  funciones SQL   ┌──────────────┐
+ │    ingest    │─────────────────▶│  PostgreSQL  │
+ │ (Python)     │                  └──────┬───────┘
+ └──────────────┘                         │ PostgREST, solo lectura
+                                          ▼
+ Navegador y agentes ◀── Caddy ◀── nginx: web y API pública ◀──▶ servidor MCP
 ```
 
-La ingesta corre en el contenedor `ingest`, programada por
-`src/pipeline/scheduler.py`. El frontend solo lee de la API REST (PostgREST)
-con la clave `anon`; nunca escribe.
+La ingesta es el único proceso que escribe. Todo lo que lee (la web, el servidor MCP y la copia diaria)
+lo hace por la API pública.
 
 ## Componentes
 
-### 1. Configuración y entorno (`src/config.py`, `src/env.py`)
+### 1. Configuración (`src/config.py`, `src/env.py`)
 
-- `src/config.py`: URLs de Renfe, rutas de datos y `load_env()`, que carga `.env`
-  (y `.env.local` si existe) sin pisar variables ya definidas en el entorno.
-- `src/env.py`: genera `.env` a partir de `.env.example`, rellenando los
-  marcadores `cambiar` con contraseñas aleatorias y JWT HS256 firmados con
-  `JWT_SECRET` para `ANON_KEY` y `SERVICE_ROLE_KEY`.
-- Se ejecuta con `make gen-env` (`python3 -m src.env`), sin instalar dependencias.
+- `src/config.py`: direcciones de Renfe, carpetas y ajustes que comparten varios módulos.
+- `src/env.py`: genera `.env` a partir de `.env.example`, rellenando los marcadores `cambiar` con
+  contraseñas aleatorias y las claves de la API. Se ejecuta con `make gen-env`, sin instalar nada.
 
-### 2. Fetchers (`src/fetchers/`)
+Cada comando lee sus variables de entorno en su `main()`; el resto del código las recibe como argumentos.
 
-Clientes HTTP async basados en `httpx` con reintentos (`tenacity`), timeout y
-`User-Agent` obligatorio.
+### 2. Descargas (`src/descargas.py`)
 
-- `GtfsRtFetcher(BaseFetcher[dict[str, Any]])` → JSON parseado (retrasos o posiciones)
-- `AvisosFetcher(BaseFetcher[list[Any]])` → lista de avisos
-- `GtfsStaticFetcher(BaseFetcher[bytes])` → ZIP
-- `CapturasNubeFetcher(BaseFetcher[dict[str, Any]])` → archivos de la rama `capturas`
-- `HistoricoFetcher(BaseFetcher[list[Any]])` → releases con los días publicados y tablas de la API pública
+`descargar()` es la única forma de pedir algo por HTTP en la ingesta. Se identifica con el `User-Agent` del
+proyecto, tiene un tiempo máximo de espera y reintenta dos veces los cortes de red y los errores del
+servidor (5xx). Un 4xx falla a la primera: repetir no lo arregla.
 
-Tipos: `FetcherResult[T]` genérico con `data`, `timestamp`, `url` y
-`status_code`.
+### 3. Modelos y lectura (`src/models.py`, `src/processors/`)
 
-### 3. Modelos y processors (`src/models/`, `src/processors/`)
+- `models.py`: `Ruta`, `Parada`, `Horario`, `Viaje`, `Actualizacion` y `Posicion` (Pydantic).
+- `processors/gtfs_static.py`: `leer_gtfs()` saca del ZIP las rutas, las paradas y un `Viaje` por cada día
+  en que circula cada tren, según `calendar.txt` y `calendar_dates.txt`.
+- `processors/gtfs_rt.py`: convierte los feeds de retrasos y de posiciones en modelos y descarta lo que
+  no se entiende.
+- `processors/trip_id.py`: extrae el código de tren del `trip_id` de Renfe, `<código><YYYY-MM-DD>`. Esa
+  fecha es el inicio del calendario, no el día de servicio (ver ADR-011).
+- `processors/trazados.py`: camino más corto por las vías de OpenStreetMap entre dos paradas (ver
+  ADR-014). Solo lo usa `scripts/generar_trazados.py`.
 
-- `models/circulacion.py`: `Viaje`, `Ruta`, `Parada`, `Horario`, `Actualizacion` y
-  `Posicion` (Pydantic).
-- `processors/trip_id.py`: extrae el código de tren del `trip_id` de Renfe (formato
-  `<código><YYYY-MM-DD>`). Esa fecha es el inicio del calendario, no el día de
-  servicio (ver ADR-011).
-- `processors/gtfs_rt.py`: `GtfsRtLoader.parsear_feed()` convierte el feed en
-  `Actualizacion(trip_id, delay_segundos, schedule_relationship, proxima_parada)`.
-- `processors/posiciones.py`: convierte el feed VehiclePositions en `Posicion`.
-- `processors/gtfs_static.py`: carga rutas, paradas y los viajes de un día según
-  `calendar.txt` y `calendar_dates.txt`, con la hora de cada parada.
-- `processors/trazados.py`: camino más corto por la red de vías de OpenStreetMap
-  entre dos paradas (ver ADR-014). Solo lo usa `scripts/generar_trazados.py`.
+### 4. Ingesta (`src/pipeline/`)
 
-### 4. Pipeline (`src/pipeline/`)
+- `scheduler.py`: el proceso del contenedor `ingest`. Lanza cada tarea cuando le toca, de una en una:
 
-- `tiempo_real.py`: descarga, guarda un snapshot JSON cada cierto tiempo y llama a
-  `storage.update_delays()`.
-- `posiciones.py`: descarga las posiciones y llama a
-  `storage.actualizar_posiciones()`.
-- `avisos.py`: descarga y guarda snapshot JSON de avisos.
-- `gtfs_estatico.py`: descarga el ZIP, extrae el GTFS y carga rutas, paradas,
-  circulaciones y horarios de hoy y los próximos N días.
-- `recuperacion.py`: importa capturas antiguas, del disco o de la rama `capturas`, y elige
-  el GTFS que estaba publicado cada día (ver ADR-015).
-- `scheduler.py`: `TareaPeriodica`, `TareaDiaria` y `Programador` (asyncio).
-  Configuración por entorno: `INTERVALO_TIEMPO_REAL_SEGUNDOS`,
-  `INTERVALO_POSICIONES_SEGUNDOS`, `INTERVALO_SNAPSHOT_MINUTOS`,
-  `INTERVALO_AVISOS_MINUTOS`, `GTFS_HORA`, `GTFS_DIAS_FUTUROS`,
-  `EJECUTAR_AL_ARRANCAR` y `CAPTURAS_REPO`. Tras cada captura de retrasos correcta llama a
-  `PING_INGESTA_URL`, para que un servicio externo avise si deja de hacerlo.
+  | Tarea | Cada cuánto |
+  | --- | --- |
+  | Horarios (GTFS) de hoy y los próximos 7 días | A las 03:20, hora de Madrid |
+  | Retrasos | 1 minuto; una copia del feed en disco, cada 15 |
+  | Posiciones | 30 segundos |
+  | Retraso en cada parada (`calcular_retrasos`) | 5 minutos |
+  | Avisos, a disco | 1 hora |
+  | Huecos, si hay `CAPTURAS_REPO` | 1 hora |
 
-### 5. Storage (`src/storage/`)
+  Un fallo se registra y la tarea se repite cuando le vuelve a tocar. Tras cada captura de retrasos correcta
+  llama a `PING_INGESTA_URL`, para que un servicio externo avise si deja de hacerlo.
+- `capturas.py`: qué se descarga y qué se hace con ello.
+- `recuperacion.py`: aplica capturas antiguas, de la rama `capturas` o del disco, con el GTFS que estaba
+  publicado cada día (ver ADR-015).
 
-- `save_snapshot()`: escribe snapshots crudos bajo `data/raw/` o `/app/data`.
-- `supabase_client.py`:
-  - `Almacenamiento` (interfaz), `SupabaseStorage` (cliente real) y
-    `DryRunStorage` (tests y simulación; registra operaciones sin escribir).
-  - `update_delays()` llama a la RPC `actualizar_delays` con todo el feed.
-  - `reiniciar_ausentes()` llama a la RPC `reiniciar_delays_ausentes` con todos los
-    viajes del feed (ver ADR-009 y ADR-010).
-  - `actualizar_posiciones()` y `calcular_retrasos()` llaman a la RPC del mismo nombre.
-  - `upsert_rutas()` / `upsert_paradas()` hacen upsert por lotes y
-    `cargar_circulaciones()` llama a la RPC `cargar_dia` una vez por día.
-- `migrations.py`: aplica `supabase/migrations/*.sql` en orden, registra las
-  versiones en `supabase_migrations.schema_migrations` y es idempotente. Se
-  ejecuta con `python -m src.storage.migrations`.
-- `ejemplo.py`: carga en una base nueva la semana real que hay en `supabase/ejemplo/`, con las fechas
-  movidas semanas enteras para que acabe en los últimos días (`make ejemplo`). Se niega si la base ya
-  tiene días anteriores a hoy, para no mezclar fechas falsas con un histórico de verdad.
+### 5. Base de datos desde Python (`src/storage/`)
+
+- `almacen.py`: `Almacen` escribe lo que captura la ingesta, llamando a las funciones SQL (ver ADR-023).
+- `migrations.py`: aplica `supabase/migrations/*.sql` en orden y apunta las aplicadas en
+  `supabase_migrations.schema_migrations`. Volver a ejecutarlo no repite nada.
 - `historico.py`: guarda en archivos los días que no están en las releases de GitHub, leídos de la API
   pública (lo ejecuta `.github/workflows/copia.yml`), y carga en la base los publicados que le falten
   (`make historico`). Ver ADR-022.
 
-### 6. Scripts (`scripts/`)
+### 6. Herramientas (`scripts/`)
 
-- `ingestar.py`: programador de capturas (comando del contenedor `ingest`).
-- `procesar_tiempo_real.py`, `capturar_avisos.py`, `procesar_gtfs_static.py`:
-  ejecución manual de cada captura. Escriben donde digan `SUPABASE_URL` y `SUPABASE_KEY`, que en el
-  `.env` generado son la API del propio equipo.
-- `importar_capturas.py`: carga en la base un histórico de capturas guardado en disco.
 - `capturar_en_nube.sh`: guarda una captura en la rama `capturas`. Lo ejecuta
   `.github/workflows/captura.yml`; no usa la base ni secretos.
-- `gen_env.py`: genera `.env`.
-- `generar_trazados.py`: crea `frontend/public/trazados.json`. Se ejecuta a mano
-  cuando aparecen paradas o líneas nuevas; el resultado se versiona.
+- `generar_trazados.py`: crea `frontend/public/trazados.json`. Se ejecuta a mano cuando aparecen paradas o
+  líneas nuevas; el resultado se versiona.
 
 ### 7. Base de datos (`supabase/migrations/`)
 
@@ -138,7 +105,7 @@ trigger al insertar en `observaciones`.
 un mismo tren, el código de este (ver ADR-017). Para no contar un tren varias veces, toda
 consulta sobre `circulaciones` tiene que filtrar `principal is null`.
 
-Funciones que usa la ingesta, reservadas a `service_role`:
+Funciones que usa la ingesta. Ni `anon` ni `authenticated` pueden ejecutarlas:
 
 - `cargar_dia(date, jsonb, jsonb)`: circulaciones y horarios de un día. Al terminar llama a
   `agrupar_numeros(date)`, que rellena `principal`.
@@ -216,14 +183,14 @@ Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.
 | `mcp` | Servidor MCP. nginx lo publica en `/mcp` y `/grafico` | — |
 | `migrate` | Aplica las migraciones una vez y termina | — |
 | `rest` | PostgREST | — |
-| `db` | PostgreSQL de Supabase, que trae los roles `anon` y `service_role` | — |
+| `db` | PostgreSQL de Supabase, que trae los roles de la API | — |
 | `copias` | `pg_dump` diario a `./copias` y, opcionalmente, a un destino externo | — |
 
 Los dos puertos de `front` separan a quien visita de quien escribe (ADR-018):
 
 - **80, público:** solo GET y HEAD, siempre como `anon` (nginx quita `Authorization`), con límite
   por visitante (10 peticiones/s; 1/s en `buscar_trenes`) y caché de 10 s (60 s la búsqueda).
-- **8000, interno:** la API completa. La usan la ingesta y las herramientas del propio equipo.
+- **8000, interno:** la API completa, para el desarrollo del frontend.
 
 Los datos están en volúmenes con nombre: `docker compose down` los conserva y `down -v` los borra.
 La puesta en marcha en un servidor está en [`despliegue.md`](../despliegue.md).

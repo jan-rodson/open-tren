@@ -8,7 +8,7 @@ lo que pasa con los equipos apagados. El porqué está en el ADR-021; para un se
 | --- | --- | --- |
 | `db` | PostgreSQL, con el único volumen | `deploy/supabase/Dockerfile` |
 | `rest` | PostgREST | Imagen oficial |
-| `front` | nginx, con la web y la API. La ingesta escribe por su puerto interno 8000 | `frontend/` |
+| `front` | nginx, con la web y la API | `frontend/` |
 | `ingest` | Programador de capturas. Antes de cada despliegue aplica las migraciones | `Dockerfile` |
 | `mcp` | Servidor MCP | `Dockerfile` |
 
@@ -40,15 +40,15 @@ railway config plan                        # enseña lo que cambiaría, sin toca
 railway config apply
 ```
 
-Hay cuatro valores que solo están en Railway y que el archivo conserva sin mostrarlos:
-`POSTGRES_PASSWORD` en `db`, `PGRST_JWT_SECRET` en `rest`, `SUPABASE_KEY` en `ingest` y
-`VITE_SUPABASE_PUBLISHABLE_KEY` en `front`. Los tres últimos van juntos: las claves están firmadas con
-el secreto. No son los de tu `.env`; `make gen-env` enseña cómo se generan.
+Hay tres valores que solo están en Railway y que el archivo conserva sin mostrarlos:
+`POSTGRES_PASSWORD` en `db`, `PGRST_JWT_SECRET` en `rest` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `front`.
+Los dos últimos van juntos: la clave está firmada con el secreto. No son los de tu `.env`; `make gen-env`
+enseña cómo se generan.
 
 ## Vigilarlo
 
 ```bash
-railway logs --service ingest              # cada minuto: «Tiempo real: N actualizaciones»
+railway logs --service ingest              # cada minuto: «Retrasos: N trenes, N cambios, N a cero»
 railway metrics --all                      # memoria, procesador y disco
 railway usage                              # lo gastado este periodo
 ```

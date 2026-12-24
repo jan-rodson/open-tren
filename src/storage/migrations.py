@@ -5,23 +5,22 @@ tabla que usa el CLI de Supabase, de modo que ambas herramientas sean compatible
 
 Uso::
 
-    python -m src.storage.migrations            # usa DATABASE_URL del entorno
-    python -m src.storage.migrations --database-url postgresql://...
+    DATABASE_URL=postgresql://... python -m src.storage.migrations
 """
 
-import argparse
 import logging
 import os
-import sys
 from pathlib import Path
 from typing import LiteralString, cast
 
 import psycopg
 from psycopg import sql
 
+from src.config import RAIZ
+
 logger = logging.getLogger(__name__)
 
-RUTA_MIGRACIONES: Path = Path(__file__).parent.parent.parent / "supabase" / "migrations"
+RUTA_MIGRACIONES = RAIZ / "supabase" / "migrations"
 
 SQL_TABLA_MIGRACIONES = """
 create schema if not exists supabase_migrations;
@@ -108,30 +107,11 @@ def aplicar_migraciones(database_url: str, directorio: Path = RUTA_MIGRACIONES) 
     return aplicadas
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Punto de entrada del comando.
-
-    Returns:
-        Código de salida: 0 si todo fue bien, 2 si falta la URL de conexión.
-    """
-    parser = argparse.ArgumentParser(description="Aplica las migraciones de Supabase")
-    parser.add_argument(
-        "--database-url",
-        default=None,
-        help="URL de conexión PostgreSQL (por defecto, DATABASE_URL del entorno)",
-    )
-    args: argparse.Namespace = parser.parse_args(argv)
-
+def main() -> None:
+    """Aplica las migraciones pendientes a la base de `DATABASE_URL`."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
-
-    database_url = args.database_url or os.environ.get("DATABASE_URL", "")
-    if not database_url:
-        print("ERROR: falta --database-url o la variable DATABASE_URL", file=sys.stderr)
-        return 2
-
-    aplicar_migraciones(database_url)
-    return 0
+    aplicar_migraciones(os.environ["DATABASE_URL"])
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

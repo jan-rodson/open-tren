@@ -59,19 +59,20 @@ LETRAS = ("https://fonts.googleapis.com", "https://fonts.gstatic.com")
 MAX_SUGERENCIAS = 20
 
 INSTRUCCIONES = """\
-Puntualidad de los trenes de Renfe en España: alta velocidad, larga y media distancia y regionales. \
-No incluye Cercanías ni otras compañías (Iryo, Ouigo).
+Puntualidad de los trenes de Renfe en España: alta velocidad, larga y media distancia y \
+regionales. No incluye Cercanías ni otras compañías (Iryo, Ouigo).
 
-- Renfe no informa de todos los trenes. `retraso_min: null` o estado `sin_datos` significa que no se \
-sabe, no que fuera puntual: no lo cuentes como puntual y dilo si afecta a la respuesta.
+- Renfe no informa de todos los trenes. `retraso_min: null` o estado `sin_datos` significa que no \
+se sabe, no que fuera puntual: no lo cuentes como puntual y dilo si afecta a la respuesta.
 - `dias_sin_datos` son días en los que Open Tren no registró nada. No digas que no hubo trenes ni \
 retrasos esos días.
-- Un tren cuenta como retrasado a partir de 2 minutos. Los cancelados se cuentan aparte.
+- Un tren cuenta como retrasado con más de 2 minutos. Los cancelados se cuentan aparte.
 - Las horas son las de Madrid. Los horarios llegan hasta 7 días por delante de hoy.
 - Para enseñar una tendencia o una comparación, usa `grafico_puntualidad` o `grafico_tren`, y da \
 siempre su `enlace`: no todos los clientes muestran el gráfico.
 - Las ciudades grandes tienen varias estaciones y cada consulta admite una por extremo.
-- Es un proyecto independiente, sin relación con Renfe. Cita como fuente «Renfe Data, vía Open Tren».
+- Es un proyecto independiente, sin relación con Renfe. Cita como fuente «Renfe Data, vía Open \
+Tren».
 """
 
 Estado = Literal["programado", "en_marcha", "llegado", "cancelado", "sin_datos"]
@@ -444,8 +445,8 @@ async def buscar_trenes(
     """Lista los trenes entre dos estaciones, de un número o de un tipo, con horario y retraso.
 
     Sirve para días pasados, para hoy y para los próximos 7. Las horas y el retraso son los del
-    trayecto pedido, no los del recorrido completo. Sin ningún filtro salen solo los trenes con datos.
-    Para porcentajes y medias usa `estadisticas_puntualidad`.
+    trayecto pedido, no los del recorrido completo. Sin ningún filtro salen solo los trenes con
+    datos. Para porcentajes y medias usa `estadisticas_puntualidad`.
     """
     api, visitante = _contexto(ctx)
     ahora = _ahora()
@@ -498,8 +499,8 @@ async def consultar_tren(
     trenes = await api.buscar_trenes(fecha, fecha, filtros, visitante)
     if not trenes:
         raise ToolError(
-            f"No consta el tren {numero} el {fecha}. Puede que ese día no circule o que Open Tren no "
-            + "tenga sus horarios; `buscar_trenes` lo busca en varios días a la vez."
+            f"No consta el tren {numero} el {fecha}. Puede que ese día no circule o que Open Tren "
+            + "no tenga sus horarios; `buscar_trenes` lo busca en varios días a la vez."
         )
     detalles: list[DetalleTren] = []
     for tren in trenes:
@@ -600,7 +601,7 @@ async def estadisticas_puntualidad(
 async def trenes_en_circulacion(
     ctx: Contexto, tipo: Tipo = None, limite: Limite = 20
 ) -> TrenesEnMarcha:
-    """Dice qué trenes circulan ahora mismo, dónde están y su retraso, primero los más retrasados."""
+    """Dice qué trenes circulan ahora, dónde están y su retraso, primero los más retrasados."""
     api, visitante = _contexto(ctx)
     catalogo = await api.catalogo(visitante)
     buscado = (_filtros(catalogo, None, None, None, tipo)["p_tipo"] or "").upper()
@@ -663,8 +664,8 @@ async def grafico_puntualidad(
     )
     if not cifras.trenes_medidos:
         raise ToolError(
-            f"No hay retrasos conocidos entre el {cifras.desde} y el {cifras.hasta} con esos filtros: "
-            + "no hay nada que dibujar. No significa que los trenes fueran puntuales."
+            f"No hay retrasos conocidos entre el {cifras.desde} y el {cifras.hasta} con esos "
+            + "filtros: no hay nada que dibujar. No significa que los trenes fueran puntuales."
         )
     api, visitante = _contexto(ctx)
     catalogo = await api.catalogo(visitante)
@@ -703,10 +704,10 @@ async def grafico_puntualidad(
         puntos=[
             Punto(
                 etiqueta=etiqueta,
-                valor=getattr(grupos[clave], medida),
-                detalle=f"{grupos[clave].con_retraso} de {grupos[clave].trenes_medidos} con retraso",
+                valor=getattr(grupo, medida),
+                detalle=f"{grupo.con_retraso} de {grupo.trenes_medidos} con retraso",
             )
-            if clave in grupos
+            if (grupo := grupos.get(clave))
             else Punto(etiqueta=etiqueta, valor=None, detalle="")
             for clave, etiqueta in etiquetas.items()
         ],
@@ -776,7 +777,7 @@ _firma = b64encode(sha256(_guion[1].encode()).digest()).decode()
 
 @mcp.custom_route("/grafico", methods=["GET"])
 async def pagina_grafico(_: Request) -> HTMLResponse:
-    """Sirve la página suelta. No lleva datos: los pide ella a `/mcp` con lo que diga su dirección."""
+    """Sirve la página suelta. Los datos los pide ella a `/mcp`, según lo que diga su dirección."""
     return HTMLResponse(
         PAGINA,
         headers={

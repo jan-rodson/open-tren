@@ -4,7 +4,7 @@
 #   Parar:           docker compose down            (los datos se conservan)
 #   Borrar datos:    docker compose down -v
 #   Ver logs:        docker compose logs -f ingest
-#   Comando suelto:  docker compose run --rm ingest python scripts/procesar_gtfs_static.py
+#   Consola SQL:     docker compose exec db psql -U postgres
 #
 # Antes de la primera vez: `make gen-env` (crea .env con claves generadas).
 # Para publicarlo en un servidor: docs/despliegue.md.
@@ -34,7 +34,7 @@ services:
     image: open-tren/ingest:local
     command: ["python", "-m", "src.storage.migrations"]
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      DATABASE_URL: &base postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
     depends_on:
       db:
         condition: service_healthy
@@ -45,17 +45,9 @@ services:
     <<: *comun
     build: .
     image: open-tren/ingest:local
-    command: ["python", "scripts/ingestar.py"]
     environment:
-      SUPABASE_URL: http://front:8000
-      SUPABASE_KEY: ${SERVICE_ROLE_KEY}
+      DATABASE_URL: *base
       EJECUTAR_AL_ARRANCAR: ${EJECUTAR_AL_ARRANCAR:-true}
-      INTERVALO_TIEMPO_REAL_SEGUNDOS: ${INTERVALO_TIEMPO_REAL_SEGUNDOS:-60}
-      INTERVALO_SNAPSHOT_MINUTOS: ${INTERVALO_SNAPSHOT_MINUTOS:-15}
-      INTERVALO_POSICIONES_SEGUNDOS: ${INTERVALO_POSICIONES_SEGUNDOS:-30}
-      INTERVALO_AVISOS_MINUTOS: ${INTERVALO_AVISOS_MINUTOS:-60}
-      GTFS_HORA: ${GTFS_HORA:-03:20}
-      GTFS_DIAS_FUTUROS: ${GTFS_DIAS_FUTUROS:-7}
       CAPTURAS_REPO: ${CAPTURAS_REPO-jan-rodson/open-tren}
       PING_INGESTA_URL: ${PING_INGESTA_URL:-}
     volumes:
@@ -63,9 +55,6 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      front:
-        condition: service_healthy
-    stop_grace_period: 30s
 
   front:
     # nginx con el dashboard y la API: pública de solo lectura (80) e interna (8000).

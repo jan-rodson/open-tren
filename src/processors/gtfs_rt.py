@@ -1,151 +1,89 @@
-"""Parser del feed GTFS-RT de Renfe."""
+"""Lectura de los feeds GTFS-RT de Renfe: retrasos (TripUpdates) y posiciones (VehiclePositions)."""
 
-import json
 import logging
-from pathlib import Path
+from collections.abc import Iterator
 from typing import Any, cast
 
-from src.models import Actualizacion
+from src.models import Actualizacion, Posicion
+from src.processors.trip_id import extraer_codigo
 
 logger = logging.getLogger(__name__)
 
-
-class GtfsRtLoader:
-    """Parser de un feed GTFS-RT de Renfe."""
-
-    def __init__(self, gtfs_rt_path: Path) -> None:
-        """Inicializa el parser.
-
-        Args:
-            gtfs_rt_path: Path al archivo GTFS-RT.
-
-        Raises:
-            FileNotFoundError: Si el archivo no existe.
-        """
-        self.gtfs_rt_path = gtfs_rt_path
-        self._validar_archivo()
-
-    def _validar_archivo(self) -> None:
-        """Valida que existe el archivo GTFS-RT.
-
-        Raises:
-            FileNotFoundError: Si el archivo no existe.
-        """
-        if not self.gtfs_rt_path.exists():
-            raise FileNotFoundError(f"Archivo GTFS-RT no encontrado: {self.gtfs_rt_path}")
-
-    def cargar_actualizaciones(self) -> list[Actualizacion]:
-        """Carga actualizaciones desde un archivo GTFS-RT.
-
-        Returns:
-            Lista de Actualizacion con los delays de cada viaje.
-
-        Raises:
-            FileNotFoundError: Si el archivo no existe.
-            ValueError: Si el archivo no es un JSON válido.
-        """
-        with open(self.gtfs_rt_path, encoding="utf-8") as f:
-            data = cast(dict[str, Any], json.load(f))
-        return self.parsear_feed(data)
-
-    @staticmethod
-    def parsear_feed(data: dict[str, Any]) -> list[Actualizacion]:
-        """Convierte un feed GTFS-RT en la lista de actualizaciones de sus viajes.
-
-        Las entidades sin `tripUpdate` o sin `trip.tripId` se descartan con un aviso; el
-        resto se convierte en una `Actualizacion`.
-
-        Args:
-            data: Feed GTFS-RT ya parseado a diccionario.
-
-        Returns:
-            Lista de Actualizacion con los delays de cada viaje.
-        """
-        entidades = data.get("entity", [])
-        actualizaciones: list[Actualizacion] = []
-
-        for entidad in entidades:
-            try:
-                actualizacion = GtfsRtLoader._procesar_entidad(entidad)
-                if actualizacion:
-                    actualizaciones.append(actualizacion)
-            except (KeyError, TypeError, ValueError) as e:
-                logger.warning("Entidad inválida: %s", e)
-                continue
-
-        logger.info(
-            "Parseadas %d actualizaciones de %d entidades",
-            len(actualizaciones),
-            len(entidades),
-        )
-        return actualizaciones
-
-    @staticmethod
-    def _procesar_entidad(entidad: dict[str, Any]) -> Actualizacion | None:
-        """Procesa una entidad del feed GTFS-RT.
-
-        Args:
-            entidad: Diccionario con una entidad GTFS-RT.
-
-        Returns:
-            Actualizacion si la entidad es válida, None si no tiene tripUpdate.
-
-        Raises:
-            ValueError: Si la entidad tiene datos inválidos.
-        """
-        trip_update = entidad.get("tripUpdate")
-        if not trip_update:
-            return None
-
-        trip = trip_update.get("trip", {})
-        if not trip:
-            raise ValueError("tripUpdate no contiene 'trip'")
-
-        trip_id = trip.get("tripId")
-        if not trip_id:
-            raise ValueError("trip no contiene 'tripId'")
-
-        schedule_relationship = trip.get("scheduleRelationship", "SCHEDULED")
-
-        delay = trip_update.get("delay", 0)
-        if delay is None:
-            # Una cancelación no necesita retraso para ser válida.
-            if schedule_relationship != "CANCELED":
-                return None
-            delay = 0
-
-        return Actualizacion(
-            trip_id=trip_id,
-            delay_segundos=delay,
-            schedule_relationship=schedule_relationship,
-            proxima_parada=_proxima_parada(trip_update),
-        )
+#: Un objeto JSON del feed.
+Objeto = dict[str, Any]
 
 
-def _proxima_parada(trip_update: dict[str, Any]) -> str | None:
-    """Primera parada de `stopTimeUpdate` que el tren no se salta."""
-    paradas = cast(list[dict[str, Any]], trip_update.get("stopTimeUpdate") or [])
-    for parada in paradas:
-        parada_id = parada.get("stopId")
-        if parada_id and parada.get("scheduleRelationship") != "SKIPPED":
-            return str(parada_id)
-    return None
+def _entidades(feed: Objeto, contenido: str) -> Iterator[Objeto]:
+    """Los objetos de un tipo (`tripUpdate` o `vehicle`) que trae el feed."""
+    for entidad in cast(list[Objeto], feed.get("entity") or []):
+        if objeto := entidad.get(contenido):
+            yield objeto
 
 
-def trip_ids_presentes(data: dict[str, Any]) -> set[str]:
-    """`trip_id` de todos los viajes que aparecen en el feed.
+def parsear_retrasos(feed: Objeto) -> list[Actualizacion]:
+    """Interpreta un feed TripUpdates.
 
-    Incluye los que no traen un retraso interpretable: aunque no den lugar a una
-    `Actualizacion`, siguen en el feed y no deben tratarse como ausentes.
+    Los trenes especiales (`SPECIAL_…`) se descartan: no están en el GTFS.
 
     Args:
-        data: Feed GTFS-RT ya parseado a diccionario.
+        feed: Feed ya convertido de JSON.
+
+    Returns:
+        Lo que dice de cada tren, también de los que no trae el retraso.
     """
-    presentes: set[str] = set()
-    entidades = cast(list[dict[str, Any]], data.get("entity") or [])
-    for entidad in entidades:
-        trip_update = cast(dict[str, Any], entidad.get("tripUpdate") or {})
-        trip = cast(dict[str, Any], trip_update.get("trip") or {})
-        if trip_id := trip.get("tripId"):
-            presentes.add(str(trip_id))
-    return presentes
+    actualizaciones: list[Actualizacion] = []
+    for viaje in _entidades(feed, "tripUpdate"):
+        trip = cast(Objeto, viaje.get("trip") or {})
+        paradas = cast(list[Objeto], viaje.get("stopTimeUpdate") or [])
+        siguientes = [
+            p.get("stopId") for p in paradas if p.get("scheduleRelationship") != "SKIPPED"
+        ]
+        try:
+            actualizaciones.append(
+                Actualizacion(
+                    codigo_tren=extraer_codigo(str(trip.get("tripId"))),
+                    delay_segundos=viaje.get("delay"),
+                    cancelado=trip.get("scheduleRelationship") == "CANCELED",
+                    proxima_parada=next(filter(None, siguientes), None),
+                )
+            )
+        except ValueError as error:
+            logger.debug("Viaje descartado: %s", error)
+    return actualizaciones
+
+
+def parsear_posiciones(feed: Objeto) -> list[Posicion]:
+    """Interpreta un feed VehiclePositions.
+
+    La cabecera del feed va una hora atrasada respecto a la hora real, así que no se usa: el
+    instante de una posición es el de su captura.
+
+    Args:
+        feed: Feed ya convertido de JSON.
+
+    Returns:
+        Las posiciones válidas. El mismo vehículo sale una vez por cada variante de su viaje.
+    """
+    posiciones: list[Posicion] = []
+    for vehiculo in _entidades(feed, "vehicle"):
+        identidad = cast(Objeto, vehiculo.get("vehicle") or {})
+        trip = cast(Objeto, vehiculo.get("trip") or {})
+        lugar = cast(Objeto, vehiculo.get("position") or {})
+        try:
+            posicion = Posicion.model_validate(
+                {
+                    "vehiculo_id": identidad.get("id"),
+                    "codigo_tren": extraer_codigo(str(trip.get("tripId"))),
+                    "latitud": lugar.get("latitude"),
+                    "longitud": lugar.get("longitude"),
+                    "estado": vehiculo.get("currentStatus"),
+                    "parada_id": vehiculo.get("stopId"),
+                }
+            )
+        except ValueError as error:
+            logger.debug("Posición descartada: %s", error)
+            continue
+        # Sin señal GPS, algunos sistemas publican (0, 0).
+        if (posicion.latitud, posicion.longitud) != (0, 0):
+            posiciones.append(posicion)
+    return posiciones

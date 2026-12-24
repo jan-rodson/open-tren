@@ -1,4 +1,4 @@
-.PHONY: help gen-env up ejemplo historico desplegar down logs psql copia restaurar reset-db install dev dev-backend test test-frontend lint lint-frontend check clean
+.PHONY: help gen-env up historico desplegar down logs psql copia restaurar reset-db install dev test test-frontend lint lint-frontend check clean
 
 # Colores para output
 BLUE=\033[36m
@@ -12,7 +12,6 @@ help:
 	@echo "$(GREEN)Despliegue con contenedores:$(NC)"
 	@echo "  make gen-env          Crear .env con claves generadas (no pisa uno existente)"
 	@echo "  make up               Construir y levantar todo: front, ingesta y base de datos"
-	@echo "  make ejemplo          Cargar una semana de datos de ejemplo en una base nueva"
 	@echo "  make historico        Cargar los días publicados en GitHub que falten en la base"
 	@echo "  make desplegar        En el servidor: traer lo último de main y levantarlo"
 	@echo "  make down             Parar los contenedores (los datos se conservan)"
@@ -27,7 +26,6 @@ help:
 	@echo ""
 	@echo "$(GREEN)Desarrollo:$(NC)"
 	@echo "  make dev              Iniciar frontend en modo desarrollo (http://localhost:5173)"
-	@echo "  make dev-backend      Ejecutar el programador de ingesta en local"
 	@echo ""
 	@echo "$(GREEN)Testing y calidad:$(NC)"
 	@echo "  make test             Ejecutar tests de Python"
@@ -46,9 +44,6 @@ up:
 	@echo "$(BLUE)Levantando el stack completo...$(NC)"
 	@mkdir -p copias  # si la crea Docker, es de root
 	docker compose up -d --build --remove-orphans
-
-ejemplo:
-	docker compose run --rm migrate python -m src.storage.ejemplo
 
 historico:
 	docker compose run --rm migrate python -m src.storage.historico
@@ -92,10 +87,6 @@ dev:
 	@echo "$(BLUE)Iniciando frontend...$(NC)"
 	@echo "$(YELLOW)http://localhost:5173$(NC)"
 	cd frontend && npm run dev
-
-dev-backend:
-	@echo "$(BLUE)Ejecutando programador de ingesta...$(NC)"
-	uv run python scripts/ingestar.py
 
 test:
 	@echo "$(BLUE)Ejecutando tests de Python...$(NC)"
