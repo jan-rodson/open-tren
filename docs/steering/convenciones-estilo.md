@@ -58,9 +58,11 @@ def elegir_gtfs(archivos: Iterable[Path], dia: date) -> Path:
 
 ## Frontend
 
-- Sin `any`: los tipos de los datos están en `src/integrations/supabase/types.ts`.
-- La API se consulta solo a través de `src/integrations/supabase/client.ts`. Ni direcciones ni claves en el
-  código. Las funciones se piden con `{ get: true }`, para que nginx pueda guardar la respuesta.
-- Dependencias con `npm` y `package-lock.json`.
+- Sin `any`: los tipos de los datos están en `src/tipos.ts`.
+- La API se consulta solo con `leer()` y `leerTodas()` (`src/lib/api.ts`), por GET, para que nginx pueda
+  guardar la respuesta. Se piden solo las columnas que se usan.
+- Los cálculos van en `src/lib/`, las consultas en `src/hooks/` y lo que se ve, en `src/components/`.
+  `components/ui/` son piezas sueltas (desplegable, calendario…) con el aspecto de la web.
+- Una librería nueva solo si ahorra más código del que cuesta descargarla a cada visitante.
 - No se vuelven a añadir el chat con IA, la importación de CSV ni los informes en PDF sin cambiar antes las
   [decisiones](decisiones.md).

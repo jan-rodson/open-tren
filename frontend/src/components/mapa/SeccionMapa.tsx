@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { useSearchParams } from "react-router-dom";
-import { useDetalleTren, usePosiciones, useTrazados } from "@/hooks/use-mapa-data";
+import { useDetalleTren, usePosiciones, useTrazados } from "@/hooks/use-mapa";
+import { elegirTren, useTrenElegido } from "@/hooks/use-tren-elegido";
 import { instanteMadrid, rangoConsulta, textoPeriodo } from "@/lib/fechas";
 import {
   posicionesRecientes,
@@ -9,43 +9,36 @@ import {
   tramosRecorrido,
   tramosRed,
 } from "@/lib/mapa";
-import { esBusqueda, hayFiltros, idTren } from "@/lib/train-utils";
-import { CirculacionComputed, ClaveTren, Filters, Parada, Posicion, RetrasoTramo } from "@/types/train";
+import { esBusqueda, hayFiltros, idTren } from "@/lib/trenes";
+import { Filtros, Parada, Posicion, RetrasoTramo, Tren } from "@/tipos";
 import { MapaTrenes } from "./MapaTrenes";
 import { PanelTren } from "./PanelTren";
 import { PanelTrenes } from "./PanelTrenes";
-import { SEVERIDADES } from "./severidad";
+import { NIVELES } from "./severidad";
 
 const SIN_POSICIONES: Posicion[] = [];
 
 interface SeccionMapaProps {
-  filters: Filters;
+  filtros: Filtros;
   /** Trenes del periodo que cumplen los filtros. */
-  circulaciones: CirculacionComputed[];
+  trenes: Tren[];
   /** Retraso medio en los tramos que recorren esos trenes. */
   tramos: RetrasoTramo[];
   /** Todas las paradas de la red. */
   paradas: Parada[];
-  isLoading: boolean;
+  cargando: boolean;
 }
 
 /**
- * Mapa y lista de trenes, con los filtros del dashboard.
+ * Mapa y lista de trenes, con los filtros de la página.
  *
  * Las líneas son el retraso medio de cada tramo en el periodo y los puntos, los trenes que circulan
- * ahora mismo, si el periodo incluye hoy. Al elegir un tren, que va en la URL, solo se ve el suyo.
+ * ahora mismo, si el periodo incluye hoy. Al elegir un tren solo se ve el suyo.
  */
-export default function SeccionMapa({ filters, circulaciones, tramos, paradas, isLoading }: SeccionMapaProps) {
-  const [params, setParams] = useSearchParams();
-  const codigo = params.get("tren");
-  const fecha = params.get("fecha");
-  const seleccion = useMemo(
-    () => (codigo && fecha ? { codigo_tren: codigo, fecha } : null),
-    [codigo, fecha],
-  );
-  const seleccionar = ({ codigo_tren, fecha }: ClaveTren) => setParams({ tren: codigo_tren, fecha });
+export default function SeccionMapa({ filtros, trenes, tramos, paradas, cargando }: SeccionMapaProps) {
+  const seleccion = useTrenElegido();
 
-  const { desde, hasta } = rangoConsulta(filters);
+  const { desde, hasta } = rangoConsulta(filtros);
   const hoy = instanteMadrid(new Date()).slice(0, 10);
   const incluyeHoy = desde <= hoy && hoy <= hasta;
 
@@ -57,9 +50,9 @@ export default function SeccionMapa({ filters, circulaciones, tramos, paradas, i
     () => (incluyeHoy ? posicionesRecientes(posiciones, new Date(dataUpdatedAt)) : SIN_POSICIONES),
     [incluyeHoy, posiciones, dataUpdatedAt],
   );
-  const encontrados = useMemo(() => new Map(circulaciones.map((c) => [idTren(c), c])), [circulaciones]);
-  const filtrado = hayFiltros(filters);
-  const buscando = esBusqueda(filters);
+  const encontrados = useMemo(() => new Map(trenes.map((t) => [idTren(t), t])), [trenes]);
+  const filtrado = hayFiltros(filtros);
+  const buscando = esBusqueda(filtros);
   const visibles = useMemo(() => {
     if (!filtrado) return recientes;
     // El tren puede seguir más allá del trayecto encontrado, o no haberlo empezado: eso último
@@ -99,9 +92,9 @@ export default function SeccionMapa({ filters, circulaciones, tramos, paradas, i
     return cancelado ? suyo.map((tramo) => ({ ...tramo, recorrido: false })) : suyo;
   }, [seguidas, trazados.data, cancelado]);
 
-  const { numero, origen, destino, tipoServicio } = filters;
+  const { numero, origen, destino, tipoServicio } = filtros;
   const filtro = filtrado ? [numero, origen?.parada_id, destino?.parada_id, tipoServicio].join("|") : null;
-  const periodo = textoPeriodo(filters);
+  const periodo = textoPeriodo(filtros);
 
   return (
     <section aria-label="Mapa de trenes" className="px-6 py-5 md:px-10">
@@ -115,11 +108,11 @@ export default function SeccionMapa({ filters, circulaciones, tramos, paradas, i
               seleccion={elegido}
               paradas={seguidas}
               tramos={recorrido}
-              onSeleccionar={seleccionar}
+              onSeleccionar={elegirTren}
             />
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-            {SEVERIDADES.filter(({ nivel }) => incluyeHoy || nivel !== null).map(({ nivel, nombre, color, radio }) => (
+            {NIVELES.filter(({ nivel }) => incluyeHoy || nivel !== null).map(({ nivel, nombre, color, radio }) => (
               <li key={nombre} className="flex items-center gap-1.5">
                 <span className="rounded-full" style={{ backgroundColor: color, width: radio * 2, height: radio * 2 }} />
                 {nombre}
@@ -141,8 +134,8 @@ export default function SeccionMapa({ filters, circulaciones, tramos, paradas, i
               detalle={detalle.data}
               paradas={seguidas}
               viaje={encontrados.get(idTren(elegido))}
-              isError={detalle.isError}
-              onVolver={() => setParams({})}
+              hayError={detalle.isError}
+              onVolver={() => elegirTren(null)}
             />
           ) : (
             <PanelTrenes
@@ -150,16 +143,16 @@ export default function SeccionMapa({ filters, circulaciones, tramos, paradas, i
                 incluyeHoy
                   ? {
                       posiciones: visibles,
-                      actualizado: dataUpdatedAt,
-                      isLoading: estado.isLoading,
-                      isError: estado.isError,
+                      actualizado: new Date(dataUpdatedAt),
+                      cargando: estado.isLoading,
+                      hayError: estado.isError,
                     }
                   : null
               }
-              periodo={{ nombre: periodo, circulaciones, isLoading }}
+              periodo={{ nombre: periodo, trenes, cargando }}
               encontrados={encontrados}
-              filters={filters}
-              onSeleccionar={seleccionar}
+              filtros={filtros}
+              onSeleccionar={elegirTren}
             />
           )}
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Parada } from "@/types/train";
+import { Parada } from "@/tipos";
 import { buscarParadas, limpiarNumero } from "./busqueda";
 
 const paradas: Parada[] = [

@@ -1,118 +1,32 @@
-"""Crea el fichero `.env` del despliegue a partir de `.env.example` con claves generadas.
+"""Crea `.env` a partir de `.env.example`, con una contraseña al azar para la base.
 
-Las variables cuyo valor en `.env.example` es `cambiar` se sustituyen por un valor
-aleatorio. `ANON_KEY` y `SERVICE_ROLE_KEY` son JWT HS256 firmados con el `JWT_SECRET`
-generado, que es el formato que espera PostgREST.
-
-Uso::
-
-    python3 -m src.env            # crea .env (no pisa uno existente)
-    python3 -m src.env --force    # reemplaza .env existente
-
-Solo usa la biblioteca estándar: en un servidor no hace falta instalar nada más.
+Uso: `python3 -m src.env [destino]`. Solo necesita la biblioteca estándar: en un servidor no hace
+falta instalar nada más.
 """
 
-import argparse
-import base64
-import hashlib
-import hmac
-import json
 import secrets
 import sys
-import time
 from pathlib import Path
 
 RAIZ = Path(__file__).parent.parent
-PLANTILLA = RAIZ / ".env.example"
-DESTINO = RAIZ / ".env"
-MARCADOR = "cambiar"
-
-#: Años de validez de las claves anónima y de servicio.
-ANIOS_VALIDEZ_CLAVES = 10
 
 
-def _aleatorio(n_bytes: int) -> str:
-    """Texto en hexadecimal con `n_bytes` de entropía."""
-    return secrets.token_hex(n_bytes)
+def generar_env(destino: Path) -> None:
+    """Escribe `destino`, que solo puede leer su dueño.
 
-
-def _jwt(secreto: str, rol: str) -> str:
-    """Crea un JWT HS256 con el rol indicado, firmado con `secreto`."""
-
-    def b64(datos: bytes) -> str:
-        return base64.urlsafe_b64encode(datos).rstrip(b"=").decode("ascii")
-
-    cabecera = b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
-    ahora = int(time.time())
-    payload = b64(
-        json.dumps(
-            {
-                "role": rol,
-                "iss": "open-tren",
-                "iat": ahora,
-                "exp": ahora + ANIOS_VALIDEZ_CLAVES * 365 * 24 * 3600,
-            },
-            separators=(",", ":"),
-        ).encode()
-    )
-    firma = hmac.new(secreto.encode(), f"{cabecera}.{payload}".encode(), hashlib.sha256).digest()
-    return f"{cabecera}.{payload}.{b64(firma)}"
-
-
-def generar_env(plantilla: Path = PLANTILLA, destino: Path = DESTINO, force: bool = False) -> bool:
-    """Escribe `destino` a partir de `plantilla` rellenando los valores `cambiar`.
-
-    Args:
-        plantilla: Archivo `.env.example`.
-        destino: Archivo `.env` a crear.
-        force: Si se reemplaza un `destino` que ya existe.
-
-    Returns:
-        True si se ha creado el archivo, False si ya existía y no se ha tocado.
+    Raises:
+        FileExistsError: Si ya existe. No se pisa: su contraseña es la única que abre la base.
     """
-    if destino.exists() and not force:
-        return False
-
-    texto = plantilla.read_text(encoding="utf-8")
-    jwt_secret = _aleatorio(32)
-
-    generadores = {
-        "POSTGRES_PASSWORD": lambda: _aleatorio(24),
-        "JWT_SECRET": lambda: jwt_secret,
-        "ANON_KEY": lambda: _jwt(jwt_secret, "anon"),
-        "SERVICE_ROLE_KEY": lambda: _jwt(jwt_secret, "service_role"),
-    }
-
-    lineas: list[str] = []
-    for linea in texto.splitlines():
-        clave, separador, valor = linea.partition("=")
-        if separador and valor.strip() == MARCADOR:
-            if clave not in generadores:
-                raise ValueError(f"No sé cómo generar un valor para {clave}")
-            linea = f"{clave}={generadores[clave]()}"
-        lineas.append(linea)
-
-    destino.write_text("\n".join(lineas) + "\n", encoding="utf-8")
-    destino.chmod(0o600)
-    return True
-
-
-def main(argv: list[str] | None = None) -> int:
-    """Punto de entrada del comando."""
-    parser = argparse.ArgumentParser(description="Crea .env con claves generadas")
-    parser.add_argument("--force", action="store_true", help="Reemplaza .env si ya existe")
-    parser.add_argument("--plantilla", type=Path, default=PLANTILLA)
-    parser.add_argument("--salida", type=Path, default=DESTINO)
-    args = parser.parse_args(argv)
-
-    creado = generar_env(args.plantilla, args.salida, force=args.force)
-    if creado:
-        print(f"Creado {args.salida} con claves generadas.")
-    else:
-        print(f"{args.salida} ya existe; usa --force para reemplazarlo.", file=sys.stderr)
-        return 1
-    return 0
+    plantilla = (RAIZ / ".env.example").read_text(encoding="utf-8")
+    contrasena = f"POSTGRES_PASSWORD={secrets.token_hex(24)}\n"
+    destino.touch(mode=0o600, exist_ok=False)
+    destino.write_text(plantilla.replace("POSTGRES_PASSWORD=\n", contrasena), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    ruta = Path(sys.argv[1]) if sys.argv[1:] else RAIZ / ".env"
+    try:
+        generar_env(ruta)
+    except FileExistsError:
+        sys.exit(f"{ruta} ya existe: no se toca")
+    print(f"Creado {ruta}")

@@ -33,7 +33,7 @@ cd frontend && npm run build            # build de producción
 # Atajos
 make check                              # Todo lo anterior
 make up                                 # Levantar el stack completo
-make gen-env                            # Crear .env con claves generadas
+make gen-env                            # Crear .env con la contraseña de la base
 make historico                          # Cargar los días publicados en GitHub que falten
 make psql                               # Consola SQL de la base
 make copia                              # Copia de la base en ./copias (make restaurar COPIA=...)
@@ -55,8 +55,7 @@ open-tren/
 ├── .env.example          # Plantilla de variables del compose
 ├── frontend/             # Dashboard React/Vite
 │   ├── Dockerfile        # Build Node + nginx
-│   ├── nginx.conf        # Web, API pública de solo lectura (80) y API interna (8000)
-│   └── docker-entrypoint.d/40-envjs.sh  # Inyecta window.__ENV__
+│   └── nginx.conf        # Web, API de solo lectura y paso al servidor MCP
 ├── supabase/
 │   ├── config.toml
 │   └── migrations/       # Esquema versionado
@@ -70,7 +69,7 @@ open-tren/
 │   └── generar_trazados.py  # Líneas del mapa, a mano cuando cambian
 ├── src/
 │   ├── config.py         # Direcciones y ajustes compartidos
-│   ├── env.py            # Generación de .env con claves aleatorias
+│   ├── env.py            # Creación de .env con la contraseña de la base
 │   ├── descargas.py      # descargar(): toda petición HTTP de la ingesta
 │   ├── models.py         # Modelos Pydantic de lo que llega de Renfe
 │   ├── processors/       # Lectura del GTFS, de los feeds en vivo y de los trazados
@@ -93,8 +92,8 @@ open-tren/
 - **Todo en español**: código, docstrings, comentarios, commits y docs.
 - **Steering obligatorio** en todo código nuevo (ver abajo).
 - **Tipado estricto** en `src/` (basedpyright). `tests/` y `scripts/` son más laxos.
-- **Nunca commitear secretos**: `.env` está ignorado; `.env.example` solo lleva
-  marcadores `cambiar` que `make gen-env` rellena.
+- **Nunca commitear secretos**: `.env` está ignorado. El único secreto es la contraseña de la base; la
+  API no tiene claves (ADR-024).
 - **Esquema solo con migraciones** en `supabase/migrations/`. No editar la base
   a mano para cambios que deban persistir. Una tabla nueva hay que añadirla a la copia diaria
   (`src/storage/historico.py`); ver ADR-022.
@@ -104,8 +103,7 @@ open-tren/
   `agrupar_numeros` y `calcular_retrasos`) están cerradas a `anon`.
 - **Lo público pasa por nginx**: el puerto 80 de `front` es lo único que se abre a internet (a
   través de Caddy o del proxy de Railway) y solo deja leer. No publicar otros puertos fuera de `127.0.0.1` ni añadir
-  escrituras a la API pública; ver ADR-018. Las consultas nuevas del frontend a funciones van con
-  `{ get: true }`.
+  escrituras a la API pública; ver ADR-018.
 - **Railway**: no lee `compose.yaml`. Un cambio en `db`, `rest`, `front`, `ingest` o `mcp` (versión,
   variables, orden) va también en `.railway/railway.ts`; ver ADR-021.
 - **Servidor MCP**: no lleva claves y solo lee la API pública, reenviando la IP del visitante para que
@@ -122,8 +120,7 @@ open-tren/
   publicado. El día de servicio lo decide la base (`servicio_en_curso`); ver ADR-011.
 - **Frontend**: sin chat con IA, sin importación CSV y sin informes en PDF; los gráficos para llevar
   los da el servidor MCP (ADR-020).
-  El mapa va en la página principal y debe mantener la atribución a OpenStreetMap. La configuración se lee de `window.__ENV__` (devuelto por `/env.js` en el
-  contenedor) o de Vite en desarrollo.
+  El mapa va en la página principal y debe mantener la atribución a OpenStreetMap.
 
 ## Steering Files
 

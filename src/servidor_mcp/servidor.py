@@ -39,7 +39,7 @@ from src.servidor_mcp.api import ApiPublica, Catalogo, Tren
 #: Días que se pueden pedir de una vez: la búsqueda de un mes ya tarda cerca de un segundo.
 MAX_DIAS = 31
 
-#: A partir de aquí el dashboard cuenta un tren como retrasado.
+#: A partir de aquí la web cuenta un tren como retrasado.
 SEGUNDOS_RETRASO = 120
 
 #: Trayectos que caben en una respuesta de estadísticas.
@@ -343,7 +343,7 @@ def _filtros(
 
 
 def _estado(tren: Tren, ahora: datetime) -> Estado:
-    """En qué punto está un tren, con el mismo criterio que el dashboard."""
+    """En qué punto está un tren, con el mismo criterio que la web."""
     if tren.cancelado:
         return "cancelado"
     if tren.salida > ahora:

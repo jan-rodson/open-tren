@@ -25,8 +25,7 @@ Requisitos: Docker (con Compose v2) o Podman con el CLI de Docker, y Python 3
 para generar el `.env`.
 
 ```bash
-# 1. Generar .env con contraseñas, JWT_SECRET y claves anónima/servicio
-#    (no pisa un .env existente; usa --force para regenerarlo)
+# 1. Crear .env con la contraseña de la base (no pisa uno existente)
 make gen-env
 
 # 2. Levantar todo: base de datos, migraciones, ingesta y front
@@ -46,8 +45,6 @@ sigue con su calendario: posiciones cada 30 s, retrasos cada minuto, avisos cada
 - **Front:** <http://localhost:8080> (configurable con `FRONTEND_PORT`).
 - **Agentes (MCP):** <http://localhost:8080/mcp>. Con Claude Code:
   `claude mcp add --transport http open-tren http://localhost:8080/mcp`.
-- **API completa**, para desarrollo: <http://localhost:8000> (configurable con `API_PORT`).
-  Solo se ve desde el propio equipo.
 - **Consola SQL:** `make psql`.
 - **Copias:** una al día en `./copias`; `make copia` la hace en el momento y
   `make restaurar COPIA=copias/<fichero>` la recupera.
@@ -64,16 +61,10 @@ make lint           # ruff + basedpyright
 make test-frontend  # vitest
 make lint-frontend  # tsc + eslint
 make check          # todo lo anterior
+make dev            # la web en http://localhost:5173, que se recarga al guardar
 ```
 
-Para el front en desarrollo (`cd frontend && npm run dev`,
-<http://localhost:5173>) crea `frontend/.env.local` con la URL y la
-`ANON_KEY` del `.env` generado:
-
-```bash
-VITE_SUPABASE_URL=http://localhost:8000
-VITE_SUPABASE_PUBLISHABLE_KEY=<valor de ANON_KEY en .env>
-```
+`make dev` lee los datos del stack en marcha (`make up`).
 
 ## Cómo funciona
 
@@ -99,12 +90,10 @@ Navegador ◀── nginx: web y API de solo lectura, con límite y caché ◀�
 - **Base de datos:** `rutas`, `paradas`, `circulaciones`, `horarios`,
   `observaciones` (histórico de retrasos) y `posiciones`, con RLS activo.
   Por la API solo se puede leer; la ingesta escribe directamente en la base.
-- **Frontend:** lee de la API REST con la clave pública, en la misma dirección que la web, así
-  que la misma imagen sirve para cualquier dominio. La clave se inyecta al arrancar en
-  `/env.js` (`window.__ENV__`).
-- **Hacia fuera solo se lee:** nginx rechaza cualquier escritura que llegue por la web, aunque
-  lleve la clave de servicio, y limita las peticiones de cada visitante
-  ([ADR-018](./docs/steering/decisiones.md)).
+- **Frontend:** lee de la API REST, en la misma dirección que la web, así que la misma imagen
+  sirve para cualquier dominio.
+- **Hacia fuera solo se lee:** la API no tiene claves, nginx rechaza cualquier escritura y limita las
+  peticiones de cada visitante ([ADR-018](./docs/steering/decisiones.md)).
 - **Indicadores y gráficos:** solo cuentan los trenes de los que Renfe informa
   ([por qué faltan algunos](docs/investigacion/trenes-sin-datos.md)).
 - **Búsqueda:** por número de tren (cualquiera de los que se venden para el mismo tren), por
@@ -124,12 +113,11 @@ Navegador ◀── nginx: web y API de solo lectura, con límite y caché ◀�
 
 | Variable | Descripción |
 | --- | --- |
-| `FRONTEND_PORT` | Puerto publicado del dashboard (8080). |
-| `API_PORT` | Puerto de la API completa (8000), solo accesible desde el propio equipo. |
+| `FRONTEND_PORT` | Puerto de la web en este equipo (8080). |
 | `COMPOSE_PROFILES`, `DOMINIO` | `produccion` y el dominio, para publicarlo con HTTPS. |
 | `COPIAS_DESTINO` | Dónde guardar las copias fuera del equipo, en formato de rclone. |
 | `PING_INGESTA_URL`, `PING_COPIAS_URL` | Direcciones a las que se llama mientras todo funciona. |
-| `POSTGRES_PASSWORD`, `JWT_SECRET`, `ANON_KEY`, `SERVICE_ROLE_KEY` | Generadas por `make gen-env`. |
+| `POSTGRES_PASSWORD` | Contraseña de la base. La crea `make gen-env`. |
 | `CAPTURAS_REPO` | Repositorio con la rama `capturas` para rellenar huecos; vacío, no se usa. |
 
 Para publicarlo en un servidor con dominio, HTTPS, copias externas y avisos:

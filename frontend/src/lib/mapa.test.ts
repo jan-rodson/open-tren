@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { circulacion, horarios, posicion } from "@/test/datos";
-import { Observacion } from "@/types/train";
+import { Observacion } from "@/tipos";
 import {
   decodificarPolilinea,
   posicionesRecientes,
@@ -36,7 +36,7 @@ describe("decodificarPolilinea", () => {
 });
 
 describe("viaEntre", () => {
-  const [madrid, toledo] = horarios().map((h) => h.paradas); // 00004 y 00003
+  const [madrid, toledo] = horarios().map((h) => h.parada); // 00004 y 00003
 
   it("invierte el trazado al recorrerlo de la parada mayor a la menor", () => {
     const trazados = { "00003-00004": POLILINEA };
@@ -128,7 +128,7 @@ describe("tramosRecorrido", () => {
 });
 
 describe("tramosRed", () => {
-  const [madrid, toledo, , sevilla] = horarios().map((h) => h.paradas);
+  const [madrid, toledo, , sevilla] = horarios().map((h) => h.parada);
   const tramo = (parada_a: string, parada_b: string) => ({ parada_a, parada_b, trenes: 4, delay_segundos: 290 });
 
   it("pinta los tramos cortos encima de los largos e ignora paradas desconocidas", () => {
@@ -157,9 +157,10 @@ describe("posiciones", () => {
     expect(posicionesRecientes([reciente, antigua], new Date("2026-12-21T10:01:00Z"))).toEqual([reciente]);
   });
 
-  it("no da por puntual un tren que no está en los horarios", () => {
-    expect(severidadPosicion(posicion({ circulaciones: null }))).toBeNull();
+  it("no da por puntual un tren del que Renfe no informa", () => {
+    expect(severidadPosicion(posicion({ circulacion: null }))).toBeNull();
+    expect(severidadPosicion(posicion({ circulacion: circulacion({ con_datos: false }) }))).toBeNull();
     expect(severidadPosicion(posicion())).toBe("ok");
-    expect(severidadPosicion(posicion({ circulaciones: circulacion({ delay_segundos: 900 }) }))).toBe("severe");
+    expect(severidadPosicion(posicion({ circulacion: circulacion({ delay_segundos: 900 }) }))).toBe("severe");
   });
 });

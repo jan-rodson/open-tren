@@ -1,10 +1,8 @@
-import { getDelaySeverity } from "@/lib/train-utils";
-import { Horario, Observacion, Parada, Posicion, RetrasoTramo } from "@/types/train";
+import { Severidad, severidad } from "@/lib/trenes";
+import { Horario, Observacion, Parada, Posicion, RetrasoTramo } from "@/tipos";
 
 /** Latitud y longitud en grados. */
 export type Punto = [number, number];
-
-export type Severidad = ReturnType<typeof getDelaySeverity>;
 
 /**
  * Trazado de la vía entre pares de paradas consecutivas (`/trazados.json`).
@@ -46,8 +44,8 @@ export interface TramoRed {
 }
 
 /** Retraso en minutos enteros, como se muestra en el mapa. */
-export function minutosRetraso(segundos: number | null): number {
-  return Math.round((segundos ?? 0) / 60);
+export function enMinutos(segundos: number): number {
+  return Math.round(segundos / 60);
 }
 
 /** Decodifica una «encoded polyline» de 5 decimales. */
@@ -111,7 +109,7 @@ export function seguirParadas(
     ultimoRetraso = delay_segundos;
     if (parada_id === null) continue;
     retrasos.set(parada_id, delay_segundos);
-    proxima = Math.max(proxima, horarios.findIndex((h) => h.parada_id === parada_id));
+    proxima = Math.max(proxima, horarios.findIndex((h) => h.parada.parada_id === parada_id));
   }
 
   const yaPaso = (instante: string, retraso: number) =>
@@ -124,15 +122,15 @@ export function seguirParadas(
     proxima = horarios.findIndex((h) => !yaPaso(h.salida, ultimoRetraso));
   }
 
-  const observados = horarios.map(({ parada_id }, i) => {
-    const retraso = i <= proxima ? retrasos.get(parada_id) : undefined;
-    return retraso === undefined ? null : minutosRetraso(retraso);
+  const observados = horarios.map(({ parada }, i) => {
+    const retraso = i <= proxima ? retrasos.get(parada.parada_id) : undefined;
+    return retraso === undefined ? null : enMinutos(retraso);
   });
-  return horarios.map(({ orden, llegada, salida, paradas }, i) => {
+  return horarios.map(({ orden, llegada, salida, parada }, i) => {
     const estimacion = observados[i] === null ? interpolar(observados, i) : null;
     return {
       orden,
-      parada: paradas,
+      parada,
       llegada,
       salida,
       estado: i < proxima ? "pasada" : i === proxima ? "proxima" : "pendiente",
@@ -186,7 +184,7 @@ export function tramosRed(retrasos: RetrasoTramo[], paradas: Parada[], trazados:
           clave: `${parada_a}-${parada_b}`,
           extremos: [a, b] as [Parada, Parada],
           puntos: viaEntre(trazados, a, b),
-          retraso: minutosRetraso(delay_segundos),
+          retraso: enMinutos(delay_segundos),
           trenes,
         },
       ];
@@ -194,9 +192,15 @@ export function tramosRed(retrasos: RetrasoTramo[], paradas: Parada[], trazados:
     .sort((x, y) => distancia(y) - distancia(x));
 }
 
-/** Severidad del retraso de un vehículo, o `null` si su tren no está en los horarios. */
-export function severidadPosicion({ circulaciones }: Posicion): Severidad | null {
-  return circulaciones ? getDelaySeverity(minutosRetraso(circulaciones.delay_segundos)) : null;
+/** Minutos de retraso de un vehículo, o `null` si Renfe no informa de su tren. */
+export function retrasoPosicion({ circulacion }: Posicion): number | null {
+  return circulacion?.con_datos ? enMinutos(circulacion.delay_segundos) : null;
+}
+
+/** Severidad del retraso de un vehículo, o `null` si no se sabe. */
+export function severidadPosicion(posicion: Posicion): Severidad | null {
+  const minutos = retrasoPosicion(posicion);
+  return minutos === null ? null : severidad(minutos);
 }
 
 /** Descarta las posiciones que ya no dicen dónde está el tren. */

@@ -1,11 +1,11 @@
+import { clsx } from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DetalleTren } from "@/hooks/use-mapa-data";
-import { horaMadrid } from "@/lib/fechas";
+import { DetalleTren } from "@/hooks/use-mapa";
+import { fechaCorta, horaMadrid } from "@/lib/fechas";
 import { ParadaSeguida } from "@/lib/mapa";
-import { numeroComercial } from "@/lib/train-utils";
-import { cn } from "@/lib/utils";
-import { Circulacion, ClaveTren, Viaje } from "@/types/train";
+import { numeroComercial, textoRuta } from "@/lib/trenes";
+import { Circulacion, ClaveTren, Viaje } from "@/tipos";
 import { GraficoRetraso } from "./GraficoRetraso";
 import { Retraso } from "./Retraso";
 
@@ -15,17 +15,16 @@ interface PanelTrenProps {
   paradas: ParadaSeguida[];
   /** El trayecto que se ha buscado, si es de este tren. */
   viaje?: Viaje;
-  isError: boolean;
+  hayError: boolean;
   onVolver: () => void;
 }
 
 /** «AVANT 34262 (Figueres → Barcelona)», una vez cada número que no es el del tren. */
 function textoOtrosNumeros(codigo: string, otros: Circulacion[]): string {
   const textos = new Map(
-    otros.map(({ codigo_tren, rutas }) => {
+    otros.map(({ codigo_tren, ruta }) => {
       const numero = numeroComercial(codigo_tren);
-      const trayecto = rutas ? ` (${rutas.origen_nombre} → ${rutas.destino_nombre})` : "";
-      return [numero, [rutas?.tipo_servicio, numero].filter(Boolean).join(" ") + trayecto];
+      return [numero, ruta ? `${ruta.tipo_servicio} ${numero} (${textoRuta(ruta)})` : numero];
     }),
   );
   textos.delete(numeroComercial(codigo));
@@ -33,7 +32,7 @@ function textoOtrosNumeros(codigo: string, otros: Circulacion[]): string {
 }
 
 /** Ficha del tren elegido: gráfica del retraso y lista de paradas. */
-export function PanelTren({ tren, detalle, paradas, viaje, isError, onVolver }: PanelTrenProps) {
+export function PanelTren({ tren, detalle, paradas, viaje, hayError, onVolver }: PanelTrenProps) {
   const circulacion = detalle?.circulacion;
   const cancelado = circulacion?.cancelado ?? false;
   const otrosNumeros = textoOtrosNumeros(tren.codigo_tren, detalle?.otrosNumeros ?? []);
@@ -50,12 +49,10 @@ export function PanelTren({ tren, detalle, paradas, viaje, isError, onVolver }: 
           <ArrowLeft className="h-3.5 w-3.5" /> Todos los trenes
         </button>
         <h2 className="text-lg font-semibold leading-tight">
-          {circulacion?.rutas
-            ? `${circulacion.rutas.origen_nombre} → ${circulacion.rutas.destino_nombre}`
-            : `Tren ${numeroComercial(tren.codigo_tren)}`}
+          {circulacion?.ruta ? textoRuta(circulacion.ruta) : `Tren ${numeroComercial(tren.codigo_tren)}`}
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          {[circulacion?.rutas?.tipo_servicio, numeroComercial(tren.codigo_tren), tren.fecha.split("-").reverse().join("-")]
+          {[circulacion?.ruta?.tipo_servicio, numeroComercial(tren.codigo_tren), fechaCorta(tren.fecha)]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -65,7 +62,7 @@ export function PanelTren({ tren, detalle, paradas, viaje, isError, onVolver }: 
         {cancelado && <p className="mt-2 text-sm font-medium text-destructive">Cancelado</p>}
       </div>
 
-      {isError ? (
+      {hayError ? (
         <p role="alert" className="text-sm text-destructive">
           No se han podido cargar los datos de este tren.
         </p>
@@ -89,7 +86,7 @@ export function PanelTren({ tren, detalle, paradas, viaje, isError, onVolver }: 
             {paradas.map(({ orden, parada, llegada, salida, estado, retraso, estimado }, i) => (
               <li
                 key={orden}
-                className={cn(
+                className={clsx(
                   "flex items-baseline gap-3 border-b border-border py-1.5 text-xs last:border-0",
                   estado === "proxima" && !cancelado && "font-semibold",
                   // Lo que queda fuera del trayecto buscado.
@@ -99,7 +96,7 @@ export function PanelTren({ tren, detalle, paradas, viaje, isError, onVolver }: 
                 <span className="w-10 shrink-0 tabular-nums text-muted-foreground">
                   {horaMadrid(orden === paradas[0].orden ? salida : llegada)}
                 </span>
-                <span className={cn("flex-1", estado === "pasada" && "text-muted-foreground")}>
+                <span className={clsx("flex-1", estado === "pasada" && "text-muted-foreground")}>
                   {parada.nombre}
                   {estado === "proxima" && !cancelado && (
                     <span className="ml-2 text-[10px] font-normal text-muted-foreground">próxima</span>

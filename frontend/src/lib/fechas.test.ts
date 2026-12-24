@@ -5,7 +5,7 @@ const AHORA = new Date("2026-12-21T12:00:00Z");
 
 describe("fechaLocalISO", () => {
   it("conserva el día elegido en invierno y en verano", () => {
-    // Los tests corren en Europe/Madrid (vitest.config.ts): medianoche local es el día anterior en UTC.
+    // Los tests corren en Europe/Madrid (vite.config.ts): medianoche local es el día anterior en UTC.
     const invierno = new Date(2026, 11, 21);
     expect(invierno.toISOString().slice(0, 10)).toBe("2026-12-20");
 

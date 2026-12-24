@@ -29,7 +29,7 @@ peticiones.
 
 ```bash
 git clone https://github.com/jan-rodson/open-tren.git && cd open-tren
-make gen-env          # crea .env con contraseñas y claves propias de este servidor
+make gen-env          # crea .env con una contraseña propia de este servidor
 nano .env             # COMPOSE_PROFILES=produccion y DOMINIO=tudominio.es
 make up
 ```

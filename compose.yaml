@@ -6,7 +6,7 @@
 #   Ver logs:        docker compose logs -f ingest
 #   Consola SQL:     docker compose exec db psql -U postgres
 #
-# Antes de la primera vez: `make gen-env` (crea .env con claves generadas).
+# Antes de la primera vez: `make gen-env` (crea .env con la contraseña de la base).
 # Para publicarlo en un servidor: docs/despliegue.md.
 #
 # De Supabase solo se usan PostgreSQL y PostgREST (ADR-018). Lo único que se abre a internet es
@@ -34,7 +34,7 @@ services:
     image: open-tren/ingest:local
     command: ["python", "-m", "src.storage.migrations"]
     environment:
-      DATABASE_URL: &base postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      DATABASE_URL: &base postgresql://postgres:${POSTGRES_PASSWORD:?falta .env, créalo con make gen-env}@db:5432/postgres
     depends_on:
       db:
         condition: service_healthy
@@ -57,15 +57,12 @@ services:
         condition: service_completed_successfully
 
   front:
-    # nginx con el dashboard y la API: pública de solo lectura (80) e interna (8000).
+    # nginx: la web, la API de solo lectura y el paso al servidor MCP.
     <<: *comun
     build: ./frontend
     image: open-tren/front:local
-    environment:
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY}
     ports:
       - 127.0.0.1:${FRONTEND_PORT:-8080}:80
-      - 127.0.0.1:${API_PORT:-8000}:8000
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
       interval: 5s
@@ -76,7 +73,7 @@ services:
         condition: service_healthy
 
   mcp:
-    # Servidor MCP para agentes, en /mcp. Sin claves: lee la misma API pública que la web.
+    # Servidor MCP para agentes, en /mcp. Lee la misma API pública que la web.
     <<: *comun
     build: .
     image: open-tren/ingest:local
@@ -109,9 +106,8 @@ services:
     image: open-tren/copias:local
     init: true
     environment:
-      PGHOST: ${POSTGRES_HOST}
-      PGPORT: ${POSTGRES_PORT}
-      PGDATABASE: ${POSTGRES_DB}
+      PGHOST: db
+      PGDATABASE: postgres
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD}
       COPIAS_DESTINO: ${COPIAS_DESTINO:-}
@@ -135,11 +131,10 @@ services:
       timeout: 5s
       retries: 10
     environment:
-      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
       PGRST_DB_SCHEMAS: public
       PGRST_DB_MAX_ROWS: 1000
       PGRST_DB_ANON_ROLE: anon
-      PGRST_JWT_SECRET: ${JWT_SECRET}
       PGRST_ADMIN_SERVER_PORT: 3001
       PGRST_ADMIN_SERVER_HOST: localhost
 
@@ -158,13 +153,8 @@ services:
       timeout: 5s
       retries: 10
     environment:
-      POSTGRES_HOST: /var/run/postgresql
-      PGPORT: ${POSTGRES_PORT}
-      POSTGRES_PORT: ${POSTGRES_PORT}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB}
-      POSTGRES_DB: ${POSTGRES_DB}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
     # Con log_statement=ddl (el de la imagen), los logs guardarían las contraseñas de los roles.
     command:
       ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_statement=none"]

@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
+import { clsx } from "clsx";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { horaMadrid, instanteMadrid } from "@/lib/fechas";
-import { minutosRetraso } from "@/lib/mapa";
-import { esBusqueda, idTren } from "@/lib/train-utils";
-import { cn } from "@/lib/utils";
-import { CirculacionComputed, ClaveTren, Filters, Posicion } from "@/types/train";
+import { fechaCorta, horaMadrid } from "@/lib/fechas";
+import { enMinutos, retrasoPosicion } from "@/lib/mapa";
+import { esBusqueda, idTren } from "@/lib/trenes";
+import { ClaveTren, Filtros, Posicion, Tren } from "@/tipos";
 import { ListaTrenes, TrenListado } from "./ListaTrenes";
 
 const ORDENES = { retraso: "Más retraso", reciente: "Más recientes" };
@@ -16,43 +16,42 @@ type Orden = keyof typeof ORDENES;
  *
  * Los que se han encontrado por otro de sus números salen con ese.
  */
-function trenesEnMarcha(posiciones: Posicion[], encontrados: Map<string, CirculacionComputed>): TrenListado[] {
-  return posiciones
-    .flatMap(({ codigo_tren, fecha, circulaciones: circulacion }) => {
+function trenesEnMarcha(posiciones: Posicion[], encontrados: Map<string, Tren>): TrenListado[] {
+  const retraso = (p: Posicion) => retrasoPosicion(p) ?? -Infinity;
+  return [...posiciones]
+    .sort((a, b) => retraso(b) - retraso(a))
+    .flatMap((posicion) => {
+      const { codigo_tren, fecha, circulacion } = posicion;
       if (!fecha || !circulacion) return [];
-      const { numero, rutas } = encontrados.get(idTren({ codigo_tren, fecha })) ?? {
-        numero: codigo_tren,
-        rutas: circulacion.rutas,
-      };
-      return [{ codigo_tren, fecha, numero, rutas, retraso: minutosRetraso(circulacion.delay_segundos) }];
-    })
-    .sort((a, b) => b.retraso - a.retraso);
+      const { numero, ruta } = encontrados.get(idTren(posicion)) ?? { numero: codigo_tren, ruta: circulacion.ruta };
+      return [{ codigo_tren, fecha, numero, ruta, retraso: retrasoPosicion(posicion) ?? "Sin datos" }];
+    });
 }
 
 /** Lo que se dice del retraso de un tren en la lista. */
-function textoRetraso({ cancelado, delay_segundos, ha_salido }: CirculacionComputed): TrenListado["retraso"] {
+function situacion({ cancelado, delay_segundos, ha_salido }: Tren): TrenListado["retraso"] {
   if (cancelado) return "Cancelado";
-  if (delay_segundos !== null) return minutosRetraso(delay_segundos);
+  if (delay_segundos !== null) return enMinutos(delay_segundos);
   return ha_salido ? "Sin datos" : "Programado";
 }
 
 /** Trenes del periodo, con las horas del trayecto buscado. Por retraso, al final van los que no lo tienen. */
-function trenesDelPeriodo(circulaciones: CirculacionComputed[], orden: Orden): TrenListado[] {
-  const retraso = (c: CirculacionComputed) => c.delay_segundos ?? -Infinity;
-  return [...circulaciones]
+function trenesDelPeriodo(trenes: Tren[], orden: Orden): TrenListado[] {
+  const retraso = (t: Tren) => t.delay_segundos ?? -Infinity;
+  return [...trenes]
     .sort((a, b) => (orden === "retraso" && retraso(b) - retraso(a)) || b.salida.localeCompare(a.salida))
-    .map((c) => ({
-      codigo_tren: c.codigo_tren,
-      fecha: c.fecha,
-      numero: c.numero,
-      rutas: c.rutas,
-      detalle: `${c.fecha.slice(8)}/${c.fecha.slice(5, 7)} ${horaMadrid(c.salida)}–${horaMadrid(c.llegada)}`,
-      retraso: textoRetraso(c),
+    .map((t) => ({
+      codigo_tren: t.codigo_tren,
+      fecha: t.fecha,
+      numero: t.numero,
+      ruta: t.ruta,
+      detalle: `${fechaCorta(t.fecha).slice(0, 5)} ${horaMadrid(t.salida)}–${horaMadrid(t.llegada)}`,
+      retraso: situacion(t),
     }));
 }
 
 /** Qué trayecto miden las horas y los retrasos de la lista, si se han buscado paradas. */
-function textoTrayecto({ origen, destino }: Filters): string | null {
+function textoTrayecto({ origen, destino }: Filtros): string | null {
   if (!origen && !destino) return null;
   const trayecto = [origen && `desde ${origen.nombre}`, destino && `hasta ${destino.nombre}`];
   return `Horas y retraso ${trayecto.filter(Boolean).join(" ")}`;
@@ -60,18 +59,18 @@ function textoTrayecto({ origen, destino }: Filters): string | null {
 
 interface PanelTrenesProps {
   /** Posiciones de ahora mismo, o `null` si el periodo elegido no incluye hoy. */
-  enMarcha: { posiciones: Posicion[]; actualizado: number; isLoading: boolean; isError: boolean } | null;
-  periodo: { nombre: string; circulaciones: CirculacionComputed[]; isLoading: boolean };
+  enMarcha: { posiciones: Posicion[]; actualizado: Date; cargando: boolean; hayError: boolean } | null;
+  periodo: { nombre: string; trenes: Tren[]; cargando: boolean };
   /** Los mismos trenes del periodo, por `idTren`. */
-  encontrados: Map<string, CirculacionComputed>;
-  filters: Filters;
+  encontrados: Map<string, Tren>;
+  filtros: Filtros;
   onSeleccionar: (tren: ClaveTren) => void;
 }
 
 /** Lista de trenes que acompaña al mapa: los que circulan ahora y los de todo el periodo. */
-export function PanelTrenes({ enMarcha, periodo, encontrados, filters, onSeleccionar }: PanelTrenesProps) {
+export function PanelTrenes({ enMarcha, periodo, encontrados, filtros, onSeleccionar }: PanelTrenesProps) {
   // Quien busca su tren quiere ver sus últimos viajes; el resto, los que van peor ahora mismo.
-  const buscando = esBusqueda(filters);
+  const buscando = esBusqueda(filtros);
   const [ordenElegido, setOrden] = useState<Orden | null>(null);
   const [vistaElegida, setVista] = useState<string | null>(null);
   const orden = ordenElegido ?? (buscando ? "reciente" : "retraso");
@@ -80,46 +79,42 @@ export function PanelTrenes({ enMarcha, periodo, encontrados, filters, onSelecci
     () => trenesEnMarcha(enMarcha?.posiciones ?? [], encontrados),
     [enMarcha?.posiciones, encontrados],
   );
-  const { circulaciones } = periodo;
+  const { trenes } = periodo;
   const todos = useMemo(() => {
     // Un tren del que no se sabe nada solo interesa a quien lo busca.
-    const conocidos = circulaciones.filter((c) => buscando || c.cancelado || c.delay_segundos !== null);
+    const conocidos = trenes.filter((t) => buscando || t.cancelado || t.delay_segundos !== null);
     return trenesDelPeriodo(conocidos, orden);
-  }, [circulaciones, buscando, orden]);
-  const trayecto = textoTrayecto(filters);
-  const total = (trenes: number) => trenes.toLocaleString("es-ES");
+  }, [trenes, buscando, orden]);
+  const trayecto = textoTrayecto(filtros);
+  const total = (cuantos: number) => cuantos.toLocaleString("es-ES");
 
   return (
     <Tabs value={enMarcha ? vista : "periodo"} onValueChange={setVista}>
-      <TabsList className="sticky top-0 z-10 grid h-9 w-full auto-cols-fr grid-flow-col">
-        {enMarcha && (
-          <TabsTrigger value="ahora" className="text-xs">
-            Ahora · {total(enMarcha.posiciones.length)}
-          </TabsTrigger>
-        )}
-        <TabsTrigger value="periodo" className="text-xs">
+      <TabsList>
+        {enMarcha && <TabsTrigger value="ahora">Ahora · {total(enMarcha.posiciones.length)}</TabsTrigger>}
+        <TabsTrigger value="periodo">
           {periodo.nombre} · {total(todos.length)}
         </TabsTrigger>
       </TabsList>
 
       {enMarcha && (
         <TabsContent value="ahora">
-          {enMarcha.isError && (
+          {enMarcha.hayError && (
             <p role="alert" className="py-2 text-sm text-destructive">
               No se han podido cargar las posiciones. Comprueba la conexión y vuelve a intentarlo.
             </p>
           )}
-          {enMarcha.isLoading ? (
+          {enMarcha.cargando ? (
             <Skeleton className="h-64 w-full" />
           ) : ahora.length > 0 ? (
             <>
               <p className="py-1 text-[11px] text-muted-foreground">
-                Trenes en circulación a las {instanteMadrid(new Date(enMarcha.actualizado)).slice(11, 16)}
+                Trenes en circulación a las {horaMadrid(enMarcha.actualizado)}
               </p>
               <ListaTrenes trenes={ahora} onSeleccionar={onSeleccionar} />
             </>
           ) : (
-            !enMarcha.isError && (
+            !enMarcha.hayError && (
               <p className="py-2 text-sm text-muted-foreground">
                 Ahora mismo no circula ningún tren que cumpla los filtros.
               </p>
@@ -129,7 +124,7 @@ export function PanelTrenes({ enMarcha, periodo, encontrados, filters, onSelecci
       )}
 
       <TabsContent value="periodo">
-        {periodo.isLoading ? (
+        {periodo.cargando ? (
           <Skeleton className="h-64 w-full" />
         ) : todos.length > 0 ? (
           <>
@@ -139,7 +134,7 @@ export function PanelTrenes({ enMarcha, periodo, encontrados, filters, onSelecci
                   key={valor}
                   aria-pressed={orden === valor}
                   onClick={() => setOrden(valor as Orden)}
-                  className={cn(orden === valor ? "font-medium" : "text-muted-foreground hover:text-foreground")}
+                  className={clsx(orden === valor ? "font-medium" : "text-muted-foreground hover:text-foreground")}
                 >
                   {nombre}
                 </button>
@@ -152,7 +147,7 @@ export function PanelTrenes({ enMarcha, periodo, encontrados, filters, onSelecci
           <p className="py-2 text-sm text-muted-foreground">
             {!buscando
               ? "No hay trenes con datos que cumplan los filtros en este periodo."
-              : filters.origen && filters.destino
+              : filtros.origen && filtros.destino
                 ? "Ningún tren directo hace ese trayecto en este periodo."
                 : "Ningún tren cumple la búsqueda en este periodo."}
           </p>

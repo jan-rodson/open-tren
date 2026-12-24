@@ -22,8 +22,6 @@ railway domain list --service front
 railway domain delete <dirección> --service front   # deja de ser pública al momento
 ```
 
-El puerto es **siempre el 80**. El 8000 es la API completa, sin límites por visitante.
-
 Si alguien la satura, `railway waf under-attack enable --service front --duration 1h` pide a cada
 visitante que demuestre que usa un navegador. Mientras dura, el servidor MCP no funciona.
 
@@ -40,10 +38,8 @@ railway config plan                        # enseña lo que cambiaría, sin toca
 railway config apply
 ```
 
-Hay tres valores que solo están en Railway y que el archivo conserva sin mostrarlos:
-`POSTGRES_PASSWORD` en `db`, `PGRST_JWT_SECRET` en `rest` y `VITE_SUPABASE_PUBLISHABLE_KEY` en `front`.
-Los dos últimos van juntos: la clave está firmada con el secreto. No son los de tu `.env`; `make gen-env`
-enseña cómo se generan.
+La contraseña de la base (`POSTGRES_PASSWORD`, en `db`) solo está en Railway: el archivo la conserva sin
+mostrarla. No es la de tu `.env`.
 
 ## Vigilarlo
 

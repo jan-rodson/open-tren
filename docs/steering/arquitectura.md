@@ -24,8 +24,8 @@ lo hace por la API pública.
 ### 1. Configuración (`src/config.py`, `src/env.py`)
 
 - `src/config.py`: direcciones de Renfe, carpetas y ajustes que comparten varios módulos.
-- `src/env.py`: genera `.env` a partir de `.env.example`, rellenando los marcadores `cambiar` con
-  contraseñas aleatorias y las claves de la API. Se ejecuta con `make gen-env`, sin instalar nada.
+- `src/env.py`: crea `.env` a partir de `.env.example`, con una contraseña al azar para la base. Se
+  ejecuta con `make gen-env`, sin instalar nada.
 
 Cada comando lee sus variables de entorno en su `main()`; el resto del código las recibe como argumentos.
 
@@ -122,7 +122,7 @@ Funciones que usa la ingesta. Ni `anon` ni `authenticated` pueden ejecutarlas:
 Funciones de solo lectura, abiertas a `anon`:
 
 - `buscar_trenes(desde, hasta, origen, destino, tipo, numero)`: los trenes y los tramos que
-  enseña el dashboard, en un solo JSON (ver ADR-017).
+  enseña la web, en un solo JSON (ver ADR-017).
 - `destinos_desde(origen, desde, hasta)`: paradas a las que se llega sin transbordo.
 - `cobertura(desde, hasta)`: trenes que ya han debido salir cada día y de cuántos hay datos. La usa el
   servidor MCP para distinguir un día sin ingesta de un día sin trenes.
@@ -139,46 +139,43 @@ Reglas:
 
 ### 8. Frontend (`frontend/`)
 
-- React + Vite + TypeScript; en producción nginx sirve el build.
-- Configuración en tiempo de ejecución: `frontend/docker-entrypoint.d/40-envjs.sh`
-  escribe `/env.js` con `window.__ENV__` a partir de las variables del
-  contenedor. `src/integrations/supabase/client.ts` lee primero `window.__ENV__`
-  y, en desarrollo, cae a `import.meta.env.VITE_*`.
-- Una sola página, el dashboard (`/`): filtros, indicadores, mapa con la lista de trenes
-  (`SeccionMapa`, carga diferida) y gráficos. Todo sigue los mismos filtros. El mapa usa
-  Leaflet con teselas de OpenStreetMap; el tren elegido va en la URL (`?tren=…&fecha=…`) y
-  se quita al filtrar. Las consultas están en `src/hooks/` y la lógica, en `src/lib/`.
+- React + Vite + TypeScript; en producción nginx sirve el build. No tiene configuración: los datos se piden
+  a `/rest/v1/…`, en la misma dirección que la web.
+- Una sola página: filtros, indicadores, mapa con la lista de trenes y gráficos. Todo sigue los mismos
+  filtros. El mapa (`SeccionMapa`) y los gráficos (`Graficos`) se descargan aparte, y si uno falla lo dice
+  sin tirar la página. El mapa usa Leaflet con teselas de OpenStreetMap; el tren elegido va en la dirección
+  (`?tren=…&fecha=…`) y se quita al filtrar.
+- Las consultas están en `src/hooks/` (con react-query), los cálculos en `src/lib/` y los tipos de los datos
+  en `src/tipos.ts`.
 - Los filtros de origen y destino son dos paradas cualesquiera del recorrido y se buscan
   escribiendo parte del nombre; el de número admite cualquiera de los que tiene el tren.
 - Sin chat IA, sin importación CSV y sin informes en PDF (ADR-020).
-- La API está en la misma dirección que la web (`window.location.origin`). Las funciones se piden
-  por GET (`{ get: true }`) para que nginx pueda guardar la respuesta en caché.
-- nginx hace fallback a `index.html` para las rutas SPA, marca `env.js` como
-  `no-store` y pone las cabeceras de seguridad. Un recurso externo nuevo (teselas, fuentes) hay que
-  permitirlo en la `Content-Security-Policy` de `frontend/nginx.conf`.
+- nginx pone las cabeceras de seguridad, y una dirección que no existe da un 404 (`public/404.html`). Un
+  recurso externo nuevo hay que permitirlo en la `Content-Security-Policy` de `frontend/nginx.conf`. Las
+  letras y todo lo demás, salvo las teselas, salen de la propia web.
 
 ### 9. Servidor MCP (`src/servidor_mcp/`)
 
 Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.md)).
 
-- `api.py`: `ApiPublica` lee de la API pública, como el dashboard, y guarda en memoria 10 minutos las
+- `api.py`: `ApiPublica` lee de la API pública, como la web, y guarda en memoria 10 minutos las
   estaciones y las rutas. Reenvía la IP del visitante en `X-Real-IP`.
 - `servidor.py`: las siete herramientas, sus respuestas (modelos Pydantic) y el arranque por HTTP, sin
   sesiones. Los errores que puede corregir el agente se lanzan como `ToolError`, con la solución.
 - `grafico.html`: la página que dibuja lo que devuelven `grafico_puntualidad` y `grafico_tren`
   (ADR-020). Dentro de un chat recibe los datos del cliente (MCP Apps); abierta en `/grafico`, los pide
   a `/mcp` con los argumentos de su dirección. Su política de seguridad permite el script por su
-  huella, que se calcula al arrancar. Repite los colores de `index.css` y `service-colors.ts`, y un test
+  huella, que se calcula al arrancar. Repite los colores de `index.css` y `lib/colores.ts`, y un test
   avisa si dejan de coincidir.
-- Los criterios de estado y de retraso son los de `frontend/src/lib/train-utils.ts` y `KpiCards.tsx`:
-  si cambian en un sitio, hay que cambiarlos en el otro.
+- Los criterios de estado y de retraso son los de `frontend/src/lib/trenes.ts`: si cambian en un sitio, hay
+  que cambiarlos en el otro.
 
 ### 10. Despliegue (`compose.yaml`, `deploy/`)
 
 | Servicio | Qué hace | Puerto publicado |
 | --- | --- | --- |
 | `caddy` | HTTPS con certificado automático. Solo con el perfil `produccion` | 80 y 443 |
-| `front` | nginx con la web y la API pública (80) y la API interna (8000) | 8080 y 8000, en `127.0.0.1` |
+| `front` | nginx con la web, la API pública y el paso al servidor MCP | 8080, en `127.0.0.1` |
 | `ingest` | Programador de capturas | — |
 | `mcp` | Servidor MCP. nginx lo publica en `/mcp` y `/grafico` | — |
 | `migrate` | Aplica las migraciones una vez y termina | — |
@@ -186,11 +183,9 @@ Consulta de los datos desde agentes, en `/mcp` (ver ADR-019 y [`mcp.md`](../mcp.
 | `db` | PostgreSQL de Supabase, que trae los roles de la API | — |
 | `copias` | `pg_dump` diario a `./copias` y, opcionalmente, a un destino externo | — |
 
-Los dos puertos de `front` separan a quien visita de quien escribe (ADR-018):
-
-- **80, público:** solo GET y HEAD, siempre como `anon` (nginx quita `Authorization`), con límite
-  por visitante (10 peticiones/s; 1/s en `buscar_trenes`) y caché de 10 s (60 s la búsqueda).
-- **8000, interno:** la API completa, para el desarrollo del frontend.
+nginx es la única puerta (ADR-018). La API que da es de solo lectura y sin claves (ADR-024): solo GET y HEAD,
+siempre con el rol `anon`, con límite por visitante (10 peticiones/s; 1/s en `buscar_trenes`) y caché de 10 s
+(60 s la búsqueda).
 
 Los datos están en volúmenes con nombre: `docker compose down` los conserva y `down -v` los borra.
 La puesta en marcha en un servidor está en [`despliegue.md`](../despliegue.md).

@@ -1,7 +1,4 @@
-"""Lectura de los datos por la API pública, la misma que usa el dashboard.
-
-No lleva ninguna clave: lo que no puede leer cualquier visitante, el servidor MCP tampoco.
-"""
+"""Lectura de los datos por la API pública: lo que no puede leer la web, el servidor MCP tampoco."""
 
 import json
 import logging

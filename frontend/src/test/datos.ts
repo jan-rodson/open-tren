@@ -1,6 +1,6 @@
-import { Circulacion, Filters, Horario, Posicion, Viaje } from "@/types/train";
+import { Circulacion, Filtros, Horario, Posicion, Viaje } from "@/tipos";
 
-export const SIN_FILTROS: Filters = {
+export const SIN_FILTROS: Filtros = {
   numero: null,
   origen: null,
   destino: null,
@@ -29,19 +29,12 @@ export function viaje(campos: Partial<Viaje> = {}): Viaje {
 /** Circulación de ejemplo; `campos` sobrescribe lo que haga falta en cada test. */
 export function circulacion(campos: Partial<Circulacion> = {}): Circulacion {
   return {
-    trip_id: "0019012026-12-01",
     codigo_tren: "001901",
-    fecha: "2026-12-21",
-    route_id: "R1",
-    hora_salida: "10:00:00",
-    hora_llegada: "12:00:00",
     delay_segundos: 0,
-    cancelado: false,
     con_datos: true,
+    cancelado: false,
     principal: null,
-    proxima_parada: null,
-    updated_at: null,
-    rutas: { route_id: "R1", tipo_servicio: "AVE", origen_nombre: "Madrid", destino_nombre: "Sevilla" },
+    ruta: { route_id: "R1", tipo_servicio: "AVE", origen_nombre: "Madrid", destino_nombre: "Sevilla" },
     ...campos,
   };
 }
@@ -50,13 +43,11 @@ export function circulacion(campos: Partial<Circulacion> = {}): Circulacion {
 export function horarios(): Horario[] {
   return ["Madrid", "Toledo", "Córdoba", "Sevilla"].map((nombre, i) => {
     const hora = new Date(Date.UTC(2026, 11, 21, 9, 30 * i)).toISOString();
-    const parada_id = `0000${4 - i}`;
     return {
       orden: i + 1,
-      parada_id,
       llegada: hora,
       salida: hora,
-      paradas: { parada_id, nombre, latitud: 40 - i, longitud: -4 },
+      parada: { parada_id: `0000${4 - i}`, nombre, latitud: 40 - i, longitud: -4 },
     };
   });
 }
@@ -70,7 +61,7 @@ export function posicion(campos: Partial<Posicion> = {}): Posicion {
     latitud: 40,
     longitud: -4,
     capturado_en: "2026-12-21T10:00:00Z",
-    circulaciones: circulacion(),
+    circulacion: circulacion(),
     ...campos,
   };
 }

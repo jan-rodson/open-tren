@@ -1,9 +1,9 @@
 import { memo, useEffect } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { minutosRetraso, ParadaSeguida, Punto, severidadPosicion, Tramo, TramoRed } from "@/lib/mapa";
-import { getDelaySeverity, idTren, numeroComercial } from "@/lib/train-utils";
-import { ClaveTren, Posicion } from "@/types/train";
+import { ParadaSeguida, Punto, retrasoPosicion, severidadPosicion, Tramo, TramoRed } from "@/lib/mapa";
+import { idTren, numeroComercial, severidad, textoRetraso, textoRuta } from "@/lib/trenes";
+import { ClaveTren, Posicion } from "@/tipos";
 import { aspecto } from "./severidad";
 
 const PENINSULA: [[number, number], [number, number]] = [
@@ -61,9 +61,7 @@ function ZoomConRueda() {
 
 /** Color de un tramo o de una parada; sin dato, el del texto, que destaca sobre el mapa gris. */
 const colorRetraso = (retraso: number | null) =>
-  retraso === null ? "hsl(var(--foreground))" : aspecto(getDelaySeverity(retraso)).color;
-
-const textoRetraso = (minutos: number) => (minutos > 0 ? `+${minutos} min` : "En hora");
+  retraso === null ? "hsl(var(--foreground))" : aspecto(severidad(retraso)).color;
 
 /** Retraso medio de la red. Son cientos de tramos: no se repintan al moverse los trenes. */
 const Red = memo(function Red({ tramos }: { tramos: TramoRed[] }) {
@@ -78,8 +76,7 @@ const Red = memo(function Red({ tramos }: { tramos: TramoRed[] }) {
           {a.nombre} – {b.nombre}
         </strong>
         <div>
-          {retraso > 0 ? `+${retraso} min de media` : "En hora de media"} · {trenes.toLocaleString("es-ES")}{" "}
-          {trenes === 1 ? "tren" : "trenes"}
+          {textoRetraso(retraso)} de media · {trenes.toLocaleString("es-ES")} {trenes === 1 ? "tren" : "trenes"}
         </div>
       </Tooltip>
     </Polyline>
@@ -157,7 +154,8 @@ export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos
         const { color, radio } = aspecto(severidadPosicion(p));
         const elegido = esElegido(p);
         const opacidad = seleccion && !elegido ? 0.35 : 1;
-        const { fecha, circulaciones: circulacion } = p;
+        const { fecha, circulacion } = p;
+        const retraso = retrasoPosicion(p);
         return (
           <CircleMarker
             key={p.vehiculo_id}
@@ -178,14 +176,12 @@ export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos
           >
             <Tooltip>
               <strong>
-                {circulacion?.rutas?.tipo_servicio} {numeroComercial(p.codigo_tren)}
+                {circulacion?.ruta?.tipo_servicio} {numeroComercial(p.codigo_tren)}
               </strong>
               {circulacion ? (
                 <>
-                  <div>
-                    {circulacion.rutas?.origen_nombre} → {circulacion.rutas?.destino_nombre}
-                  </div>
-                  <div>{textoRetraso(minutosRetraso(circulacion.delay_segundos))}</div>
+                  <div>{circulacion.ruta && textoRuta(circulacion.ruta)}</div>
+                  <div>{retraso === null ? "Sin datos de retraso" : textoRetraso(retraso)}</div>
                 </>
               ) : (
                 <div>Fuera de los horarios publicados</div>
