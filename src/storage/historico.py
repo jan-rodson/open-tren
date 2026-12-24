@@ -27,6 +27,7 @@ from psycopg import sql
 
 from src.config import FILAS_POR_PAGINA, ZONA_HORARIA
 from src.descargas import descargar
+from src.processors.gtfs_rt import ADELANTO_IMPOSIBLE
 
 logger = logging.getLogger(__name__)
 
@@ -178,34 +179,45 @@ def cargar_pendientes(publicados: Mapping[date, str], conn: Conexion) -> int:
     for dia, url in sorted(publicados.items(), reverse=True):
         if conn.execute("select 1 from circulaciones where fecha = %s limit 1", (dia,)).fetchone():
             continue
-        cargar_dia(conn, descargar(url).content)
+        cargar_dia(conn, dia, descargar(url).content)
         logger.info("Cargado %s", dia)
         cargados += 1
     return cargados
 
 
-def cargar_dia(conn: Conexion, contenido: bytes) -> None:
+def cargar_dia(conn: Conexion, dia: date, contenido: bytes) -> None:
     """Carga un día en una sola transacción: o entra entero o no entra.
+
+    Los retrasos de cada tren y de cada parada se vuelven a calcular: los del archivo siguen las
+    reglas de cuando se publicó.
 
     Args:
         conn: Conexión a la base con permisos de administrador.
+        dia: Día de servicio.
         contenido: Archivo creado por `guardar_pendientes`.
     """
     with tarfile.open(fileobj=io.BytesIO(contenido), mode="r:xz") as archivo, conn.transaction():
         for tabla in TABLAS:
             fichero = archivo.extractfile(f"{tabla}.csv")
             assert fichero is not None
-            # Con las columnas del archivo, uno antiguo se carga aunque la tabla tenga otras nuevas.
             nombres = fichero.readline().decode().strip().split(",")
-            columnas = sql.SQL(", ").join(map(sql.Identifier, nombres))
             destino, temporal = sql.Identifier(tabla), sql.Identifier(f"historico_{tabla}")
+            # Un archivo antiguo se carga aunque la tabla haya ganado o perdido columnas.
+            cabecera = conn.execute(sql.SQL("select * from {} limit 0").format(destino)).description
+            actuales = {columna.name for columna in cabecera or ()}
+            columnas = sql.SQL(", ").join(sql.Identifier(n) for n in nombres if n in actuales)
             conn.execute(
                 sql.SQL("create temp table {} as select {} from {} limit 0").format(
                     temporal, columnas, destino
                 )
             )
+            for nombre in set(nombres) - actuales:
+                conn.execute(
+                    sql.SQL("alter table {} add {} text").format(temporal, sql.Identifier(nombre))
+                )
+            todas = sql.SQL(", ").join(map(sql.Identifier, nombres))
             with conn.cursor().copy(
-                sql.SQL("copy {} from stdin (format csv)").format(temporal)
+                sql.SQL("copy {} ({}) from stdin (format csv)").format(temporal, todas)
             ) as filas:
                 filas.write(fichero.read())
             conn.execute(
@@ -214,6 +226,11 @@ def cargar_dia(conn: Conexion, contenido: bytes) -> None:
                 )
             )
             conn.execute(sql.SQL("drop table {}").format(temporal))
+        conn.execute(
+            "delete from observaciones where fecha = %s and delay_segundos <= %s",
+            (dia, ADELANTO_IMPOSIBLE),
+        )
+        conn.execute("select calcular_retrasos(%s)", (dia,))
 
 
 def main() -> None:

@@ -39,6 +39,14 @@ def test_parsear_retrasos():
     ]
 
 
+@pytest.mark.parametrize(("delay", "esperado"), [(-1740, -1740), (-1800, None), (-33720, None)])
+def test_parsear_retrasos_descarta_los_adelantos_imposibles(delay: int, esperado: int | None):
+    """Given: un tren muy adelantado. When: se lee. Then: desde media hora, no se sabe."""
+    feed = _feed("tripUpdate", {"trip": {"tripId": "0437512026-02-18"}, "delay": delay})
+
+    assert parsear_retrasos(feed) == [Actualizacion(codigo_tren="043751", delay_segundos=esperado)]
+
+
 @pytest.mark.parametrize(
     ("paradas", "esperada"),
     [

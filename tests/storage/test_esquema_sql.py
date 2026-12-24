@@ -41,118 +41,20 @@ def _delay(conn: Conexion, codigo: str) -> object:
     return fila[0]
 
 
-def _reiniciar(conn: Conexion, presentes: list[str], ahora: datetime = AHORA) -> object:
-    fila = conn.execute(
-        "select reiniciar_delays_ausentes(%s::text[], %s)", (presentes, ahora)
-    ).fetchone()
-    assert fila is not None
-    return fila[0]
-
-
 def _actualizar(conn: Conexion, *datos: dict[str, object], ahora: datetime = AHORA) -> object:
     fila = conn.execute("select actualizar_delays(%s, %s)", (Jsonb(list(datos)), ahora)).fetchone()
     assert fila is not None
     return fila[0]
 
 
-def test_ausente_dos_capturas_se_reinicia_y_finalizado_se_conserva(conn: Conexion):
-    """Given: tres trenes con retraso. When: dos faltan dos veces. Then: cambia el que circula."""
-    _insertar(conn, "en_curso", "2026-12-21", "12:00", "14:00", 600)
-    _insertar(conn, "finalizado", "2026-12-21", "10:00", "12:55", 600)
-    _insertar(conn, "presente", "2026-12-21", "12:00", "14:00", 600)
-
-    assert _reiniciar(conn, ["presente"]) == 0
-    assert _delay(conn, "en_curso") == 600
-
-    assert _reiniciar(conn, ["presente"], AHORA + INTERVALO) == 1
-    assert _delay(conn, "en_curso") == 0
-    assert _delay(conn, "finalizado") == 600
-    assert _delay(conn, "presente") == 600
-
-
-def test_feed_incompleto_una_vez_no_borra_retrasos(conn: Conexion):
-    """Given: un tren falta y reaparece. When: vuelve a faltar. Then: la cuenta empieza de cero."""
-    _insertar(conn, "t", "2026-12-21", "12:00", "14:00", 600)
-
-    _reiniciar(conn, ["otro"])
-    assert _actualizar(conn, {"codigo_tren": "t", "delay_segundos": 600}) == 1
-    _reiniciar(conn, ["t"], AHORA + INTERVALO)
-    assert _reiniciar(conn, ["otro"], AHORA + 2 * INTERVALO) == 0
-
-    assert _delay(conn, "t") == 600
-
-
-def test_dos_ausencias_seguidas_en_un_minuto_no_reinician(conn: Conexion):
-    """Given: una captura por minuto. When: falta dos seguidas. Then: espera 10 minutos."""
-    _insertar(conn, "t", "2026-12-21", "12:00", "14:00", 600)
-
-    _reiniciar(conn, ["otro"])
-    assert _reiniciar(conn, ["otro"], AHORA + timedelta(minutes=1)) == 0
-    assert _delay(conn, "t") == 600
-
-    assert _reiniciar(conn, ["otro"], AHORA + timedelta(minutes=10)) == 1
-    assert _delay(conn, "t") == 0
-
-
-def test_misma_captura_repetida_no_cuenta_dos_veces(conn: Conexion):
-    """Given: un tren ausente. When: se procesa dos veces el mismo instante. Then: no cambia."""
-    _insertar(conn, "t", "2026-12-21", "12:00", "14:00", 600)
-
-    _reiniciar(conn, ["otro"])
-    assert _reiniciar(conn, ["otro"]) == 0
-
-    assert _delay(conn, "t") == 600
-
-
-def test_segunda_ausencia_tras_la_llegada_tambien_reinicia(conn: Conexion):
-    """Given: falta 5 min antes de llegar. When: sigue faltando después. Then: se reinicia."""
-    _insertar(conn, "t", "2026-12-21", "12:00", "13:05", 600)
-
-    _reiniciar(conn, ["otro"])
-    assert _reiniciar(conn, ["otro"], AHORA + INTERVALO) == 1
-
-    assert _delay(conn, "t") == 0
-
-
-def test_ausente_adelantado_conserva_su_adelanto(conn: Conexion):
-    """Given: un tren adelantado. When: falta antes de su hora de llegada. Then: no cambia."""
-    _insertar(conn, "adelantado", "2026-12-21", "12:00", "14:00", -300)
-
-    _reiniciar(conn, ["otro"])
-    assert _reiniciar(conn, ["otro"], AHORA + INTERVALO) == 0
-    assert _delay(conn, "adelantado") == -300
-
-
-@pytest.mark.parametrize(
-    ("primera_ausencia", "esperado"),
-    [
-        (datetime(2026, 12, 21, 23, 0, tzinfo=UTC), 0),
-        (datetime(2026, 12, 22, 0, 0, tzinfo=UTC), 600),
-    ],
-    ids=["00:00-aun-circula", "01:00-ya-ha-llegado"],
-)
-def test_tren_nocturno_llega_al_dia_siguiente(
-    conn: Conexion, primera_ausencia: datetime, esperado: int
-):
-    """Given: un tren 23:50-00:52. When: falta del feed. Then: la llegada es la del día 22."""
-    _insertar(conn, "nocturno", "2026-12-21", "23:50", "00:52", 600)
-
-    _reiniciar(conn, ["otro"], primera_ausencia)
-    _reiniciar(conn, ["otro"], primera_ausencia + INTERVALO)
-
-    assert _delay(conn, "nocturno") == esperado
-
-
-def test_cancelacion_se_guarda_y_sobrevive_a_la_ausencia(conn: Conexion):
-    """Given: un tren con retraso. When: se cancela y sale del feed. Then: sigue cancelado."""
+def test_cancelacion_se_guarda_y_se_puede_deshacer(conn: Conexion):
+    """Given: un tren con retraso. When: se cancela y luego circula. Then: vuelve a contar."""
     _insertar(conn, "t", "2026-12-21", "12:00", "14:00", 600)
     consulta = "select cancelado, delay_segundos from circulaciones"
     cancelacion: dict[str, object] = {"codigo_tren": "t", "delay_segundos": None, "cancelado": True}
 
     assert _actualizar(conn, cancelacion) == 1
     assert _actualizar(conn, cancelacion) == 0
-    _reiniciar(conn, ["otro"])
-    _reiniciar(conn, ["otro"], AHORA + INTERVALO)
     assert conn.execute(consulta).fetchone() == (True, 0)
 
     _actualizar(conn, {"codigo_tren": "t", "delay_segundos": 60, "cancelado": False})
@@ -382,8 +284,6 @@ def test_una_captura_antigua_solo_completa_el_historico(conn: Conexion):
     antigua: dict[str, object] = {"codigo_tren": "t", "delay_segundos": 120, "proxima_parada": "A"}
     assert _actualizar(conn, antigua, ahora=antes) == 0
     assert _actualizar(conn, {"codigo_tren": "t", "cancelado": True}, ahora=antes) == 0
-    _reiniciar(conn, ["otro"], antes)
-    _reiniciar(conn, ["otro"], antes + INTERVALO)
     _actualizar(conn, ultima, ahora=AHORA + INTERVALO)
 
     fila = conn.execute(
@@ -394,17 +294,6 @@ def test_una_captura_antigua_solo_completa_el_historico(conn: Conexion):
         "select parada_id, delay_segundos from observaciones order by capturado_en"
     ).fetchall()
     assert filas == [("A", 120), ("B", 600)]
-
-
-def test_una_captura_antigua_no_reinicia_dias_posteriores(conn: Conexion):
-    """Given: un retraso de hoy. When: se importa una captura de hace meses. Then: sigue."""
-    _insertar(conn, "t", "2026-12-21", "12:00", "14:00", 600)
-    antigua = AHORA - timedelta(days=90)
-
-    _reiniciar(conn, ["otro"], antigua)
-    _reiniciar(conn, ["otro"], antigua + INTERVALO)
-
-    assert _delay(conn, "t") == 600
 
 
 # endregion
@@ -467,6 +356,34 @@ def test_calcular_retrasos_interpola_las_paradas_sin_observar(conn: Conexion):
 
     assert _calcular(conn) == [0, 300, 600]
     assert _calcular(conn) == [0, 300, 600]
+
+
+def test_calcular_retrasos_estima_en_minutos_enteros(conn: Conexion):
+    """Given: un tren que pasa de 0 a 3 minutos. When: se calcula. Then: 2 a la mitad, no 1,5."""
+    _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
+    _paradas_t(conn)
+    _observar(conn, "t", A=0, C=180)
+
+    assert _calcular(conn) == [0, 120, 180]
+
+
+def test_calcular_retrasos_rehace_el_de_cada_tren(conn: Conexion):
+    """Given: trenes con el retraso de otras reglas. When: se calcula. Then: el último observado."""
+    for codigo in ("t", "sin_datos", "cancelado"):
+        _insertar(conn, codigo, "2026-12-21", "12:00", "14:00", 60)
+        _observar(conn, codigo, A=600, B=-120)
+    conn.execute("delete from observaciones where codigo_tren = 'sin_datos'")
+    conn.execute(
+        "update circulaciones set cancelado = true, delay_segundos = 0"
+        " where codigo_tren = 'cancelado'"
+    )
+
+    _calcular(conn)
+
+    filas = conn.execute(
+        "select codigo_tren, delay_segundos, con_datos from circulaciones order by 1"
+    ).fetchall()
+    assert filas == [("cancelado", 0, True), ("sin_datos", 0, False), ("t", -120, True)]
 
 
 def test_calcular_retrasos_ignora_lo_que_no_se_sabe(conn: Conexion):
@@ -724,20 +641,6 @@ def test_cancelar_un_numero_secundario_no_cancela_el_tren(conn: Conexion):
     assert conn.execute(cancelados).fetchall() == [("031621",)]
 
 
-def test_un_tren_esta_presente_con_cualquiera_de_sus_numeros(conn: Conexion):
-    """Given: un tren con retraso. When: el feed solo trae su otro número. Then: no se reinicia."""
-    _tren_con_dos_numeros(conn)
-    conn.execute("update circulaciones set delay_segundos = 600 where principal is null")
-
-    for captura in range(2):
-        _reiniciar(conn, ["342621"], AHORA + captura * INTERVALO)
-    assert _delay(conn, "031621") == 600
-
-    for captura in range(2, 4):
-        _reiniciar(conn, ["otro"], AHORA + captura * INTERVALO)
-    assert _delay(conn, "031621") == 0
-
-
 def test_la_posicion_es_la_del_tren_principal(conn: Conexion):
     """Given: un tren con dos números. When: el vehículo trae el otro. Then: es el principal."""
     _tren_con_dos_numeros(conn)
@@ -836,12 +739,12 @@ def test_buscar_promedia_los_dos_sentidos_de_un_tramo(conn: Conexion):
     """Given: un tren de ida y otro de vuelta. When: se buscan. Then: un tramo con la media."""
     _tren(conn, "000011", A="12:00", B="13:00")
     _tren(conn, "000021", B="12:00", A="13:00")
-    _observar(conn, "000011", B=100)
+    _observar(conn, "000011", B=60)
     _observar(conn, "000021", A=300)
     conn.execute("select calcular_retrasos('2026-12-21')")
 
     assert _busqueda(conn)["tramos"] == [
-        {"parada_a": "A", "parada_b": "B", "trenes": 2, "delay_segundos": 200}
+        {"parada_a": "A", "parada_b": "B", "trenes": 2, "delay_segundos": 180}
     ]
 
 
@@ -930,7 +833,6 @@ def test_toda_tabla_es_de_solo_lectura_y_se_explica(conn: Conexion, rol: str):
         "select actualizar_delays('[]'::jsonb, now())",
         "select actualizar_posiciones('[]'::jsonb, now())",
         "select cargar_dia('2026-12-21', '[]'::jsonb, '[]'::jsonb)",
-        "select reiniciar_delays_ausentes('{}'::text[], now())",
         "select agrupar_numeros('2026-12-21')",
         "select calcular_retrasos('2026-12-21')",
     ],

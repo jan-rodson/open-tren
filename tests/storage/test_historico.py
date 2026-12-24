@@ -23,14 +23,15 @@ GITHUB = "https://github.example/"
 AHORA = datetime(2026, 12, 23, 7, 23, tzinfo=UTC)
 
 #: Como los devuelve PostgREST: sin salto de línea al final, sin comillas si es nulo y con ellas si
-#: es un texto vacío.
+#: es un texto vacío. Son de un día antiguo: con una columna que ya no existe, sin las que llegaron
+#: después y con el retraso a 0 de un tren que faltó en el feed (ADR-026).
 CSV = {
     "rutas": 'route_id,tipo_servicio,origen_nombre,destino_nombre\nR1,AVE,"Uno, dos",""',
     "paradas": "parada_id,nombre,latitud,longitud\n17000,València,39.4669305,-0.3772239",
     "circulaciones": (
         "trip_id,codigo_tren,fecha,route_id,hora_salida,hora_llegada,delay_segundos,"
         "ausente_desde,proxima_parada,con_datos\n"
-        "T{dia},000011,{dia},R1,23:00:00,01:00:00,300,,17000,t"
+        "T{dia},000011,{dia},R1,23:00:00,01:00:00,0,,17000,t"
     ),
     "horarios": (
         "codigo_tren,fecha,orden,parada_id,llegada,salida,delay_segundos\n"
@@ -38,6 +39,7 @@ CSV = {
     ),
     "observaciones": (
         "codigo_tren,fecha,capturado_en,parada_id,delay_segundos\n"
+        '000011,{dia},"{dia} 21:00:00+00",17000,-33720\n'
         '000011,{dia},"{dia} 22:00:14.767206+00",17000,300'
     ),
 }
@@ -173,7 +175,7 @@ def test_lo_guardado_se_carga_igual_y_una_sola_vez(
     simular_api: Callable[..., None],
     respx_mock: respx.MockRouter,
 ):
-    """Given: dos días guardados. When: se cargan dos veces. Then: vuelven como eran."""
+    """Given: dos días antiguos. When: se cargan dos veces. Then: entran con las reglas de ahora."""
     simular_api("2026-12-21", "2026-12-22")
     guardar_pendientes(API, set(), tmp_path, AHORA)
     publicados: dict[date, str] = {}
@@ -188,16 +190,16 @@ def test_lo_guardado_se_carga_igual_y_una_sola_vez(
     assert conn.execute("select origen_nombre, destino_nombre from rutas").fetchall() == [
         ("Uno, dos", "")
     ]
-    trenes = "select fecha, delay_segundos, con_datos, ausente_desde from circulaciones order by 1"
+    trenes = "select fecha, delay_segundos, con_datos from circulaciones order by 1"
     assert conn.execute(trenes).fetchall() == [
-        (date(2026, 12, 21), 300, True, None),
-        (date(2026, 12, 22), 300, True, None),
+        (date(2026, 12, 21), 300, True),
+        (date(2026, 12, 22), 300, True),
     ]
     paso = conn.execute(
         "select capturado_en, h.delay_segundos from observaciones join horarios h"
         " using (codigo_tren, fecha) where fecha = '2026-12-22'"
     ).fetchone()
-    assert paso == (datetime(2026, 12, 22, 22, 0, 14, 767206, tzinfo=UTC), None)
+    assert paso == (datetime(2026, 12, 22, 22, 0, 14, 767206, tzinfo=UTC), 300)
 
 
 def test_se_guardan_todas_las_tablas(conn: Conexion):
