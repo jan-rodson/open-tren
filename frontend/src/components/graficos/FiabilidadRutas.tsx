@@ -30,7 +30,7 @@ export function FiabilidadRutas({ trenes }: { trenes: TrenMedido[] }) {
       {/* Con menos margen, los círculos de los bordes salen cortados. */}
       <ScatterChart margin={{ top: 10, right: 15, bottom: 5, left: 5 }}>
         <CartesianGrid {...REJILLA} />
-        <XAxis type="number" dataKey="tarde" {...ejeX("Trenes con 5 min o más de retraso")} allowDecimals={false} />
+        <XAxis type="number" dataKey="tarde" {...ejeX("Trenes con 5 min o más")} allowDecimals={false} />
         <YAxis
           type="number"
           dataKey={({ porcentaje }: Fiabilidad) => Math.min(porcentaje, TOPE)}

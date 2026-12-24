@@ -23,7 +23,13 @@ export function Distribucion({ trenes }: { trenes: TrenMedido[] }) {
     >
       <BarChart data={intervalos}>
         <CartesianGrid {...REJILLA} vertical={false} />
-        <XAxis dataKey="nombre" {...ejeX("Retraso (min)")} interval={0} />
+        <XAxis
+          dataKey="nombre"
+          {...ejeX("Retraso (min)")}
+          interval={0}
+          // En un móvil no caben los nombres enteros.
+          tickFormatter={(nombre: string) => nombre.replace("Menos de ", "<").replace(" o más", "+")}
+        />
         <YAxis {...ejeY("Nº de trenes")} allowDecimals={false} />
         <Tooltip
           content={({ active, payload }) => {
