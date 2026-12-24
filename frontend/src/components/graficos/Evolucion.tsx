@@ -12,7 +12,15 @@ export function Evolucion({ trenes }: { trenes: TrenMedido[] }) {
   const tipos = useMemo(() => tiposDe(trenes), [trenes]);
 
   return (
-    <Grafico titulo="Evolución temporal del retraso" leyenda={tipos}>
+    <Grafico
+      titulo="Evolución temporal del retraso"
+      leyenda={tipos}
+      columnas={["Día", ...tipos.map((tipo) => `${tipo} (min)`)]}
+      filas={dias.map(({ fecha, retraso }) => [
+        fechaCorta(fecha),
+        ...tipos.map((tipo) => (tipo in retraso ? decimal(retraso[tipo]) : "—")),
+      ])}
+    >
       <LineChart data={dias}>
         <CartesianGrid {...REJILLA} />
         <XAxis dataKey="fecha" {...EJE} interval="preserveStartEnd" tickFormatter={fechaCorta} />

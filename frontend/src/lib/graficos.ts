@@ -88,6 +88,7 @@ export interface Fiabilidad {
   porcentaje: number;
 }
 
+/** Primero, la ruta con más trenes retrasados. */
 export function fiabilidadRutas(trenes: TrenMedido[]): Fiabilidad[] {
   // Renfe da a veces varios identificadores a la misma ruta: la definen sus extremos y su tipo.
   const grupos = Map.groupBy(trenes, (tren) =>
@@ -102,5 +103,5 @@ export function fiabilidadRutas(trenes: TrenMedido[]): Fiabilidad[] {
       tarde: tarde.length,
       porcentaje: tarde.length > 0 ? media(tarde.map(porcentajeTrayecto)) : 0,
     };
-  });
+  }).sort((a, b) => b.tarde - a.tarde);
 }

@@ -52,8 +52,8 @@ Lo que ya comprueba `make check` no se repite aquí: las reglas de ruff y basedp
 
 - El esquema solo cambia con un archivo nuevo en `supabase/migrations/`. Los aplicados no se tocan.
 - Toda función que escriba lleva `revoke execute … from public, anon, authenticated`.
-- Una tabla nueva necesita RLS, su política de lectura y entrar en la copia diaria
-  (`src/storage/historico.py`); un test avisa si falta.
+- Una tabla nueva necesita RLS, su política de lectura, un texto que la explique (`comment on`) y entrar en la
+  copia diaria (`src/storage/historico.py`); un test avisa si falta algo.
 
 ### Web
 

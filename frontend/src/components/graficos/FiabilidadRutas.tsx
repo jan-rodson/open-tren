@@ -12,7 +12,18 @@ export function FiabilidadRutas({ trenes }: { trenes: TrenMedido[] }) {
   const tipos = useMemo(() => tiposDe(trenes), [trenes]);
 
   return (
-    <Grafico titulo="Fiabilidad por ruta" leyenda={tipos}>
+    <Grafico
+      titulo="Fiabilidad por ruta"
+      leyenda={tipos}
+      columnas={["Ruta", "Tipo", "Trenes", "Con retraso", "Retraso medio de esos, en % del viaje"]}
+      filas={rutas.map(({ ruta, tipo, total, tarde, porcentaje }) => [
+        ruta ? textoRuta(ruta) : "Sin ruta",
+        tipo,
+        total,
+        tarde,
+        tarde ? `${decimal(porcentaje)}%` : "—",
+      ])}
+    >
       <ScatterChart>
         <CartesianGrid {...REJILLA} />
         <XAxis type="number" dataKey="tarde" {...EJE} domain={[0, "dataMax"]} allowDecimals={false} label={{ value: "Viajes con retraso", position: "insideBottom", offset: -2, fontSize: 10, fill: EJE.stroke }} />

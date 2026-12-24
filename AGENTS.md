@@ -35,7 +35,8 @@ uv run --with osmium python -m scripts.generar_trazados --gtfs <zips>         # 
 - El mismo tren se vende con varios números. Para contarlo una vez, `principal is null` (ADR-017).
 - Un tren es `(codigo_tren, fecha)`, y la fecha es la del servicio. La que lleva `trip_id` es otra (ADR-011).
 - Los criterios de puntualidad están dos veces, en `frontend/src/lib/trenes.ts` y en
-  `src/servidor_mcp/servidor.py`: cambian a la vez.
+  `src/servidor_mcp/servidor.py`: cambian a la vez, y con ellos sus explicaciones públicas, en
+  `frontend/public/` y en el pie de `frontend/index.html` (ADR-025).
 
 **La seguridad**
 
@@ -47,7 +48,8 @@ uv run --with osmium python -m scripts.generar_trazados --gtfs <zips>         # 
 **El esquema**
 
 - Solo cambia con un archivo nuevo en `supabase/migrations/`. Los aplicados no se tocan.
-- Una tabla nueva entra también en la copia diaria, `src/storage/historico.py` (ADR-022).
+- Una tabla nueva entra también en la copia diaria, `src/storage/historico.py` (ADR-022), y se explica con
+  `comment on` (ADR-025).
 
 **El despliegue**
 

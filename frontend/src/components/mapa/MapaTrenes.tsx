@@ -59,6 +59,9 @@ function ZoomConRueda() {
   return null;
 }
 
+/** Las vías y las paradas enseñan datos al pasar por encima, pero no se pulsan: sin el cursor de mano. */
+const SIN_MANO = "![cursor:inherit]";
+
 /** Color de un tramo o de una parada; sin dato, el del texto, que destaca sobre el mapa gris. */
 const colorRetraso = (retraso: number | null) =>
   retraso === null ? "hsl(var(--foreground))" : aspecto(severidad(retraso)).color;
@@ -68,6 +71,7 @@ const Red = memo(function Red({ tramos }: { tramos: TramoRed[] }) {
   return tramos.map(({ clave, extremos: [a, b], puntos, retraso, trenes }) => (
     <Polyline
       key={clave}
+      className={SIN_MANO}
       positions={puntos}
       pathOptions={{ color: colorRetraso(retraso), weight: 3, opacity: 0.7 }}
     >
@@ -91,7 +95,13 @@ export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos
 
   return (
     // `isolate`: los z-index de Leaflet taparían los menús desplegables.
-    <MapContainer bounds={PENINSULA} scrollWheelZoom={false} className="mapa isolate h-full w-full">
+    <MapContainer
+      // Son mil trazos sin nombre: a un lector de pantalla solo le estorban para llegar a la lista.
+      ref={(mapa) => mapa?.getPane("overlayPane")?.setAttribute("aria-hidden", "true")}
+      bounds={PENINSULA}
+      scrollWheelZoom={false}
+      className="mapa isolate h-full w-full"
+    >
       <TileLayer
         className="mapa-teselas"
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -128,6 +138,7 @@ export function MapaTrenes({ red, filtro, posiciones, seleccion, paradas, tramos
       {paradas.map(({ orden, parada, estado, retraso, estimado }) => (
         <CircleMarker
           key={`${clave}-${orden}`}
+          className={SIN_MANO}
           center={[parada.latitud, parada.longitud]}
           radius={4.5}
           pathOptions={{

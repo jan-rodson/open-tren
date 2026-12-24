@@ -10,7 +10,12 @@ export function RetrasoPorTipo({ trenes }: { trenes: TrenMedido[] }) {
   const tipos = useMemo(() => retrasoPorTipo(trenes), [trenes]);
 
   return (
-    <Grafico titulo="Retraso medio por tipo de servicio" alto={Math.max(280, tipos.length * 28)}>
+    <Grafico
+      titulo="Retraso medio por tipo de servicio"
+      alto={Math.max(280, tipos.length * 28)}
+      columnas={["Tipo de servicio", "Retraso medio (min)"]}
+      filas={tipos.map(({ tipo, retraso }) => [tipo, decimal(retraso)])}
+    >
       <BarChart data={tipos} layout="vertical">
         <CartesianGrid {...REJILLA} horizontal={false} />
         <XAxis type="number" {...EJE} label={{ value: "Retraso medio (min)", position: "insideBottom", offset: -2, fontSize: 10, fill: EJE.stroke }} />
