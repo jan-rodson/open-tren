@@ -150,7 +150,7 @@ Repite dos cosas de la web, y hay que cambiarlas a la vez: los criterios de punt
 
 | | Qué | Dónde |
 | --- | --- | --- |
-| Proyecto | Un archivo por día terminado, con un CSV por tabla (ADR-022) | [Releases](https://github.com/jan-rodson/open-tren/releases), cada mañana |
+| Proyecto | Un archivo por día terminado, con un CSV por tabla (ADR-022) | [Releases](https://github.com/jan-rodson/open-tren/releases), cada día |
 | Servidor propio | La base entera, los últimos 7 días | `./copias` y, con `COPIAS_DESTINO`, fuera |
 
 `make historico` carga en cualquier base los días publicados que le falten.

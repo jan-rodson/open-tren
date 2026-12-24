@@ -599,7 +599,7 @@ pedir a Renfe.
 
 **Decisión**:
 
-- `copia.yml` lee cada mañana la API pública y sube los días que falten a la release `datos-<mes>`: un
+- `copia.yml` lee cada día la API pública y sube los días que falten a la release `datos-<mes>`: un
   archivo por día de servicio, con un CSV por tabla. Son unos 130 KB al día, 50 MB al año.
 - Un día se publica una vez, cuando ha terminado, y no se sustituye. Si la base se vacía o se estropea, lo
   guardado sigue intacto.
@@ -621,6 +621,8 @@ pedir a Renfe.
 - Cualquiera puede descargar el histórico. Son los mismos datos que ya da la web.
 - Si se cierra la dirección pública no hay copia. Está en el secreto `API_URL` del repositorio para que
   no salga en los registros, que son públicos: al cambiar de dominio hay que cambiarlo.
+- GitHub omite casi todas las ejecuciones programadas: de 234 capturas de respaldo lanzó 8, y la primera copia, que
+  iba una vez al día, no salió. Por eso se intenta cada 10 minutos, de 7 a 22 UTC.
 - Las tareas programadas se desactivan tras 60 días sin actividad en el repositorio.
 - Para rehacer un día, por ejemplo tras importar capturas suyas, hay que borrar su archivo de la release.
   La siguiente ejecución lo publica otra vez.
