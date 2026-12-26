@@ -4,8 +4,10 @@ name: Copia del histórico
 
 on:
   schedule:
-    # Por la mañana, cuando ya han llegado los trenes de la víspera y circulan los del día.
-    - cron: "23 7 * * *"
+    # De 7 a 22 UTC, cuando ya han llegado los trenes de la víspera y circulan los del día. GitHub
+    # omite casi todas las ejecuciones y retrasa horas las demás: al intentarlo a menudo se sabe
+    # antes si la recogida se ha parado. Si no falta ningún día, no publica nada.
+    - cron: "3,13,23,33,43,53 7-21 * * *"
   workflow_dispatch:
   # En un PR que cambie la copia se prueba entera, pero sin publicar.
   pull_request:

@@ -114,7 +114,7 @@ def guardar_pendientes(
     """Guarda en `carpeta/<mes>/<día>.tar.xz` los días terminados que no están publicados.
 
     Si la recogida está parada no guarda nada: al volver rellena sus huecos (ADR-015), y el último
-    día se publicaría sin ellos.
+    día se publicaría sin ellos. De madrugada tampoco: aún pueden llegar trenes de la víspera.
 
     Args:
         api: Dirección de la API pública, sin barra final.
@@ -129,6 +129,11 @@ def guardar_pendientes(
         httpx.HTTPError: Si no se puede leer la API.
         ValueError: Si la recogida está parada o a un día le falta una tabla.
     """
+    en_madrid = ahora.astimezone(ZONA_HORARIA)
+    if en_madrid.hour < 8:
+        logger.info("Es de madrugada: se copiará por la mañana")
+        return 0
+
     hace_una_hora = f"{(ahora - timedelta(hours=1)).astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}"
     if not leer_csv(
         f"{api}/observaciones?select=codigo_tren&capturado_en=gte.{hace_una_hora}"
@@ -136,7 +141,7 @@ def guardar_pendientes(
     ):
         raise ValueError("la recogida está parada: no hay datos de la última hora")
 
-    ayer = ahora.astimezone(ZONA_HORARIA).date() - timedelta(days=1)
+    ayer = en_madrid.date() - timedelta(days=1)
     filas = leer_csv(
         f"{api}/rpc/cobertura?p_desde=2026-01-01&p_hasta={ayer}"
         + "&select=fecha&con_datos=gt.0&order=fecha"

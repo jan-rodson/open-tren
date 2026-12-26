@@ -56,13 +56,13 @@ railway usage                              # lo gastado este periodo
 
 ## La copia
 
-[`copia.yml`](../.github/workflows/copia.yml) publica cada mañana los datos de la víspera en las
+[`copia.yml`](../.github/workflows/copia.yml) publica cada día los datos de la víspera en las
 [releases](https://github.com/jan-rodson/open-tren/releases) (ADR-022). Si la recogida se para o la web no
 responde, falla y GitHub manda un correo a quien programó la tarea. Lee la dirección del secreto `API_URL`:
 
 ```bash
 gh secret set API_URL --body https://<dirección>/rest/v1    # al cambiar de dirección
-gh workflow run copia.yml                                    # para no esperar a mañana
+gh workflow run copia.yml                                    # para no esperar
 ```
 
 Si se pierde la base, con `db` ya vacía y en marcha, crea las tablas y carga los días publicados. Hace
