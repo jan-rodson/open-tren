@@ -5,7 +5,8 @@ help: ## Enseñar esta ayuda
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "  make %-11s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 gen-env: ## Crear .env con la contraseña de la base (no pisa uno existente)
-	@python3 -m src.env
+	@test ! -e .env || { echo ".env ya existe: no se toca"; exit 1; }
+	@umask 077; sed "s/^POSTGRES_PASSWORD=$$/&$$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')/" .env.example > .env
 
 up: ## Construir y levantar todo en http://localhost:8080
 	@mkdir -p copias  # si la crea Docker, es de root

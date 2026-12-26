@@ -93,7 +93,7 @@ jobs:
           enable-cache: true
 
       - name: Generar .env
-        run: python3 -m src.env
+        run: make gen-env
 
       - name: Validar la configuración de Caddy
         run: >-
