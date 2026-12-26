@@ -4,6 +4,7 @@ import { buscarParadas, limpiarNumero } from "./busqueda";
 
 const paradas: Parada[] = [
   "Vilafranca de Córdoba",
+  "Madrid-Atocha Cercanías",
   "Madrid-Puerta de Atocha-Almudena Grandes",
   "Córdoba-Julio Anguita",
   "Madrid-Chamartín-Clara Campoamor",
@@ -17,11 +18,15 @@ describe("buscarParadas", () => {
   });
 
   it("admite palabras sueltas en cualquier orden", () => {
-    expect(nombres("atocha madrid")).toEqual(["Madrid-Puerta de Atocha-Almudena Grandes"]);
+    expect(nombres("puerta madrid")).toEqual(["Madrid-Puerta de Atocha-Almudena Grandes"]);
+  });
+
+  it("pone Atocha Cercanías detrás de Puerta de Atocha, la de los AVE", () => {
+    expect(nombres("atocha")).toEqual(["Madrid-Puerta de Atocha-Almudena Grandes", "Madrid-Atocha Cercanías"]);
   });
 
   it("sin texto las da todas por orden alfabético", () => {
-    expect(nombres(" ")).toHaveLength(4);
+    expect(nombres(" ")).toHaveLength(5);
     expect(nombres("")[0]).toBe("Córdoba-Julio Anguita");
   });
 });

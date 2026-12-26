@@ -146,6 +146,19 @@ async def test_buscar_estaciones_ignora_tildes_y_orden(
     assert [estacion["nombre"] for estacion in datos["result"]] == esperadas
 
 
+async def test_puerta_de_atocha_sale_antes_que_atocha_cercanias(api: respx.MockRouter):
+    """Given: las dos de Atocha. When: se busca «atocha». Then: la de los AVE va delante."""
+    cercanias = PARADAS[1] | {"parada_id": "18000", "nombre": "Madrid-Atocha Cercanías"}
+    api.get("/paradas").respond(json=[cercanias, *PARADAS])
+
+    datos = await _llamar("buscar_estaciones", texto="atocha")
+
+    assert [estacion["nombre"] for estacion in datos["result"]] == [
+        "Madrid-Puerta de Atocha",
+        "Madrid-Atocha Cercanías",
+    ]
+
+
 async def test_buscar_trenes_traduce_los_filtros(api: respx.MockRouter):
     """Given: nombres y un número como en el billete. When: se busca. Then: la API los entiende."""
     ruta = _con_trenes(api, _tren("031621", "2026-12-22T08:00", 600))
