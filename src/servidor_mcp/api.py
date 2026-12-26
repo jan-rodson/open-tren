@@ -124,7 +124,11 @@ class Catalogo:
         ]
         return sorted(
             encontradas,
-            key=lambda p: (not _normalizar(p.nombre).startswith(buscado), p.nombre),
+            key=lambda p: (
+                not _normalizar(p.nombre).startswith(buscado),
+                # Atocha Cercanías, justo detrás de Puerta de Atocha, la de los AVE.
+                p.nombre.replace("-Atocha ", "-Puerta de Atocha-"),
+            ),
         )
 
     def tipos(self) -> list[str]:
