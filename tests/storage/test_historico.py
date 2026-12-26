@@ -169,6 +169,14 @@ def test_guardar_avisa_si_falta_algo(
         guardar_pendientes(API, set(), tmp_path, AHORA)
 
 
+@respx.mock
+def test_de_madrugada_no_se_guarda_nada(tmp_path: Path):
+    """Given: GitHub la lanza con horas de retraso, a las 00:20. When: se guarda. Then: espera."""
+    medianoche_pasada = datetime(2026, 12, 22, 23, 20, tzinfo=UTC)
+
+    assert guardar_pendientes(API, set(), tmp_path, medianoche_pasada) == 0
+
+
 def test_lo_guardado_se_carga_igual_y_una_sola_vez(
     conn: Conexion,
     tmp_path: Path,

@@ -621,8 +621,10 @@ pedir a Renfe.
 - Cualquiera puede descargar el histórico. Son los mismos datos que ya da la web.
 - Si se cierra la dirección pública no hay copia. Está en el secreto `API_URL` del repositorio para que
   no salga en los registros, que son públicos: al cambiar de dominio hay que cambiarlo.
-- GitHub omite casi todas las ejecuciones programadas: de 234 capturas de respaldo lanzó 8, y la primera copia, que
-  iba una vez al día, no salió. Por eso se intenta cada 10 minutos, de 7 a 22 UTC.
+- GitHub retrasa u omite las ejecuciones programadas: la copia de las 7:23 UTC salía hacia las 15, y de las
+  capturas de respaldo, que son cada 10 minutos, lanza una cada 4 a 8 horas. Por eso se intenta cada 10
+  minutos, de 7 a 22 UTC: así se sabe antes si la recogida se ha parado. Si una se retrasa hasta la
+  madrugada no copia nada, porque aún pueden estar llegando trenes de la víspera.
 - Las tareas programadas se desactivan tras 60 días sin actividad en el repositorio.
 - Para rehacer un día, por ejemplo tras importar capturas suyas, hay que borrar su archivo de la release.
   La siguiente ejecución lo publica otra vez.
