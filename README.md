@@ -21,7 +21,7 @@ De dónde salen los datos, qué significa cada cifra, qué falta y por qué no s
 
 ## Probarlo
 
-Hace falta Docker con Compose v2 (o Podman con las órdenes de Docker), `make` y Python 3.
+Hace falta Docker con Compose v2 (o Podman con las órdenes de Docker) y `make`.
 
 ```bash
 git clone https://github.com/jan-rodson/open-tren && cd open-tren

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { marked } from "marked";
+import tailwindcss from "tailwindcss";
 import { defineConfig } from "vitest/config";
 
 const ruta = (archivo: string) => path.resolve(import.meta.dirname, archivo);
@@ -20,6 +21,7 @@ const metodologia = {
 
 export default defineConfig({
   plugins: [react(), metodologia],
+  css: { postcss: { plugins: [tailwindcss] } },
   build: { rolldownOptions: { input: [ruta("index.html"), ruta("metodologia.html")] } },
   resolve: { alias: { "@": ruta("src") } },
   // En desarrollo, los datos son los del stack en marcha (`make up`).
