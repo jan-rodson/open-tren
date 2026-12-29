@@ -1,4 +1,4 @@
-"""Tests de la configuración de Railway, que repite las versiones de `compose.yaml`."""
+"""Tests de la configuración de Railway, que repite versiones y opciones de `compose.yaml`."""
 
 import re
 from pathlib import Path
@@ -16,3 +16,14 @@ def test_las_imagenes_son_las_de_compose():
 
     assert f"FROM {postgres}\n" in dockerfile
     assert f'image("{postgrest}")' in servicios
+
+
+def test_la_base_arranca_con_las_opciones_de_compose():
+    """Given: compose.yaml. When: se mira cómo arranca la base en Railway. Then: con las mismas."""
+    compose, railway = (
+        set(re.findall(r'"-c", "(.+?)"', (RAIZ / archivo).read_text()))
+        for archivo in ("compose.yaml", "deploy/supabase/Dockerfile")
+    )
+
+    assert compose
+    assert compose <= railway

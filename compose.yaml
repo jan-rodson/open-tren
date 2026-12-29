@@ -155,9 +155,11 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       PGPASSWORD: ${POSTGRES_PASSWORD}
-    # Con log_statement=ddl (el de la imagen), los logs guardarían las contraseñas de los roles.
+    # Con log_statement=ddl (el de la imagen), los logs guardarían las contraseñas de los roles. Las
+    # otras dos opciones ahorran memoria (ADR-027). Railway repite las tres en deploy/supabase/Dockerfile.
     command:
-      ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_statement=none"]
+      ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "log_statement=none",
+       "-c", "shared_buffers=32MB", "-c", "shared_preload_libraries="]
 
 volumes:
   db-config:

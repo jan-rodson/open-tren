@@ -2,9 +2,10 @@
 
 ## Siguiente
 
-- [ ] **Dominio propio** para la web, que ya corre en Railway ([`docs/railway.md`](docs/railway.md)), con
-      Cloudflare delante. Entonces la IP del visitante llega por otra cabecera: revisar `nginx.conf`. Y
-      `/rest/v1/` podrá decir su dirección (`PGRST_OPENAPI_SERVER_PROXY_URI`) en lugar de `0.0.0.0:3000`.
+- [ ] **Dominio propio** para la web, que ya corre en Railway ([`docs/railway.md`](docs/railway.md)). Entonces
+      `/rest/v1/` podrá decir su dirección (`PGRST_OPENAPI_SERVER_PROXY_URI`) en lugar de `0.0.0.0:3000`. Para
+      gastar menos ya no hace falta Cloudflare (ADR-027); si se pone delante, la IP del visitante llegará por otra
+      cabecera: revisar `nginx.conf`.
 
 ## Datos
 

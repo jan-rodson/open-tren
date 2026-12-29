@@ -41,6 +41,18 @@ railway config apply
 La contraseña de la base (`POSTGRES_PASSWORD`, en `db`) solo está en Railway: el archivo la conserva sin
 mostrarla. No es la de tu `.env`.
 
+## La caché
+
+Railway guarda y reparte, sin llegar a `front` y sin cobrarlo, lo que nginx marca como guardable (ADR-027): los
+archivos de la web, los trazados y, durante 4 minutos, la búsqueda.
+
+```bash
+curl -sI https://<dirección>/trazados.json | grep -i x-cache   # a la segunda, HIT: ya contesta la caché
+railway cdn purge all --service front                         # vaciarla
+```
+
+Lo que contesta la caché no sale en los logs de `front`.
+
 ## Vigilarlo
 
 ```bash

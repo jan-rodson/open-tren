@@ -39,6 +39,8 @@ export default defineRailway(() => {
     source: repo("frontend"),
     build: alCambiar("/frontend/**"),
     replicas,
+    // Qué se guarda y cuánto lo dice nginx.conf (ADR-027).
+    cdn: { enabled: true },
     env: {
       REST_HOST: "rest.railway.internal",
       MCP_HOST: "mcp.railway.internal",

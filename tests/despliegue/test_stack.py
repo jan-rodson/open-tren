@@ -89,6 +89,20 @@ def test_la_web_lleva_cabeceras_de_seguridad(web: httpx.Client):
         assert respuesta.headers["X-Content-Type-Options"] == "nosniff", ruta
 
 
+def test_lo_que_guarda_railway_solo_depende_de_la_direccion(web: httpx.Client):
+    """Given: una caché que no mira nada más. When: alguien pide CSV. Then: no llega a otro."""
+    csv = {"Accept": "text/csv"}
+    dias = {"p_desde": "2026-02-19", "p_hasta": "2026-02-19"}
+
+    tabla = web.get("/rest/v1/rutas", headers=csv).raise_for_status()
+    busqueda = web.get("/rest/v1/rpc/buscar_trenes", params=dias, headers=csv).raise_for_status()
+
+    assert tabla.headers["Cache-Control"] == "no-store"
+    assert web.get("/consulta/").headers["Cache-Control"] == "no-store"
+    assert "max-age" in busqueda.headers["Cache-Control"]
+    assert busqueda.json() == {"trenes": [], "tramos": []}
+
+
 def test_una_direccion_que_no_existe_da_404(web: httpx.Client):
     """Given: una dirección inventada. When: se pide. Then: es un error, con enlace a la web."""
     respuesta = web.get("/no-existe")

@@ -24,6 +24,9 @@ De dónde salen los datos de Open Tren, qué significa cada cifra y qué no se p
 
 No hay más: ni datos de otras webs, ni avisos de viajeros, ni correcciones a mano.
 
+Al abrir la web, las cifras y la lista de trenes pueden ir hasta 5 minutos por detrás de lo que se recoge. La posición
+de los trenes en el mapa se renueva cada 30 segundos.
+
 **Por qué no hay otras compañías.** Los datos de todas se reúnen en el
 [Punto de Acceso Nacional](https://nap.transportes.gob.es/) del Ministerio de Transportes. De Ouigo solo están los
 horarios y de Iryo no hay nada (comprobado el 24 de diciembre de 2026). Si publican sus retrasos, se podrán añadir.
