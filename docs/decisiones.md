@@ -457,7 +457,10 @@ podía escribir desde internet, y nada limitaba las consultas caras.
 - Dejar Kong y proteger Studio: más memoria, más imágenes que actualizar y un panel de
   administración en internet para nada.
 - Supabase en la nube o Amplify: varias veces más caro y la ingesta, que corre cada 30 s, seguiría
-  necesitando un servidor.
+  necesitando un servidor. **(Revisado el 29 de diciembre de 2026:** Amplify estrenó en noviembre un plan de
+  0 $ con base de datos, pero solo la deja encendida unas 200 horas al mes y la nuestra recibe datos cada
+  minuto. El de pago costaría 26,50 $ al mes, el [ejemplo de AWS](https://aws.amazon.com/amplify/pricing/) con
+  una petición por minuto.**)**
 - Publicar imágenes y desplegar solo al fusionar: sin servidor aún no se puede probar. Con uno, se
   actualiza con `make desplegar`.
 
