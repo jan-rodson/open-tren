@@ -140,7 +140,7 @@ services:
 
   db:
     <<: *comun
-    image: supabase/postgres:17.12.0.010
+    image: supabase/postgres:17.12.0.013
     volumes:
       # Debe ejecutarlo el superusuario: cambia un rol reservado.
       - ./deploy/supabase/volumes/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:Z
