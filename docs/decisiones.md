@@ -812,8 +812,9 @@ recogida.
   cuánto lo dice nginx con `Cache-Control`: los archivos de la web, los trazados un día y la búsqueda 4 minutos, que
   con el que ya la guardaba nginx son 5.
 - **Lo que se guarda solo depende de la dirección**, porque esa caché no mira nada más. La búsqueda no hace caso de las
-  cabeceras de quien pide: contesta siempre en JSON. El resto de la API y el servidor MCP llevan `no-store`: sin él,
-  Railway guardaría 2 horas las respuestas en CSV, y la copia diaria (ADR-022) leería datos viejos.
+  cabeceras de quien pide: contesta siempre en JSON, y sin las cabeceras `Content-Range` y `Vary` de PostgREST, con
+  las que Railway no la guardaba. El resto de la API y el servidor MCP llevan `no-store`: sin él, Railway guardaría 2
+  horas las respuestas en CSV, y la copia diaria (ADR-022) leería datos viejos.
 
 **Alternativas**:
 

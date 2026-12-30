@@ -100,6 +100,9 @@ def test_lo_que_guarda_railway_solo_depende_de_la_direccion(web: httpx.Client):
     assert tabla.headers["Cache-Control"] == "no-store"
     assert web.get("/consulta/").headers["Cache-Control"] == "no-store"
     assert "max-age" in busqueda.headers["Cache-Control"]
+    # Con cualquiera de las dos, Railway puede no guardarla.
+    assert "Content-Range" not in busqueda.headers
+    assert "Vary" not in busqueda.headers
     assert busqueda.json() == {"trenes": [], "tramos": []}
 
 
