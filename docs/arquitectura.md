@@ -115,6 +115,8 @@ nginx es la única puerta (`frontend/nginx.conf`, ADR-018) y PostgREST contesta 
 - Solo GET y HEAD, sin claves (ADR-024) y siempre con el rol `anon`, que no puede escribir.
 - Límite por visitante: 10 peticiones por segundo, y 1 en `buscar_trenes`, que es lo más caro.
 - Caché de 10 segundos, y de 60 la búsqueda: cien visitantes con la misma pregunta son una consulta.
+- La búsqueda la guardan además 4 minutos el navegador y la caché de Railway (ADR-027), así que la lista de
+  trenes puede ir 5 minutos por detrás. El resto de la API no se guarda fuera de nginx.
 - Hasta 1.000 filas por respuesta.
 
 ## La web

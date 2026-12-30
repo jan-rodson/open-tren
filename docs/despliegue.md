@@ -8,7 +8,7 @@ siempre en marcha en casa, te basta con el [último apartado](#8-en-un-equipo-qu
 
 ## 1. Servidor
 
-Basta un VPS con Debian o Ubuntu LTS, 2 GB de memoria y 20 GB de disco. El stack usa unos 400 MB
+Basta un VPS con Debian o Ubuntu LTS, 2 GB de memoria y 20 GB de disco. El stack usa unos 300 MB
 de memoria y la base crece unos 2 MB por día de servicio.
 
 - Entra por SSH **con clave** y desactiva las contraseñas: `PasswordAuthentication no` en

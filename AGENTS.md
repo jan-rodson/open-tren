@@ -55,6 +55,8 @@ uv run --with osmium python -m scripts.generar_trazados --gtfs <zips>         # 
 
 - Railway no lee `compose.yaml`: un cambio en `db`, `rest`, `front`, `ingest` o `mcp` va también en
   `.railway/railway.ts` (ADR-021). Lo que se fusiona en `main` se despliega solo.
+- La caché de Railway solo mira la dirección (ADR-027). Lo que dependa de una cabecera, o no pueda ir por detrás,
+  sale de nginx con `no-store`.
 
 **La web y los gráficos**
 

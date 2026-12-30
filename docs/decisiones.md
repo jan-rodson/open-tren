@@ -21,7 +21,7 @@ la sustituye.
 | [015](#adr-015-capturas-de-respaldo-en-github-e-importación-de-históricos) | Capturas de respaldo en GitHub e importación de históricos | Vigente, como respaldo de 021 |
 | [016](#adr-016-solo-cuentan-los-trenes-con-datos-y-el-mapa-sigue-todos-los-filtros) | Solo cuentan los trenes con datos, y el mapa sigue todos los filtros | Vigente. El retraso por tramo cambió en 017, y desde 026 solo cuentan los que han llegado |
 | [017](#adr-017-un-tren-con-varios-números-cuenta-una-vez-y-se-busca-por-cualquier-trayecto) | Un tren con varios números cuenta una vez y se busca por cualquier trayecto | Vigente |
-| [018](#adr-018-una-sola-puerta-de-entrada-de-solo-lectura-y-sin-los-servicios-de-supabase-que-no-se-usan) | Una sola puerta de entrada de solo lectura y sin los servicios de Supabase que no se usan | Vigente. El segundo puerto se retiró en 023 y 024 |
+| [018](#adr-018-una-sola-puerta-de-entrada-de-solo-lectura-y-sin-los-servicios-de-supabase-que-no-se-usan) | Una sola puerta de entrada de solo lectura y sin los servicios de Supabase que no se usan | Vigente. El segundo puerto se retiró en 023 y 024, y la búsqueda se guarda más tiempo desde 027 |
 | [019](#adr-019-servidor-mcp-público-sobre-la-misma-api-que-la-web) | Servidor MCP público sobre la misma API que la web | Vigente |
 | [020](#adr-020-gráficos-en-el-servidor-mcp-en-lugar-de-informes-en-pdf) | Gráficos en el servidor MCP en lugar de informes en PDF | Vigente |
 | [021](#adr-021-open-tren-corre-en-railway) | Open Tren corre en Railway | Vigente |
@@ -30,6 +30,7 @@ la sustituye.
 | [024](#adr-024-una-api-pública-sin-claves) | Una API pública sin claves | Vigente |
 | [025](#adr-025-los-datos-se-entienden-y-se-consultan-abriendo-una-dirección) | Los datos se entienden y se consultan abriendo una dirección | Vigente. El límite para contar un retraso cambió en 026 |
 | [026](#adr-026-los-límites-de-renfe-y-el-retraso-tal-como-lo-anuncia) | Los límites de Renfe y el retraso tal como lo anuncia | Vigente |
+| [027](#adr-027-menos-memoria-para-la-base-y-una-caché-delante-de-la-web) | Menos memoria para la base y una caché delante de la web | Vigente |
 
 ---
 
@@ -791,3 +792,42 @@ los trenes que llegan con menos de 5, 15, 30 y 60 minutos. Y tres reglas no agua
 - Los archivos publicados antes de este cambio llevan los retrasos con las reglas antiguas.
 
 **Fecha**: 24 de diciembre de 2026
+
+---
+
+## ADR-027: Menos memoria para la base y una caché delante de la web
+
+**Contexto**: Railway cobra la memoria que ocupa cada servicio, se use o no, y los datos que salen a internet. Sin
+visitas se iban 5,80 $ al mes: 2,30 $ la base, 1,60 $ la ingesta, 1,10 $ el servidor MCP y 0,80 $ lo demás. Cada visita
+descarga además unos 2,6 MB: con unas 27.000 al mes se llegaría al tope de gasto, 10 $, y se pararía todo, también la
+recogida.
+
+**Decisión**:
+
+- **La base reserva 32 MB en lugar de 128 y no carga las extensiones** que trae activadas la imagen de Supabase y aquí
+  no se usan. Son dos opciones de arranque, `shared_buffers` y `shared_preload_libraries`, en `compose.yaml` y en
+  Railway. En una copia con 32 días de datos pasa de unos 200 MB a menos de 80, y las búsquedas y la carga de un día
+  tardan lo mismo.
+- **La caché de Railway reparte lo que se pide igual muchas veces**, sin llegar a nginx y sin cobrarlo. Qué se guarda y
+  cuánto lo dice nginx con `Cache-Control`: los archivos de la web, los trazados un día y la búsqueda 4 minutos, que
+  con el que ya la guardaba nginx son 5.
+- **Lo que se guarda solo depende de la dirección**, porque esa caché no mira nada más. La búsqueda no hace caso de las
+  cabeceras de quien pide: contesta siempre en JSON. El resto de la API y el servidor MCP llevan `no-store`: sin él,
+  Railway guardaría 2 horas las respuestas en CSV, y la copia diaria (ADR-022) leería datos viejos.
+
+**Alternativas**:
+
+- Apagar el servidor MCP mientras nadie lo usa: ahorra 1 $ al mes, pero la primera pregunta de un asistente puede
+  fallar.
+- Cargar los horarios en un proceso aparte, para que la ingesta devuelva esa memoria: ahorra 0,50 $ al mes.
+- Cloudflare: otra cuenta, y la IP del visitante llegaría por otra cabecera.
+
+**Consecuencias**:
+
+- Se calcula un gasto de unos 4,60 $ al mes sin visitas y de 7 $ con 100.000, en lugar de 5,80 $ y 21 $. Falta
+  comprobarlo en Railway.
+- Al abrir la web, las cifras y la lista de trenes pueden ir 5 minutos por detrás. Con ella abierta se renuevan cada
+  5, como antes. La posición y el detalle de cada tren siguen al día.
+- La búsqueda ya no se puede pedir en CSV en `/rest/v1/`.
+
+**Fecha**: 29 de diciembre de 2026
