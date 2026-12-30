@@ -12,6 +12,7 @@ import psycopg
 import pytest
 
 from src.models import Actualizacion, Posicion
+from src.pipeline.capturas import aplicar_retrasos
 from src.processors.gtfs_static import leer_gtfs
 from src.storage.almacen import Almacen
 from tests.storage.conftest import Conexion
@@ -104,6 +105,35 @@ def test_una_captura_de_retrasos(almacen: Almacen, base: Conexion):
         (DIA,),
     ).fetchall()
     assert en_paradas == [("17000", None), ("04040", 300), ("71801", None)]
+
+
+def test_cancelaciones_con_fecha_en_el_feed(almacen: Almacen, base: Conexion):
+    """Given: dos cancelaciones del mismo número. When: llegan juntas. Then: cada una en su día."""
+    viajes = [
+        ("001901", "20260219"),
+        ("001901", "20260220"),
+        ("006011", "20260221"),  # No hay servicio ese día: no debe cancelar otro.
+    ]
+    feed = {
+        "entity": [
+            {
+                "tripUpdate": {
+                    "trip": {
+                        "tripId": f"{codigo}2026-02-19",
+                        "startDate": fecha,
+                        "scheduleRelationship": "CANCELED",
+                    }
+                },
+            }
+            for codigo, fecha in viajes
+        ]
+    }
+
+    aplicar_retrasos(feed, AHORA, almacen)
+
+    assert base.execute(
+        "select codigo_tren, fecha from circulaciones where cancelado order by codigo_tren, fecha"
+    ).fetchall() == [("001901", DIA), ("001901", date(2026, 2, 20))]
 
 
 def test_actualizar_posiciones(almacen: Almacen, base: Conexion):

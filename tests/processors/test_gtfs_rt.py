@@ -9,7 +9,10 @@ from src.processors.gtfs_rt import parsear_posiciones, parsear_retrasos
 
 
 def _feed(contenido: str, *objetos: dict[str, Any] | None) -> dict[str, Any]:
-    return {"entity": [{"id": "1", contenido: objeto} for objeto in objetos]}
+    return {
+        "header": {"gtfsRealtimeVersion": "2.0"},
+        "entity": [{"id": "1", contenido: objeto} for objeto in objetos],
+    }
 
 
 # region Retrasos
@@ -37,6 +40,20 @@ def test_parsear_retrasos():
         # No saber el retraso no es ir puntual.
         Actualizacion(codigo_tren="002101", delay_segundos=None),
     ]
+
+
+@pytest.mark.parametrize("fecha", ["20260230", "2026-02-19", 20260219])
+def test_descarta_cancelacion_con_fecha_invalida(fecha: object):
+    """Given: una fecha de servicio inválida. When: se lee. Then: no se cancela otro día."""
+    viaje = {
+        "trip": {
+            "tripId": "0019012026-02-19",
+            "scheduleRelationship": "CANCELED",
+            "startDate": fecha,
+        }
+    }
+
+    assert parsear_retrasos(_feed("tripUpdate", viaje)) == []
 
 
 @pytest.mark.parametrize(("delay", "esperado"), [(-1740, -1740), (-1800, None), (-33720, None)])
@@ -122,4 +139,3 @@ def test_parsear_posiciones_descarta_las_incompletas(cambios: dict[str, Any]):
 def test_feed_sin_trenes(feed: dict[str, Any]):
     """Given: un feed sin trenes. When: se lee. Then: nada."""
     assert parsear_retrasos(feed) == []
-    assert parsear_posiciones(feed) == []

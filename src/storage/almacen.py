@@ -73,7 +73,7 @@ class Almacen:
         Returns:
             Número de trenes que han cambiado.
         """
-        filas = [actualizacion.model_dump() for actualizacion in actualizaciones]
+        filas = [actualizacion.model_dump(mode="json") for actualizacion in actualizaciones]
         return self._llamar("select public.actualizar_delays(%s, %s)", Jsonb(filas), instante)
 
     def actualizar_posiciones(self, posiciones: Sequence[Posicion], instante: datetime) -> int:

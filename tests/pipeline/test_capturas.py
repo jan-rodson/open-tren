@@ -71,8 +71,12 @@ def test_capturar_retrasos(almacen: Any, datos: Path, guardar_copia: bool):
     assert copias == ([FEED] if guardar_copia else [])
 
 
+CABECERA_POSICIONES = {"gtfsRealtimeVersion": "2.0"}
+
+
+@pytest.mark.parametrize("entidades", [{}, {"entity": []}], ids=["omitidas", "lista-vacía"])
 @respx.mock
-def test_capturar_posiciones(almacen: Any):
+def test_capturar_posiciones(almacen: Any, entidades: dict[str, object]):
     """Given: un tren y después ninguno. When: se captura. Then: el primero deja de estar."""
     vehiculo = {
         "trip": {"tripId": "0440512026-12-20"},
@@ -81,8 +85,10 @@ def test_capturar_posiciones(almacen: Any):
     }
     respx.get(POSICIONES_URL).mock(
         side_effect=[
-            httpx.Response(200, json={"entity": [{"vehicle": vehiculo}]}),
-            httpx.Response(200, json={"entity": []}),
+            httpx.Response(
+                200, json={"header": CABECERA_POSICIONES, "entity": [{"vehicle": vehiculo}]}
+            ),
+            httpx.Response(200, json={"header": CABECERA_POSICIONES} | entidades),
         ]
     )
 
@@ -92,6 +98,30 @@ def test_capturar_posiciones(almacen: Any):
     posicion = Posicion(vehiculo_id="04405", codigo_tren="044051", latitud=43.3, longitud=-8.4)
     enviadas = [llamada.args[0] for llamada in almacen.actualizar_posiciones.call_args_list]
     assert enviadas == [[posicion], []]
+
+
+@pytest.mark.parametrize(
+    "feed",
+    [
+        {"error": "servicio no disponible"},
+        {"header": CABECERA_POSICIONES, "entity": {}},
+        {"header": CABECERA_POSICIONES, "entity": [{"tripUpdate": {}}]},
+        {"header": CABECERA_POSICIONES, "entity": [{"vehicle": {"trip": {}}}]},
+        {"header": CABECERA_POSICIONES | {"incrementality": "DIFFERENTIAL"}},
+    ],
+    ids=["error-json", "entidades-malformadas", "otro-feed", "sin-posiciones-válidas", "parcial"],
+)
+@respx.mock
+def test_un_feed_de_posiciones_invalido_no_sustituye_la_captura(
+    almacen: Any, feed: dict[str, object]
+):
+    """Given: un HTTP 200 con un feed inválido. When: se captura. Then: conserva el mapa."""
+    respx.get(POSICIONES_URL).respond(json=feed)
+
+    with pytest.raises(ValueError):
+        modulo.capturar_posiciones(almacen)
+
+    almacen.actualizar_posiciones.assert_not_called()
 
 
 @respx.mock

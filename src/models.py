@@ -1,8 +1,9 @@
 """Datos de Renfe ya interpretados."""
 
 from datetime import date
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Ruta(BaseModel):
@@ -52,6 +53,8 @@ class Actualizacion(BaseModel):
     """Lo que dice el feed de retrasos de un tren."""
 
     codigo_tren: str
+    #: Día de servicio declarado por Renfe, si lo da.
+    fecha: date | None = None
     #: `None` si no lo dice, como en los cancelados.
     delay_segundos: int | None = None
     cancelado: bool = False
@@ -70,3 +73,17 @@ class Posicion(BaseModel):
     estado: str | None = None
     #: Parada en la que está o a la que se dirige.
     parada_id: str | None = None
+
+
+class CabeceraPosiciones(BaseModel):
+    """Cabecera de una captura completa de posiciones."""
+
+    version: Literal["1.0", "2.0"] = Field(alias="gtfsRealtimeVersion")
+    tipo: Literal["FULL_DATASET", 0] = Field("FULL_DATASET", alias="incrementality")
+
+
+class FeedPosiciones(BaseModel):
+    """Una captura completa puede omitir la lista de entidades si está vacía."""
+
+    cabecera: CabeceraPosiciones = Field(alias="header")
+    entidades: list[dict[str, Any]] = Field(default_factory=list, alias="entity")
