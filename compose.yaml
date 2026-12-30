@@ -41,7 +41,7 @@ services:
     restart: "no"
 
   ingest:
-    # Captura programada: retrasos, posiciones, avisos y GTFS estático.
+    # Captura programada: actualizaciones de viaje, posiciones y GTFS estático.
     <<: *comun
     build: .
     image: open-tren/ingest:local

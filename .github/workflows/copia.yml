@@ -1,5 +1,5 @@
 # Copia del histórico: publica en las releases los días que falten, leídos de la web (ADR-022). Si no
-# hay datos recientes falla, y GitHub avisa por correo a quien programó la tarea.
+# hay posiciones recientes falla, y GitHub avisa por correo a quien programó la tarea.
 name: Copia del histórico
 
 on:
@@ -58,7 +58,7 @@ jobs:
             mes=$(basename "$carpeta")
             gh release view "datos-$mes" >/dev/null 2>&1 ||
               gh release create "datos-$mes" --latest=false --title "Datos de $mes" --notes \
-                "Un archivo por día de servicio, con un CSV por tabla. \`make historico\` los carga en la base. Datos de Renfe (CC BY 4.0)."
+                "Un archivo por día de servicio, con un CSV por tabla. \`make historico\` los carga en la base. Origen de los datos: Renfe Operadora ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es))."
             # Solo hay días sin publicar: lo único que puede sustituir es una subida cortada.
             gh release upload "datos-$mes" "$carpeta"*.tar.xz --clobber
           done

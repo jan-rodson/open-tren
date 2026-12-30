@@ -69,8 +69,11 @@ railway usage                              # lo gastado este periodo
 ## La copia
 
 [`copia.yml`](../.github/workflows/copia.yml) publica cada día los datos de la víspera en las
-[releases](https://github.com/jan-rodson/open-tren/releases) (ADR-022). Si la recogida se para o la web no
-responde, falla y GitHub manda un correo a quien programó la tarea. Lee la dirección del secreto `API_URL`:
+[releases](https://github.com/jan-rodson/open-tren/releases) (ADR-022), aunque ese día no tuviera retrasos
+conocidos. La tarea falla si no puede leer la API o si no se han recogido posiciones en la última hora.
+Las posiciones recientes confirman que hay actividad de ingesta, pero no descartan cortes del fichero de
+actualizaciones de viaje. GitHub avisa por correo a quien programó la tarea. La dirección se lee del secreto
+`API_URL`:
 
 ```bash
 gh secret set API_URL --body https://<dirección>/rest/v1    # al cambiar de dirección

@@ -607,8 +607,10 @@ pedir a Renfe.
   archivo por día de servicio, con un CSV por tabla. Son unos 130 KB al día, 50 MB al año.
 - Un día se publica una vez, cuando ha terminado, y no se sustituye. Si la base se vacía o se estropea, lo
   guardado sigue intacto.
-- La tarea falla, y GitHub avisa por correo, si no hay datos de la última hora o de ayer. Entonces no
-  publica nada: al volver, la ingesta rellena sus huecos (ADR-015) y el día se guarda ya completo.
+- La tarea falla, y GitHub avisa por correo, si no hay posiciones de la última hora o no hay datos
+  de ayer. Renfe dejó de incluir el retraso el 29 de diciembre de 2026. Las posiciones recientes
+  sirven como señal de actividad y se copian también días programados sin observaciones de retraso.
+  Esta señal no detecta un fallo que afecte solo a las actualizaciones de viaje.
 - `make historico` carga los días que falten, cada uno en su transacción. Los archivos llevan los nombres
   de las columnas, así que los antiguos se cargan aunque una migración añada otras.
 

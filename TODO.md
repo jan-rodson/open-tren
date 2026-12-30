@@ -17,7 +17,9 @@
       que los datos en directo estén en el Punto de Acceso Nacional: preguntar al Ministerio de Transportes.
 - [ ] **Retención**: la base crece unos 3 MB por día de servicio (1 GB al año). No urge.
 
-No hay datos del 14 de marzo al 20 de diciembre de 2026: nadie los capturó y Renfe no publica histórico.
+Faltan capturas del 14 de marzo al 20 de diciembre de 2026. Renfe Data no ofrece un histórico descargable de
+los retrasos anunciados. El 29 de diciembre dejó de incluir el retraso en las actualizaciones de viaje y ese
+día tiene cobertura parcial.
 
 ## Web
 

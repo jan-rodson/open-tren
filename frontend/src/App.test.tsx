@@ -177,6 +177,20 @@ describe("App", () => {
     expect(sinDato.map(indicador)).toEqual(["—", "—", "—", "—"]);
   });
 
+  it("explica el corte de los retrasos al consultar el día del cambio", () => {
+    history.replaceState(null, "", "/?desde=2026-12-29&hasta=2026-12-29");
+    render(<App />);
+
+    expect(screen.getByText(/Renfe dejó de incluir el retraso/)).toBeInTheDocument();
+  });
+
+  it("omite el aviso para un periodo que termina antes del corte", () => {
+    history.replaceState(null, "", "/?desde=2026-12-21&hasta=2026-12-28");
+    render(<App />);
+
+    expect(screen.queryByText(/Renfe dejó de incluir el retraso/)).not.toBeInTheDocument();
+  });
+
   it("muestra el error en vez de decir que no hay datos", () => {
     dobles.consulta = { data: undefined, isLoading: false, isError: true, dataUpdatedAt: 0 };
 

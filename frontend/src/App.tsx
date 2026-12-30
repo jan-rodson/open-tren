@@ -5,6 +5,7 @@ import { Indicadores } from "@/components/Indicadores";
 import { Skeleton } from "@/components/ui/skeleton";
 import { filtrar, useFiltros } from "@/hooks/use-direccion";
 import { useBusqueda, useParadas, useRutas } from "@/hooks/use-trenes";
+import { rangoConsulta } from "@/lib/fechas";
 import { clasificar, completar } from "@/lib/trenes";
 import { Filtros, Parada, RetrasoTramo, Ruta, Viaje } from "@/tipos";
 
@@ -43,6 +44,7 @@ export default function App() {
     return trenes.map((viaje) => completar(viaje, porId.get(viaje.route_id) ?? null, ahora));
   }, [trenes, porId, dataUpdatedAt]);
   const { medidos, cancelados } = useMemo(() => clasificar(completos), [completos]);
+  const { hasta } = rangoConsulta(filtros);
 
   return (
     <>
@@ -51,6 +53,13 @@ export default function App() {
         <Raya />
         <BarraFiltros rutas={porId} paradas={paradas} filtros={filtros} onCambio={filtrar} />
         <Raya />
+        {hasta >= "2026-12-29" && (
+          <p className="px-6 pt-3 text-sm text-muted-foreground md:px-10">
+            Renfe dejó de incluir el retraso en estos datos abiertos el 29 de diciembre de 2026.
+            Ese día tiene datos parciales. Los horarios, las posiciones y las cancelaciones siguen disponibles.{" "}
+            <a className="enlace" href="/metodologia">Metodología y fuentes</a>
+          </p>
+        )}
         {(busqueda.isError || rutas.isError) && (
           <Aviso>No se han podido cargar los datos. Comprueba la conexión y vuelve a intentarlo.</Aviso>
         )}

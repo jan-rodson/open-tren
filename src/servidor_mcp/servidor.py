@@ -64,8 +64,9 @@ regionales. No incluye Cercanías ni otras compañías (Iryo, Ouigo).
 
 - Renfe no informa de todos los trenes. `retraso_min: null` o estado `sin_datos` significa que no \
 se sabe, no que fuera puntual: no lo cuentes como puntual y dilo si afecta a la respuesta.
-- `dias_sin_datos` son días en los que Open Tren no registró nada. No digas que no hubo trenes ni \
-retrasos esos días.
+- Renfe dejó de incluir el retraso en estos datos abiertos el 29 de diciembre de 2026. Ese día \
+tiene cobertura parcial. `dias_sin_datos` indica días sin retrasos registrados, aunque hubiese \
+trenes y la recogida siguiese en marcha.
 - Un tren cuenta como retrasado si llega con 5 minutos o más, el límite que usa Renfe. En las \
 estadísticas solo entran los que ya han llegado, y los cancelados se cuentan aparte.
 - Las horas son las de Madrid. Los horarios llegan hasta 7 días por delante de hoy.
@@ -370,14 +371,15 @@ def _trayecto(catalogo: Catalogo, route_id: str | None) -> str | None:
 async def _dias_sin_datos(
     api: ApiPublica, desde: date, hasta: date, visitante: str | None
 ) -> tuple[list[date], int]:
-    """Días pasados de los que no hay nada, y trenes de los que no se supo en los demás."""
+    """Días sin retrasos registrados y trenes que ya debieron salir sin demora conocida."""
     cubiertos = await api.cobertura(desde, hasta, visitante)
     dias = [desde + timedelta(days=n) for n in range((hasta - desde).days + 1)]
+    hoy = _ahora().date()
     vacios = [
         dia
         for dia in dias
-        # El de hoy puede no tener datos aún porque no ha salido ningún tren.
-        if dia < _ahora().date() and (dia not in cubiertos or cubiertos[dia].con_datos == 0)
+        if (dia in cubiertos and cubiertos[dia].con_datos == 0)
+        or (dia < hoy and dia not in cubiertos)
     ]
     return vacios, sum(dia.trenes - dia.con_datos for dia in cubiertos.values())
 

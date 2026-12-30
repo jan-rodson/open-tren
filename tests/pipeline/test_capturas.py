@@ -11,7 +11,7 @@ import httpx
 import pytest
 import respx
 
-from src.config import AVISOS_URL, GTFS_RT_URL, GTFS_STATIC_URL, POSICIONES_URL, ZONA_HORARIA
+from src.config import GTFS_RT_URL, GTFS_STATIC_URL, POSICIONES_URL, ZONA_HORARIA
 from src.models import Actualizacion, Posicion
 from src.pipeline import capturas as modulo
 from src.processors.gtfs_static import Gtfs
@@ -103,17 +103,6 @@ def test_si_la_descarga_falla_no_se_borra_nada(almacen: Any):
         modulo.capturar_posiciones(almacen)
 
     assert almacen.method_calls == []
-
-
-@respx.mock
-def test_capturar_avisos(datos: Path):
-    """Given: los avisos de Renfe. When: se capturan. Then: quedan en disco tal cual."""
-    respx.get(AVISOS_URL).respond(content='[{"titulo": "Obras en vía"}]'.encode())
-
-    modulo.capturar_avisos()
-
-    (copia,) = datos.glob("avisos/*/*.json")
-    assert copia.read_text() == '[{"titulo": "Obras en vía"}]'
 
 
 @respx.mock

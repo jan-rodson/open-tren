@@ -56,7 +56,7 @@ def simular_api(respx_mock: respx.MockRouter) -> Callable[..., None]:
     def simular(*con_datos: str, **cambios: str) -> None:
         tablas = (
             {
-                "ultima_hora": "codigo_tren\n000011",
+                "ultima_hora": "vehiculo-1",
                 "cobertura": "\n".join(["fecha", *con_datos]),
             }
             | CSV
@@ -68,9 +68,14 @@ def simular_api(respx_mock: respx.MockRouter) -> Callable[..., None]:
             dia = peticion.url.params.get("fecha", "").removeprefix("eq.")
             if desde := peticion.url.params.get("capturado_en"):
                 assert desde == "gte.2026-12-23T06:23:00Z"
-                tabla = "ultima_hora"
-            elif tabla == "cobertura":
+                assert tabla == "posiciones"
+                return httpx.Response(
+                    200,
+                    json=[{"vehiculo_id": tablas["ultima_hora"]}] if tablas["ultima_hora"] else [],
+                )
+            if tabla == "cobertura":
                 assert peticion.url.params["p_hasta"] == "2026-12-22"
+                assert "con_datos" not in peticion.url.params
             return _pagina("0-0/1" if tablas[tabla] else "*/0", tablas[tabla].replace("{dia}", dia))
 
         respx_mock.get(url__startswith=API).mock(side_effect=responder)
@@ -143,7 +148,10 @@ def test_guardar_solo_los_dias_sin_publicar(tmp_path: Path, simular_api: Callabl
     guardados = sorted(ruta.relative_to(tmp_path).as_posix() for ruta in tmp_path.rglob("*.xz"))
     assert guardados == ["2026-03/2026-03-13.tar.xz", "2026-12/2026-12-22.tar.xz"]
     with tarfile.open(tmp_path / guardados[1]) as archivo:
-        assert archivo.getnames() == [f"{tabla}.csv" for tabla in TABLAS]
+        assert archivo.getnames() == [*(f"{tabla}.csv" for tabla in TABLAS), "LEEME.txt"]
+        aviso = archivo.extractfile("LEEME.txt")
+        assert aviso is not None
+        assert "Origen de los datos: Renfe Operadora" in aviso.read().decode()
 
 
 @pytest.mark.parametrize(
@@ -208,6 +216,29 @@ def test_lo_guardado_se_carga_igual_y_una_sola_vez(
         " using (codigo_tren, fecha) where fecha = '2026-12-22'"
     ).fetchone()
     assert paso == (datetime(2026, 12, 22, 22, 0, 14, 767206, tzinfo=UTC), 300)
+
+
+def test_un_dia_sin_retrasos_se_guarda_y_se_recupera(
+    conn: Conexion,
+    tmp_path: Path,
+    simular_api: Callable[..., None],
+    respx_mock: respx.MockRouter,
+):
+    """Given: horarios y posiciones, sin retrasos. When: se copia. Then: vuelve como sin datos."""
+    dia = date(2026, 12, 22)
+    simular_api(
+        str(dia), observaciones="", circulaciones=CSV["circulaciones"].removesuffix("t") + "f"
+    )
+    assert guardar_pendientes(API, set(), tmp_path, AHORA) == 1
+    ruta = tmp_path / "2026-12" / f"{dia}.tar.xz"
+    url = GITHUB + ruta.name
+    respx_mock.get(url).respond(content=ruta.read_bytes())
+
+    assert cargar_pendientes({dia: url}, conn) == 1
+    assert conn.execute("select delay_segundos, con_datos from circulaciones").fetchall() == [
+        (0, False)
+    ]
+    assert conn.execute("select count(*) from observaciones").fetchone() == (0,)
 
 
 def test_se_guardan_todas_las_tablas(conn: Conexion):

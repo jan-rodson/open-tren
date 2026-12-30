@@ -56,7 +56,7 @@ def test_al_arrancar_se_lanza_todo_y_primero_los_horarios():
     """Given: una base vacía. When: arranca. Then: antes de los retrasos se cargan los trenes."""
     tareas = _tareas()
 
-    assert list(tareas) == ["gtfs", "retrasos", "posiciones", "avisos", "calculo"]
+    assert list(tareas) == ["gtfs", "retrasos", "posiciones", "calculo"]
     assert {tarea.proxima for tarea in tareas.values()} == {AHORA}
 
 
@@ -68,7 +68,6 @@ def test_sin_ejecutar_al_arrancar_cada_tarea_espera_su_turno():
         "gtfs": datetime(2026, 2, 21, 2, 20, tzinfo=UTC),
         "retrasos": AHORA + MINUTO,
         "posiciones": AHORA + MINUTO / 2,
-        "avisos": AHORA + 60 * MINUTO,
         "calculo": AHORA + 5 * MINUTO,
         "huecos": AHORA + 60 * MINUTO,
     }

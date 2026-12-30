@@ -302,6 +302,16 @@ async def test_avisa_de_los_dias_sin_registrar(api: respx.MockRouter):
     assert datos["sin_datos"] == 13
 
 
+async def test_avisa_si_hoy_han_salido_trenes_sin_datos(api: respx.MockRouter):
+    """Given: ya han salido trenes. When: ninguno trae retraso. Then: hoy figura sin datos."""
+    api.get("/rpc/cobertura").respond(json=[{"fecha": "2026-12-22", "trenes": 100, "con_datos": 0}])
+
+    datos = await _llamar("estadisticas_puntualidad", desde="2026-12-22")
+
+    assert datos["dias_sin_datos"] == ["2026-12-22"]
+    assert datos["sin_datos"] == 100
+
+
 # endregion
 
 # region Un tren y los que circulan

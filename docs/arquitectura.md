@@ -5,7 +5,7 @@ de solo lectura y quienes la leen, que son la web y los asistentes de IA. El por
 las [decisiones técnicas](decisiones.md).
 
 ```
-  Renfe: horarios, retrasos y posiciones
+  Renfe: horarios, actualizaciones de viaje y posiciones
         │ cada 30 s, cada minuto y cada noche
         ▼
      ingest ──── funciones SQL ────▶ db (PostgreSQL)
@@ -60,10 +60,9 @@ En un equipo, `front` se ve en `127.0.0.1:8080`. En internet solo se publica `ca
 | Tarea | Cada cuánto |
 | --- | --- |
 | Horarios (GTFS) de hoy y de los próximos 7 días | A las 03:20, hora de Madrid |
-| Retrasos | 1 minuto; una copia del feed en disco, cada 15 |
+| Actualizaciones de viaje | 1 minuto; una copia del feed en disco, cada 15 |
 | Posiciones | 30 segundos |
 | Retraso en cada parada, para el mapa y las búsquedas | 5 minutos |
-| Avisos de Renfe, solo a disco | 1 hora |
 | Huecos: capturas que GitHub hizo mientras la ingesta estaba parada | 1 hora, si hay `CAPTURAS_REPO` |
 
 - Un fallo se registra y la tarea se repite en su siguiente turno. `descargar()` ya ha reintentado antes los

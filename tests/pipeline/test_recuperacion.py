@@ -264,6 +264,9 @@ def test_la_captura_en_la_nube_se_acumula_en_su_rama(tmp_path: Path, remoto: Pat
     capturas = [ruta for ruta in archivos if instante_captura(ruta)]
     assert len(capturas) == 2
     assert len([ruta for ruta in archivos if ruta.startswith("gtfs/google_transit_")]) == 1
+    aviso = _git(remoto, "show", "capturas:README.md")
+    assert "Origen de los datos: Renfe Operadora" in aviso
+    assert "https://creativecommons.org/licenses/by/4.0/deed.es" in aviso
     contenido = subprocess.run(
         ["git", "-C", str(remoto), "show", f"capturas:{capturas[0]}"],
         check=True,
