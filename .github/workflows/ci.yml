@@ -94,25 +94,43 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # La imagen de la base ocupa 2 GB: en la memoria del equipo se prepara mucho antes que en su
+      # disco. Y sin el almacén de containerd, Docker no comprime las imágenes que construye.
+      - name: Poner Docker en memoria
+        run: |
+          sudo mount -t tmpfs tmpfs /var/lib/docker
+          echo '{"features": {"containerd-snapshotter": false}}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+
+      - name: Generar .env
+        run: make gen-env
+
+      # Nada de esto depende entre sí: se hace a la vez. `migrate` y `mcp` usan la imagen de `ingest`,
+      # así que basta con construirla una vez.
+      - name: Descargar la base y PostgREST
+        background: true
+        run: docker compose pull --quiet db rest
+
+      - name: Construir las imágenes
+        background: true
+        run: docker compose build ingest front copias
+
+      - name: Validar la configuración de Caddy
+        background: true
+        run: >-
+          docker compose --profile produccion run --rm --no-deps caddy
+          caddy validate --config /etc/caddy/Caddyfile
+
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "latest"
           enable-cache: true
 
-      - name: Generar .env
-        run: make gen-env
+      - name: Instalar dependencias
+        run: uv sync --frozen
 
-      # Descargar, construir y validar Caddy no dependen entre sí: a la vez. `migrate` y `mcp` usan
-      # la imagen de `ingest`, así que basta con construirla una vez.
-      - name: Preparar las imágenes y validar la configuración de Caddy
-        run: |
-          docker compose pull --quiet db rest & descarga=$!
-          docker compose build ingest front copias & construccion=$!
-          docker compose --profile produccion run --rm --no-deps caddy \
-            caddy validate --config /etc/caddy/Caddyfile & caddy=$!
-          wait "$descarga"
-          wait "$construccion"
-          wait "$caddy"
+      - name: Esperar a las imágenes y a Caddy
+        wait-all:
 
       - name: Levantar el stack
         run: docker compose up -d
@@ -120,7 +138,7 @@ jobs:
       - name: Tests del stack
         env:
           TEST_STACK: 1
-        run: uv run --frozen pytest tests/despliegue -q
+        run: uv run pytest tests/despliegue -q
 
       - name: Logs
         if: failure()
