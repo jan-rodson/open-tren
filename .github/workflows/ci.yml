@@ -95,13 +95,20 @@ jobs:
       - name: Generar .env
         run: make gen-env
 
-      - name: Validar la configuración de Caddy
-        run: >-
-          docker compose --profile produccion run --rm --no-deps caddy
-          caddy validate --config /etc/caddy/Caddyfile
+      # Descargar, construir y validar Caddy no dependen entre sí: a la vez. `migrate` y `mcp` usan
+      # la imagen de `ingest`, así que basta con construirla una vez.
+      - name: Preparar las imágenes y validar la configuración de Caddy
+        run: |
+          docker compose pull --quiet db rest & descarga=$!
+          docker compose build ingest front copias & construccion=$!
+          docker compose --profile produccion run --rm --no-deps caddy \
+            caddy validate --config /etc/caddy/Caddyfile & caddy=$!
+          wait "$descarga"
+          wait "$construccion"
+          wait "$caddy"
 
       - name: Levantar el stack
-        run: docker compose up -d --build
+        run: docker compose up -d
 
       - name: Tests del stack
         env:
