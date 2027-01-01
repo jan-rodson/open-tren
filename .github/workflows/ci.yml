@@ -12,21 +12,15 @@ jobs:
   python:
     name: Python (tests, lint, tipos)
     runs-on: ubuntu-latest
-    services:
-      # Base desechable para probar las migraciones (tests/storage/test_esquema_sql.py).
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_PASSWORD: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@v7
+
+      # Base desechable para probar las migraciones (tests/storage/test_esquema_sql.py). No va en
+      # `services:` porque así el trabajo no se queda parado esperando a que arranque.
+      - name: Arrancar PostgreSQL
+        run: >-
+          docker run -d --name postgres -e POSTGRES_PASSWORD=test -p 5432:5432
+          postgres:17-alpine
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -41,6 +35,10 @@ jobs:
 
       - name: Tipado (basedpyright)
         run: uv run basedpyright
+
+      # Por TCP: mientras se crea la base, solo atiende dentro del contenedor.
+      - name: Esperar a PostgreSQL
+        run: timeout 60 sh -c 'until docker exec postgres pg_isready -q -h localhost; do sleep 0.5; done'
 
       - name: Tests
         env:
