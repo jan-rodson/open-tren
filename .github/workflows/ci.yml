@@ -20,9 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # En la memoria del equipo, la imagen de PostgreSQL se prepara antes que en su disco.
+      - name: Poner Docker en memoria
+        run: |
+          sudo mount -t tmpfs tmpfs /var/lib/docker
+          echo '{"features": {"containerd-snapshotter": false}}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+
       # Base desechable para probar las migraciones (tests/storage/test_esquema_sql.py). No va en
       # `services:` porque así el trabajo no se queda parado esperando a que arranque.
       - name: Arrancar PostgreSQL
+        background: true
         run: >-
           docker run -d --name postgres -e POSTGRES_PASSWORD=test -p 5432:5432
           postgres:17-alpine
@@ -35,20 +43,20 @@ jobs:
       - name: Instalar dependencias
         run: uv sync --frozen
 
-      - name: Lint y formato
-        run: uv run ruff check . && uv run ruff format --check .
+      - parallel:
+          - name: Lint y formato
+            run: uv run ruff check . && uv run ruff format --check .
 
-      - name: Tipado (basedpyright)
-        run: uv run basedpyright
+          - name: Tipado (basedpyright)
+            run: uv run basedpyright
 
-      # Por TCP: mientras se crea la base, solo atiende dentro del contenedor.
-      - name: Esperar a PostgreSQL
-        run: timeout 60 sh -c 'until docker exec postgres pg_isready -q -h localhost; do sleep 0.5; done'
-
-      - name: Tests
-        env:
-          TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
-        run: uv run pytest tests/ -q
+          # Espera a la base por TCP: mientras se crea, solo atiende dentro del contenedor.
+          - name: Tests
+            env:
+              TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+            run: |
+              timeout 60 sh -c 'until docker exec postgres pg_isready -q -h localhost; do sleep 0.5; done'
+              uv run pytest tests/ -q
 
   frontend:
     name: Frontend (tipos, lint, tests, build)

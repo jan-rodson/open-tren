@@ -255,10 +255,10 @@ def remoto(tmp_path: Path) -> Path:
 
 def test_la_captura_en_la_nube_se_acumula_en_su_rama(tmp_path: Path, remoto: Path):
     """Given una rama sin crear, When se captura dos veces, Then guarda dos feeds y un GTFS."""
-    for _ in range(2):
+    for espera in (0, 1.1):  # El nombre de la captura tiene resolución de segundos.
+        time.sleep(espera)
         resultado = _capturar(tmp_path)
         assert resultado.returncode == 0, resultado.stderr
-        time.sleep(1.1)  # El nombre de la captura tiene resolución de segundos.
 
     archivos = _git(remoto, "ls-tree", "-r", "--name-only", "capturas").split()
     capturas = [ruta for ruta in archivos if instante_captura(ruta)]
