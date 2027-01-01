@@ -11,7 +11,6 @@ GTFS_DIR = RAIZ / "data" / "gtfs"
 GTFS_RT_URL = "https://gtfsrt.renfe.com/trip_updates_LD.json"
 POSICIONES_URL = "https://gtfsrt.renfe.com/vehicle_positions_LD.json"
 GTFS_STATIC_URL = "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip"
-AVISOS_URL = "https://www.renfe.com/content/renfe/es/es/grupo-renfe/comunicacion/renfe-al-dia/avisos/jcr:content/root/responsivegrid/rfincidentreports_co.noticeresults.json"
 
 #: Zona de los horarios de Renfe.
 ZONA_HORARIA = ZoneInfo("Europe/Madrid")

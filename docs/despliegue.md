@@ -9,7 +9,7 @@ siempre en marcha en casa, te basta con el [último apartado](#8-en-un-equipo-qu
 ## 1. Servidor
 
 Basta un VPS con Debian o Ubuntu LTS, 2 GB de memoria y 20 GB de disco. El stack usa unos 300 MB
-de memoria y la base crece unos 2 MB por día de servicio.
+de memoria y la base crece unos 3 MB por día de servicio.
 
 - Entra por SSH **con clave** y desactiva las contraseñas: `PasswordAuthentication no` en
   `/etc/ssh/sshd_config.d/00-claves.conf` y `sudo systemctl reload ssh`. Comprueba desde otra
@@ -50,7 +50,7 @@ make restaurar COPIA=copias/origen.dump                                         
 
 Se restaura en una sola transacción: si algo falla, la base queda como estaba. Antes guarda la
 actual en `copias/antes-de-restaurar-<fecha>.dump`, que puedes borrar cuando compruebes que todo
-está bien. Los ficheros en crudo del volumen `ingest-data` (avisos y copias del feed) no van en ella.
+está bien. Los ficheros en crudo del volumen `ingest-data` (copias del feed) no van en ella.
 
 ## 5. Copias fuera del servidor
 
@@ -102,7 +102,7 @@ Para la web, crea en un servicio que vigile direcciones una comprobación de
 
 ## 8. En un equipo que se apaga
 
-Lo que no se captura en el momento se pierde: Renfe no publica el histórico. Docker vuelve a arrancar los
+Lo que no se captura en el momento se pierde: Renfe Data no ofrece un histórico descargable de los retrasos anunciados. Docker vuelve a arrancar los
 contenedores al encender el equipo. Con Podman sin root hay que pedírselo una vez:
 
 ```bash

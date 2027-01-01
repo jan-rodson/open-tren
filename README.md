@@ -2,19 +2,22 @@
 
 [![CI](https://github.com/jan-rodson/open-tren/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jan-rodson/open-tren/actions/workflows/ci.yml)
 
-La puntualidad de los trenes de Renfe en España: qué retraso lleva cada uno ahora mismo y cuál ha llevado cada
-día.
+Histórico abierto de puntualidad de los trenes de Renfe en España, con un mapa de los trenes en marcha.
 
-Renfe publica los retrasos en directo, pero no los guarda. Open Tren los recoge cada minuto y los convierte en
-un histórico abierto, que se puede consultar de tres formas:
+**Cobertura de retrasos.** El 29 de diciembre de 2026 Renfe dejó de incluir el retraso en los datos abiertos de
+alta velocidad, larga y media distancia. Ese día tiene datos parciales. Open Tren sigue recogiendo horarios,
+posiciones y cancelaciones. Cuando falta el retraso, aparece como desconocido.
+
+Puedes consultar los datos de tres formas:
 
 - **La web**, con un mapa de los trenes en marcha y gráficos por fechas, trayecto o tipo de tren.
 - **Un asistente de IA**, como Claude o ChatGPT, [conectado a los datos o solo abriendo una
   dirección](docs/mcp.md).
-- **Los datos**, en CSV: [un archivo por día](https://github.com/jan-rodson/open-tren/releases).
+- **Los datos**, en CSV: [un paquete por día de servicio](https://github.com/jan-rodson/open-tren/releases).
 
 Incluye la alta velocidad, la larga y media distancia y los regionales de Renfe, no Cercanías ni otras
-compañías. Se recoge a diario desde el 21 de diciembre de 2026; de antes hay días sueltos.
+compañías. Hay retrasos guardados del 17 de febrero al 13 de marzo y del 21 al 29 de diciembre de 2026,
+con distinta cobertura según el día.
 
 De dónde salen los datos, qué significa cada cifra, qué falta y por qué no son las oficiales de Renfe:
 **[Metodología y fuentes](frontend/public/metodologia.md)**.
@@ -44,7 +47,7 @@ parar, copiar la base, abrir una consola SQL… Las opciones están explicadas e
 Renfe ──▶ ingesta (Python) ──▶ PostgreSQL ──▶ API de solo lectura ──▶ web, asistentes de IA y copia diaria
 ```
 
-La ingesta descarga las posiciones cada 30 segundos, los retrasos cada minuto y los horarios cada noche, y es lo
+La ingesta descarga las posiciones cada 30 segundos, las actualizaciones de viaje cada minuto y los horarios cada noche, y es lo
 único que escribe en la base. Lo demás solo lee. Todo cabe en un [`compose.yaml`](compose.yaml), que sirve igual
 en tu equipo que en un servidor. Los detalles, en [Arquitectura](docs/arquitectura.md).
 
@@ -65,7 +68,7 @@ en tu equipo que en un servidor. Los detalles, en [Arquitectura](docs/arquitectu
 
 - **Código:** [MIT](LICENSE).
 - **Datos:** Renfe Operadora, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Origen:
-  [Renfe Data](https://data.renfe.com/).
+  [Renfe Data](https://data.renfe.com/). [Condiciones de reutilización](https://data.renfe.com/legal).
 - **Mapa y trazados de las vías:** © colaboradores de OpenStreetMap,
   [ODbL](https://www.openstreetmap.org/copyright).
 

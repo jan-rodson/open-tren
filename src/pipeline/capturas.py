@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from src.config import (
-    AVISOS_URL,
     GTFS_DIR,
     GTFS_RT_URL,
     GTFS_STATIC_URL,
@@ -67,12 +66,6 @@ def capturar_posiciones(almacen: Almacen) -> None:
     posiciones = parsear_posiciones(descargar(POSICIONES_URL).json())
     vehiculos = almacen.actualizar_posiciones(posiciones, datetime.now(UTC))
     logger.info("Posiciones: %d vehículos", vehiculos)
-
-
-def capturar_avisos() -> None:
-    """Descarga los avisos de Renfe y guarda una copia."""
-    respuesta = descargar(AVISOS_URL)
-    _guardar_copia(respuesta.content, datetime.now(UTC), RAW_DATA_DIR / "avisos")
 
 
 def capturar_gtfs(almacen: Almacen) -> None:

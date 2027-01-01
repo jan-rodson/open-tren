@@ -25,7 +25,7 @@ import httpx
 import psycopg
 from psycopg import sql
 
-from src.config import FILAS_POR_PAGINA, ZONA_HORARIA
+from src.config import FILAS_POR_PAGINA, GTFS_RT_URL, GTFS_STATIC_URL, ZONA_HORARIA
 from src.descargas import descargar
 from src.processors.gtfs_rt import ADELANTO_IMPOSIBLE
 
@@ -45,6 +45,30 @@ TABLAS = {
     "horarios": "fecha=eq.{dia}&order=codigo_tren,orden",
     "observaciones": "fecha=eq.{dia}&order=codigo_tren,capturado_en",
 }
+
+LEEME = """Open Tren — Día de servicio {dia} (Europe/Madrid)
+
+Origen de los datos: Renfe Operadora
+Horarios: {horarios}
+Actualizaciones de viaje: {viajes}
+Licencia: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/deed.es
+Condiciones de reutilización: https://data.renfe.com/legal
+
+Open Tren es un proyecto independiente. Los datos pueden contener errores.
+Open Tren cruza los horarios con el retraso anunciado por Renfe, agrupa números
+del mismo tren y estima el retraso en paradas entre dos observaciones.
+`capturado_en` es la hora de captura de Open Tren. Estos CSV no conservan
+la cabecera de actualización del fichero original de Renfe.
+
+Para contar trenes una sola vez, usa las circulaciones sin `principal`.
+Para medir la puntualidad, usa los trenes que ya han llegado con `con_datos`
+verdadero y `cancelado` falso. Si `con_datos` es falso, un retraso de 0
+significa desconocido. Una tabla de observaciones sin filas indica que no se
+registró ningún retraso para este día.
+
+Campos, reglas y cambios en la cobertura:
+https://github.com/jan-rodson/open-tren/blob/main/frontend/public/metodologia.md
+"""
 
 
 def dias_publicados(repo: str, token: str = "") -> dict[date, str]:
@@ -135,22 +159,22 @@ def guardar_pendientes(
         return 0
 
     hace_una_hora = f"{(ahora - timedelta(hours=1)).astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}"
-    if not leer_csv(
-        f"{api}/observaciones?select=codigo_tren&capturado_en=gte.{hace_una_hora}"
-        + "&order=codigo_tren,capturado_en"
-    ):
-        raise ValueError("la recogida está parada: no hay datos de la última hora")
+    # Las observaciones solo cambian cuando Renfe informa de un retraso nuevo.
+    recientes = descargar(
+        f"{api}/posiciones?select=vehiculo_id&capturado_en=gte.{hace_una_hora}&limit=1"
+    )
+    if not recientes.json():
+        raise ValueError("no hay posiciones recogidas en la última hora")
 
     ayer = en_madrid.date() - timedelta(days=1)
     filas = leer_csv(
-        f"{api}/rpc/cobertura?p_desde=2026-01-01&p_hasta={ayer}"
-        + "&select=fecha&con_datos=gt.0&order=fecha"
+        f"{api}/rpc/cobertura?p_desde=2026-01-01&p_hasta={ayer}&select=fecha&order=fecha"
     )
-    con_datos = [date.fromisoformat(fila) for fila in filas.decode().split()[1:]]
-    if ayer not in con_datos:
+    dias = [date.fromisoformat(fila) for fila in filas.decode().split()[1:]]
+    if ayer not in dias:
         raise ValueError(f"no hay datos de ayer, {ayer}")
 
-    pendientes = [dia for dia in con_datos if dia not in publicados]
+    pendientes = [dia for dia in dias if dia not in publicados]
     for dia in pendientes:
         ruta = carpeta / f"{dia:%Y-%m}" / f"{dia}{EXTENSION}"
         ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -158,10 +182,16 @@ def guardar_pendientes(
             for tabla, consulta in TABLAS.items():
                 contenido = leer_csv(f"{api}/{tabla}?{consulta.format(dia=dia)}")
                 if not contenido:
-                    raise ValueError(f"no hay {tabla} del {dia}")
+                    if tabla != "observaciones":
+                        raise ValueError(f"no hay {tabla} del {dia}")
+                    contenido = b"codigo_tren,fecha,capturado_en,parada_id,delay_segundos\n"
                 ficha = tarfile.TarInfo(f"{tabla}.csv")
                 ficha.size = len(contenido)
                 archivo.addfile(ficha, io.BytesIO(contenido))
+            aviso = LEEME.format(dia=dia, horarios=GTFS_STATIC_URL, viajes=GTFS_RT_URL).encode()
+            ficha = tarfile.TarInfo("LEEME.txt")
+            ficha.size = len(aviso)
+            archivo.addfile(ficha, io.BytesIO(aviso))
         logger.info("Guardado %s: %d KB", dia, ruta.stat().st_size // 1024)
     return len(pendientes)
 

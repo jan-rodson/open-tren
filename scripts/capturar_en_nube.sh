@@ -19,7 +19,9 @@ trabajo=$(mktemp -d)
 trap 'rm -rf "$trabajo"' EXIT
 
 descargar() {
-  curl --fail --silent --show-error --location --max-time 60 --retry 3 "$1" --output "$2"
+  curl --fail --silent --show-error --location --max-time 60 --retry 3 \
+    --user-agent 'Mozilla/5.0 (compatible; OpenTren/0.1.0; +https://github.com/jan-rodson/open-tren)' \
+    "$1" --output "$2"
 }
 
 # Añade un archivo al índice sin necesidad de tener el resto de la rama en disco.
@@ -49,6 +51,24 @@ if [ -n "$(git ls-remote origin "refs/heads/$RAMA")" ]; then
 fi
 
 anadir "$trabajo/feed.json.gz" "$(date -u -d "@$instante" +%Y-%m-%d/%H-%M-%S).json.gz"
+
+cat > "$trabajo/README.md" <<EOF
+# Capturas de Renfe
+
+Origen de los datos: Renfe Operadora.
+
+- Actualizaciones de viaje: $GTFS_RT_URL
+- Horarios: $GTFS_STATIC_URL
+- [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es)
+- [Condiciones de reutilización de Renfe](https://data.renfe.com/legal)
+
+La fecha y la hora del nombre del archivo indican cuándo lo descargó Open Tren (UTC).
+El JSON está comprimido sin cambiar su contenido. Conserva la marca de tiempo que
+declara Renfe en la cabecera. Los ZIP de horarios se guardan tal como se descargaron.
+
+Open Tren es un proyecto independiente. Los datos pueden contener errores.
+EOF
+anadir "$trabajo/README.md" README.md
 
 ultimo_gtfs=$(git ls-files 'gtfs/*.zip' | sort | tail -n 1)
 if [[ $ultimo_gtfs < gtfs/google_transit_$(date -u -d "@$((instante - 7 * 86400))" +%Y%m%d_%H%M%S).zip ]]; then

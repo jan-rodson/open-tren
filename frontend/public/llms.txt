@@ -1,6 +1,6 @@
 # Open Tren
 
-> Puntualidad de los trenes de Renfe en España: qué retraso lleva cada tren ahora y cuál ha llevado cada día. Alta velocidad, larga y media distancia y regionales; no Cercanías ni otras compañías. Se recoge a diario desde el 21 de diciembre de 2026; de antes hay días sueltos.
+> Histórico de puntualidad y posiciones en directo de los trenes de alta velocidad, larga y media distancia y regionales de Renfe. Renfe dejó de incluir el retraso en estos datos abiertos el 29 de diciembre de 2026. Ese día tiene cobertura parcial. Se siguen recogiendo horarios, posiciones y cancelaciones.
 
 Todo se lee abriendo una dirección, sin cuenta ni clave. Las respuestas van en JSON y en español.
 
@@ -14,7 +14,7 @@ Antes de dar una cifra, ten en cuenta:
 ## Preguntas
 
 - [Qué se puede preguntar](/consulta/): las siete consultas, con sus argumentos
-- [Trenes en marcha ahora](/consulta/trenes_en_circulacion): dónde están y qué retraso llevan, primero los peores
+- [Trenes en marcha ahora](/consulta/trenes_en_circulacion): dónde están y qué retraso llevan si consta
 - [Trenes de hoy con más retraso](/consulta/buscar_trenes?orden=retraso)
 - [Últimos 30 días, por tipo de tren](/consulta/estadisticas_puntualidad?agrupar_por=tipo): % con retraso, retraso medio y mediano, y cancelados
 - [Últimos 30 días, día a día](/consulta/estadisticas_puntualidad?agrupar_por=dia)
@@ -28,5 +28,5 @@ Si puedes conectarte a un [servidor MCP](https://github.com/jan-rodson/open-tren
 ## Documentación y descargas
 
 - [Metodología y fuentes](/metodologia.md): de dónde salen los datos, qué significa cada cifra y qué falta
-- [Un archivo CSV por día](https://github.com/jan-rodson/open-tren/releases): cada día terminado, con sus trenes, paradas y retrasos
+- [Un paquete con CSV por día publicado](https://github.com/jan-rodson/open-tren/releases): cada día terminado, con sus trenes, paradas y retrasos
 - [Código y documentación técnica](https://github.com/jan-rodson/open-tren)

@@ -3,7 +3,6 @@
 - Programación de los trenes (GTFS): cada día a las 03:20, hora de Madrid.
 - Retrasos: cada minuto. La copia del feed en disco, cada 15.
 - Posiciones: cada 30 segundos.
-- Avisos: cada hora.
 - Retraso en cada parada, para el mapa y las búsquedas: cada 5 minutos.
 - Huecos: cada hora aplica las capturas que GitHub haya hecho mientras la ingesta estaba parada, si
   se indica el repositorio en `CAPTURAS_REPO`.
@@ -30,7 +29,6 @@ import httpx
 
 from src.config import ZONA_HORARIA
 from src.pipeline.capturas import (
-    capturar_avisos,
     capturar_gtfs,
     capturar_posiciones,
     capturar_retrasos,
@@ -45,7 +43,6 @@ HORA_GTFS = time(3, 20)
 CADA_RETRASOS = timedelta(minutes=1)
 CADA_COPIA = timedelta(minutes=15)
 CADA_POSICIONES = timedelta(seconds=30)
-CADA_AVISOS = timedelta(hours=1)
 CADA_CALCULO = timedelta(minutes=5)
 CADA_RECUPERACION = timedelta(hours=1)
 
@@ -113,7 +110,6 @@ def crear_tareas(
         ("gtfs", lambda: capturar_gtfs(almacen), a_diario(HORA_GTFS)),
         ("retrasos", retrasos, cada(CADA_RETRASOS)),
         ("posiciones", lambda: capturar_posiciones(almacen), cada(CADA_POSICIONES)),
-        ("avisos", capturar_avisos, cada(CADA_AVISOS)),
         ("calculo", lambda: calcular_dias([datetime.now(UTC)], almacen), cada(CADA_CALCULO)),
     ]
     if capturas_repo:

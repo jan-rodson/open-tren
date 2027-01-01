@@ -90,7 +90,8 @@ muestran los 10 con más trenes.
 
 - **`null` no es 0.** Renfe no informa de todos los trenes. Los que no se conocen salen como `sin_datos` y
   no cuentan en los porcentajes.
-- **`dias_sin_datos`** son los días en los que la ingesta estuvo parada.
+- **`dias_sin_datos`** son los días sin retrasos registrados. También puede pasar con la ingesta en
+  marcha: Renfe dejó de publicar el campo de retraso en estos datos el 29 de diciembre de 2026.
 - Las cifras usan los mismos criterios que la web: un tren cuenta como retrasado si llega con 5 minutos o más, y
   hasta que no llega no cuenta. Están explicados en la [metodología](../frontend/public/metodologia.md).
 - Hasta 31 días por consulta y 100 trenes por respuesta.
