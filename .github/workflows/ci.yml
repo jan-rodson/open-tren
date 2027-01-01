@@ -65,17 +65,21 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Tipos
-        run: npm run typecheck
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Tests
-        run: npm test
-
-      - name: Build
-        run: npm run build
+      # Las cuatro comprobaciones no dependen entre sí. Cada una escribe en su archivo, para que
+      # la salida no salga mezclada, y el paso falla si falla cualquiera.
+      - name: Tipos, lint, tests y build, a la vez
+        run: |
+          tareas=(typecheck lint test build)
+          for t in "${tareas[@]}"; do npm run "$t" > "/tmp/$t.log" 2>&1 & pids+=($!); done
+          fallo=0
+          for i in "${!tareas[@]}"; do
+            estado=ok
+            wait "${pids[$i]}" || { estado=FALLA; fallo=1; }
+            echo "::group::${tareas[$i]}: $estado"
+            cat "/tmp/${tareas[$i]}.log"
+            echo "::endgroup::"
+          done
+          exit $fallo
 
   compose:
     name: Compose (stack levantado, permisos y copias)
