@@ -43,8 +43,8 @@ def capturar_retrasos(almacen: Almacen, *, guardar_copia: bool) -> None:
 def aplicar_retrasos(feed: dict[str, Any], instante: datetime, almacen: Almacen) -> None:
     """Aplica en la base un feed de retrasos, recién descargado o de una captura antigua.
 
-    El feed no dice de qué día es cada tren: lo decide la base, que conoce los horarios, a partir
-    del instante de la captura.
+    Si el feed no dice de qué día es un tren, la base lo deduce con sus horarios y el instante de
+    la captura.
 
     Args:
         feed: Feed ya convertido de JSON.
@@ -61,7 +61,7 @@ def aplicar_retrasos(feed: dict[str, Any], instante: datetime, almacen: Almacen)
 def capturar_posiciones(almacen: Almacen) -> None:
     """Descarga las posiciones y sustituye las anteriores.
 
-    Con el feed vacío, que de madrugada puede ser normal, se borran las que quedaran.
+    Una captura completa y vacía borra las anteriores. Si la respuesta es inválida, se conservan.
     """
     posiciones = parsear_posiciones(descargar(POSICIONES_URL).json())
     vehiculos = almacen.actualizar_posiciones(posiciones, datetime.now(UTC))

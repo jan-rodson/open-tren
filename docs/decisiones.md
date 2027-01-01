@@ -217,7 +217,10 @@ descartaba por «finalizados» trenes que estaban circulando.
 
 - Los viajes de cada día se calculan con `calendar.txt` y `calendar_dates.txt`.
 - La clave de `circulaciones` es `(codigo_tren, fecha)`. `trip_id` queda como dato.
-- El GTFS-RT no dice de qué día es un tren. Lo decide la base: un retraso es del
+- Si una actualización de viaje trae `startDate`, se aplica al día de servicio que indica. Renfe
+  empezó a incluirlo en diciembre de 2026 y puede mandar cancelaciones del mismo número para
+  días distintos en una sola captura.
+- En las capturas que no traen esa fecha, la decide la base: un retraso es del
   servicio que está entre una hora antes de su salida y tres horas después de su llegada
   (con su retraso); una cancelación, del servicio más cercano de ayer u hoy.
 - Si un tren llega a la vez como cancelado y con retraso en una parada, circula y solo

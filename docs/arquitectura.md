@@ -67,7 +67,10 @@ En un equipo, `front` se ve en `127.0.0.1:8080`. En internet solo se publica `ca
 
 - Un fallo se registra y la tarea se repite en su siguiente turno. `descargar()` ya ha reintentado antes los
   cortes de red y los errores del servidor.
-- De qué día es cada tren lo decide la base, que conoce los horarios: el feed no lo dice (ADR-011).
+- Las actualizaciones de viaje usan el día de servicio de `startDate` cuando Renfe lo da. Sin ese
+  dato, la base lo deduce con los horarios (ADR-011).
+- Las posiciones se sustituyen con una captura completa válida. Una respuesta inválida conserva
+  las últimas recogidas.
 - Con `PING_INGESTA_URL`, avisa a un servicio externo tras cada captura. Si deja de hacerlo, ese servicio
   te avisa a ti.
 

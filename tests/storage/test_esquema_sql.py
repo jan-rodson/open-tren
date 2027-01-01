@@ -186,8 +186,9 @@ def test_cancelacion_y_retraso_en_la_misma_captura(
 
 
 @pytest.mark.parametrize(("proxima_parada", "cancelado"), [("17000", True), ("04040", False)])
+@pytest.mark.parametrize("fecha", [None, "2026-12-21"], ids=["inferida", "declarada"])
 def test_cancelacion_tras_salir_no_borra_el_viaje(
-    conn: Conexion, proxima_parada: str, cancelado: bool
+    conn: Conexion, proxima_parada: str, cancelado: bool, fecha: str | None
 ):
     """Given: un tren visto en ruta. When: solo queda su cancelación. Then: conserva el retraso."""
     _insertar(conn, "t", "2026-12-21", "12:00", "14:00")
@@ -201,7 +202,7 @@ def test_cancelacion_tras_salir_no_borra_el_viaje(
     )
     _actualizar(conn, {"codigo_tren": "t", "delay_segundos": 600, "proxima_parada": proxima_parada})
 
-    _actualizar(conn, {"codigo_tren": "t", "cancelado": True})
+    _actualizar(conn, {"codigo_tren": "t", "cancelado": True, "fecha": fecha})
 
     fila = conn.execute("select cancelado, delay_segundos from circulaciones").fetchone()
     assert fila == (cancelado, 0 if cancelado else 600)

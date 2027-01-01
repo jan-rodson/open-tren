@@ -1,10 +1,12 @@
 """Lectura de los feeds GTFS-RT de Renfe: retrasos (TripUpdates) y posiciones (VehiclePositions)."""
 
 import logging
+import re
 from collections.abc import Iterator
-from typing import Any, cast
+from datetime import date
+from typing import Any, TypeGuard, cast
 
-from src.models import Actualizacion, Posicion
+from src.models import Actualizacion, FeedPosiciones, Posicion
 from src.processors.trip_id import extraer_codigo
 
 logger = logging.getLogger(__name__)
@@ -14,6 +16,10 @@ Objeto = dict[str, Any]
 
 #: Media hora o más de adelanto es un fallo del feed, que ha llegado a dar nueve horas (ADR-026).
 ADELANTO_IMPOSIBLE = -30 * 60
+
+
+def _es_objeto(valor: object) -> TypeGuard[Objeto]:
+    return isinstance(valor, dict)
 
 
 def _entidades(feed: Objeto, contenido: str) -> Iterator[Objeto]:
@@ -42,8 +48,14 @@ def parsear_retrasos(feed: Objeto) -> list[Actualizacion]:
             p.get("stopId") for p in paradas if p.get("scheduleRelationship") != "SKIPPED"
         ]
         try:
+            fecha = trip.get("startDate")
+            if fecha is not None and (
+                not isinstance(fecha, str) or not re.fullmatch(r"[0-9]{8}", fecha)
+            ):
+                raise ValueError("startDate debe tener el formato AAAAMMDD")
             actualizacion = Actualizacion(
                 codigo_tren=extraer_codigo(str(trip.get("tripId"))),
+                fecha=date.fromisoformat(fecha) if fecha is not None else None,
                 delay_segundos=viaje.get("delay"),
                 cancelado=trip.get("scheduleRelationship") == "CANCELED",
                 proxima_parada=next(filter(None, siguientes), None),
@@ -57,7 +69,7 @@ def parsear_retrasos(feed: Objeto) -> list[Actualizacion]:
     return actualizaciones
 
 
-def parsear_posiciones(feed: Objeto) -> list[Posicion]:
+def parsear_posiciones(feed: object) -> list[Posicion]:
     """Interpreta un feed VehiclePositions.
 
     La cabecera del feed va una hora atrasada respecto a la hora real, así que no se usa: el
@@ -68,12 +80,21 @@ def parsear_posiciones(feed: Objeto) -> list[Posicion]:
 
     Returns:
         Las posiciones válidas. El mismo vehículo sale una vez por cada variante de su viaje.
+
+    Raises:
+        ValueError: Si el feed no es una captura completa o trae entidades sin posiciones válidas.
     """
+    datos = FeedPosiciones.model_validate(feed)
     posiciones: list[Posicion] = []
-    for vehiculo in _entidades(feed, "vehicle"):
-        identidad = cast(Objeto, vehiculo.get("vehicle") or {})
-        trip = cast(Objeto, vehiculo.get("trip") or {})
-        lugar = cast(Objeto, vehiculo.get("position") or {})
+    for entidad in datos.entidades:
+        vehiculo = entidad.get("vehicle")
+        if not _es_objeto(vehiculo):
+            continue
+        identidad = vehiculo.get("vehicle")
+        trip = vehiculo.get("trip")
+        lugar = vehiculo.get("position")
+        if not (_es_objeto(identidad) and _es_objeto(trip) and _es_objeto(lugar)):
+            continue
         try:
             posicion = Posicion.model_validate(
                 {
@@ -91,4 +112,6 @@ def parsear_posiciones(feed: Objeto) -> list[Posicion]:
         # Sin señal GPS, algunos sistemas publican (0, 0).
         if (posicion.latitud, posicion.longitud) != (0, 0):
             posiciones.append(posicion)
+    if datos.entidades and not posiciones:
+        raise ValueError("la captura de Renfe trae entidades pero ninguna posición válida")
     return posiciones
