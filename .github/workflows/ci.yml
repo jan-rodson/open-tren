@@ -2,11 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+# En un PR, una subida nueva cancela las pruebas de la anterior. En main se pasan todas.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   python:
